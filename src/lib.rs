@@ -6,6 +6,7 @@ mod cities;
 mod controls;
 mod face;
 mod material;
+mod metrics;
 mod shoji;
 mod sidebar;
 mod store;

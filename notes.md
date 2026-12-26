@@ -6,9 +6,9 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 
 | | Current |
 |---|---|
-| Look | L22: frosted sidebar (L20), solid main section (L21), water glass buttons and search bar (L19). Values of 26 December, which may still change. |
-| Layout | S2, built |
-| Features | F1 (Timezones), F6 (World view) and F7 (Edit) are built. F2 to F5 are in the sidebar and not built. |
+| Look | L23: the materials of L22 (frosted sidebar, solid main section, water glass buttons and search bar) with Apple's corners and edges, and much less flow and merging. |
+| Layout | S3, built: Apple's sizes, a sidebar that goes away completely, and small windows |
+| Features | F1 (Timezones), F7 (Edit) and F8 (World view over the whole main section) are built. F2 to F5 are in the sidebar and not built. |
 
 ## How to go back
 
@@ -39,10 +39,11 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L16 | Lens, Clear, no border (from L13) | Previewed live, not picked. Replaced by L19 to L21. |
 | L17 | Lens, Satin, no border (from L14) | Tuned to refraction 35, refraction width 18, colour split 27, frost 0, tint 0, flow 21, which became the start of L19. Replaced by L19 to L21. |
 | L18 | Lens, Tinted, no border (from L15) | Previewed live, not picked. Replaced by L19 to L21. |
-| L19 | Water glass (from L17) | Current, for the buttons and the search bar (L22) |
-| L20 | Frosted glass | Current, for the sidebar (L22) |
-| L21 | Flat colour | Current, for the main section and everything solid in it (L22) |
-| L22 | Materials by area | Current, built (pull request 5) |
+| L19 | Water glass (from L17) | Current, for the buttons and the search bar. Flow, merge distance and shadow replaced by L23. |
+| L20 | Frosted glass | Current, for the sidebar. Roundness, flow and merge distance replaced by L23. |
+| L21 | Flat colour | Current, for the main section and everything solid in it. Roundness, flow and merge distance replaced by L23. |
+| L22 | Materials by area | Built (pull request 5). Which material goes where and the shades are current. Corners, edges, shadow, flow and merging replaced by L23. |
+| L23 | Apple's corners and edges, little flow | Current, built (pull request 6) |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
 
@@ -471,6 +472,61 @@ The accent is the pale tone of the system colour in the dark theme and the deep 
 
 Not measured: speed on a real graphics card. All of this ran on a computer without one. While nothing moves the app draws nothing, apart from the drop that marks the seconds (0.26 s of movement each second).
 
+### L23: Apple's corners and edges, little flow
+
+Built in pull request 6, after the first try on the real desktop. Asked for: much less merging and flow, and Apple's borders one to one. "Borders" was read as the corners, the fine line along the edges and the sizes. The sizes are in S3.
+
+![The clock in the dark theme](docs/app/2026-12-26-apple-sizes-timezones-dark.jpg)
+![The clock in the light theme](docs/app/2026-12-26-apple-sizes-timezones-light.jpg)
+
+**Slider values** (`assets/materials.txt`). The ones that aren't here are those of L19 to L21.
+
+| Slider | Water glass | Frosted glass | Flat colour |
+|---|---|---|---|
+| Flow | 21, now **5** | 21, now **5** | 21, now **5** |
+| Merge distance | 40, now **10** | 40, now **10** | 40, now **10** |
+| Roundness | 40 (no change) | 60, now **22.86** | 60, now **22.86** |
+| Border (new) | **100** | **100** | |
+
+- Roundness 22.86 is 20 px. That is the corner of the window (frosted glass) and of the city cards (flat colour), both 46 before. Buttons, the search bar and switches are capsules.
+- Border is how strong the fine line along the edge is, and 100 is Apple's. The materials page doesn't have this slider. Values copied from there leave it as it is.
+
+**The fine lines**, 0.5 px, or one pixel of the screen where that is more
+
+| Where | Dark | Light |
+|---|---|---|
+| Window, inside its edge | white, 14% | black, 10% |
+| Buttons and search bar, inside | white, 24% | white, 60% |
+| Buttons and search bar, outside | black, 30% | black, 7% |
+
+The light line of a button is at 45% of that on its sides, and at all of it where the light falls on it and where it comes out again. There is no glow. The shadow under the buttons went from 11% to 8% (light) and from 26% to 20% (dark).
+
+**Movement at flow 5**, as stiffness and damping ratio
+
+| | Flow 21 | Flow 5 |
+|---|---|---|
+| Going home | 395, 0.91 | 445, 0.98 |
+| World view, edges away from the button | 260, 0.80 | 382, 0.95 |
+| World view, edges next to it | 170, 0.92 | 330, 0.98 |
+| What is left behind | 260, 1.0 | 412, 1.0 |
+| Edit splits in | 1000 ms | 558 ms |
+| Under the pointer a button grows by | 1.5 px | 0.36 px |
+| Pressed it shrinks by | 2.5 px | 0.98 px |
+
+The sidebar goes on 420 with ratio 1.0 whatever the flow is, so that nothing of it looks in again.
+
+- The selected section in the sidebar is a row of its own. In L22 it was joined to the main section.
+- The world view has the shade of the main section (`#1c1e24`, `#f6f6f7`), and the names of the cities on it that of the cards (`#2a2d36`, `#e9e9ec`). In L22 it had that of the cards.
+- The ring around what the keyboard is at: 3 px, 1 px away, the accent at 75%. It was 2 px, 2 px away, at 100%.
+
+**Readability**, words of the sidebar against the glass next to them, inside ShojiWM, lowest of the four rows that aren't selected, leaving out the worst 5% of the pixels
+
+| Wallpaper | Dark | Light |
+|---|---|---|
+| Morning | 5.0:1 | 12.8:1 |
+| Night | 10.2:1 | 7.7:1 |
+| App window (white) | 4.7:1 | 9.4:1 |
+
 ### Readability in the preview
 
 Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA asks for 4.5 on normal text and 3 on large text such as the time. Bold is below that.
@@ -498,7 +554,8 @@ L19 to L21 at rest with the values above, on the morning, night and app window b
 | ID | Name | State |
 |---|---|---|
 | S1 | First window sketch | Replaced by S2 |
-| S2 | First built window | Current, built (pull request 5) |
+| S2 | First built window | Built (pull request 5). Replaced by S3. |
+| S3 | Apple's sizes, and small windows | Current, built (pull request 6) |
 
 ### S1: first window sketch (25 December 2026)
 
@@ -523,6 +580,43 @@ S1 as an app (pull request 5). The pictures are under L22, F6 and F7. Lengths ar
 
 Chosen by Claude and not confirmed yet: the light and dark discs, and the drop for the seconds.
 
+### S3: Apple's sizes, and small windows (26 December 2026)
+
+S2 with the sizes that Apple has on the Mac (pull request 6). They are in `src/metrics.rs`. The pictures are under L23. Lengths are logical pixels, which are points on the Mac.
+
+![The sidebar put away, and Edit split in three](docs/app/2026-12-26-no-sidebar-edit-dark.jpg)
+
+| | S2 | S3 |
+|---|---|---|
+| Corners of the window | 46 | **20** |
+| Bar at the top | 48 high, 20 from the top | **52** high, from the top |
+| Buttons and search bar | 48 high | **36** high, 8 from the edge, 12 apart |
+| Icons in buttons, text on them | 24, 15 | **20**, **13** |
+| Window buttons | 12.5 | **14**, 9 apart, 19 from the corner |
+| Their colours, with the line around them | `#ff5f57`, `#febc2e`, `#28c840`, no line | `#ff5c60` `#fb1627`, `#fac800` `#f8b700`, `#35c759` `#00b512` |
+| Sidebar | 248 wide, folded 80 | **220** wide, put away 0 |
+| Its rows | 44 high, 50 apart | **28** high, right under each other, corners 7, text 14 |
+| Edit, End, Select all, Delete | 76, 72, 120, 112 wide | 56, 52, 92, 92 wide |
+| Search bar | up to 400 wide | up to 320 wide |
+| Cards | 24 from the sides | 20 from the sides (12 in less than 400), the first row at 60 |
+
+**Where Apple's numbers come from.** Apple writes that large controls are capsules and that corners share a centre, but gives no numbers ([WWDC 2025, session 310](https://developer.apple.com/videos/play/wwdc2025/310/)). These were measured by others:
+
+- The corners are those of macOS 27, where all windows have 20 ([MacBreeze](https://macbreeze.com/macos-27-window-corner-radius-resizing-fix/), [MacRumors forums](https://forums.macrumors.com/threads/override-window-corner-radius-disable-floating-sidebar.2484925/)). In macOS 26 they were 26 with a toolbar and 16 without. There the sidebar reaches the edges of the window again ([MacRumors](https://www.macrumors.com/2026/06/09/macos-golden-gate-liquid-glass/)), as it does here.
+- Toolbar, buttons, window buttons, sidebar, rows, text and lines were measured on macOS 26.6.2 for [@1bye/macos](https://www.npmjs.com/package/@1bye/macos) (MIT). Nothing was found that measured them on macOS 27.
+- The widths of Edit and its parts, the search bar and the cards aren't Apple's. They follow from what is in them.
+
+**Sidebar.** Put away it is gone, its icons too. Its button moves next to the window buttons, at 93, and becomes water glass there. In S2 a strip with the icons stayed. Asked for was that it "disappears completely", which could also have been about something that went wrong. This reading was picked without asking again.
+
+**Small windows**
+
+![Windows of 600 and 360 to 420 by 420](docs/app/2026-12-26-small-windows-dark.jpg)
+
+- Below 640 the sidebar goes away by itself, and comes back with the room. Opened there, it pushes the main section aside instead of squeezing it, and a press on that or on a section puts it away again.
+- The search bar gets narrower first and is only its icon where less than 96 is left. Used where it has less than 150, it takes the place of the globe and Edit until it is left.
+- Select all and Delete become icons of 36, 8 apart, where their words don't fit.
+- Tried down to 250 x 220, and while the size changes.
+
 ## Features
 
 | ID | Feature | State |
@@ -532,8 +626,9 @@ Chosen by Claude and not confirmed yet: the light and dark discs, and the drop f
 | F3 | Stopwatch | Planned |
 | F4 | Timer | Planned |
 | F5 | Pomodoro | Planned |
-| F6 | World view | Built (pull request 5) |
-| F7 | Edit: End, Select all, Delete | Built (pull request 5) |
+| F6 | World view | Built (pull request 5). Replaced by F8. |
+| F7 | Edit: End, Select all, Delete | Built (pull request 5). Its sizes and speed are now those of S3 and L23. |
+| F8 | World view over the whole main section | Built (pull request 6) |
 
 ### F1: Timezones
 
@@ -565,11 +660,27 @@ Chosen by Claude and not confirmed yet: the light and dark discs, and the drop f
 - Undo is there for 8 seconds after deleting. It wasn't asked for.
 - Later: picking cities on the map as well.
 
+### F8: World view over the whole main section
+
+![The globe over the whole main section](docs/app/2026-12-26-world-everything-globe-dark.jpg)
+![The flat map in the light theme, with the sidebar put away](docs/app/2026-12-26-world-everything-map-light.jpg)
+
+F6 with these changes. What isn't here is as in F6.
+
+- It covers the main section from edge to edge, 0 from the sides, with no border of its own. In F6 it stayed 12 away from them.
+- **No saved cities below it any more.** In F6 they had 30% of the height, and still scrolled. Their names and times are on the map.
+- Edit closes it and starts picking in the list, as there is no list to pick from next to it. Opening it ends Edit.
+- **Globe:** as big as fits between the bar at the top (60) and 16 from the bottom, 16 from the sides.
+- **Flat map:** from side to side, and at least 76% as high as the world view. In a tall window it goes on past the sides, and dragging brings those in. Above the north pole there is sea and below the south pole ice, where the map repeated itself in reverse.
+- **Globe and Map:** two halves of 78 x 36, 8 from the corner, the solid part 3 inside the glass.
+- The Earth turns to a city in 1000 ms, `cubic-bezier(.1, .9, .2, 1)`, whatever the flow is.
+
 ## Change log
 
 Newest first.
 
 ### 26 December 2026
+- After the first try on the real desktop (pull request 6): L23 takes most of the flow and merging out and brings Apple's corners and edges, S3 brings Apple's sizes, a sidebar that goes away completely and small windows that hold together, and F8 lets the world view cover the whole main section.
 - First version of the app (pull request 5): L22 puts each material in its place, S2 replaces S1, and F1, F6 and F7 are built. Asked for on the way: the globe button instead of a plus, two kinds of map, a solid main section with a frosted sidebar and water glass controls only, the world view that opens from its button, a close button in place of a bar at the bottom, and Edit in three parts.
 - L19 to L21 replace L16 to L18: three materials instead of one look, first shown with their start values and then tuned (pull request 4).
 - L16 to L18 replace L13 to L15: no border, refraction as the layer behind, and an even frost on top across the whole piece (pull request 3).
@@ -589,7 +700,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (L23, S3, F8).
+1. Give it the next free ID (L24, S4, F9).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.

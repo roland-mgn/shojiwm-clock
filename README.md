@@ -2,22 +2,22 @@
 
 A system clock app for [ShojiWM](https://github.com/roland-mgn/ShojiWM), and the place where a new look for the whole desktop gets tried out first. The name is provisional.
 
-![The clock in the dark theme](docs/app/2026-12-26-timezones-dark.jpg)
+![The clock in the dark theme](docs/app/2026-12-26-apple-sizes-timezones-dark.jpg)
 
 ## Status
 
 - **Timezones:** a scrolling grid of clocks, one per city, with a search for 6258 cities. Built.
-- **World view:** opens from the globe button. A globe and a flat map with the saved cities, their time, and day and night. Built.
+- **World view:** opens from the globe button over the whole main section. A globe and a flat map with the saved cities, their time, and day and night. Built.
 - **Edit:** pick cities, delete them, or drag them into another order. Built.
 - **Alarm, Stopwatch, Timer, Pomodoro:** in the sidebar, not built yet.
 
-Apple Clock is the main inspiration, reimagined rather than copied.
+Apple Clock is the main inspiration, reimagined rather than copied. Corners, edges, buttons and bars have the sizes that Apple gives them on the Mac.
 
 ## Look
 
-Three materials, each in its place: a sidebar of frosted glass, a solid main section, and buttons and a search bar of water glass. `notes.md` has them as L22, with all the values. Once a look works well here, it moves to the rest of the desktop.
+Three materials, each in its place: a sidebar of frosted glass, a solid main section, and buttons and a search bar of water glass. `notes.md` has them as L22 and L23, with all the values, and the sizes as S3. Once a look works well here, it moves to the rest of the desktop.
 
-To try other values, open [the materials page](docs/looks/2026-12-26-glass-materials.html), press "Copy values" and paste them into `~/.config/shojiwm-clock/materials.txt`. The open window follows the file. Without it the app uses `assets/materials.txt`.
+To try other values, open [the materials page](docs/looks/2026-12-26-glass-materials.html), press "Copy values" and paste them into `~/.config/shojiwm-clock/materials.txt`. The open window follows the file. Without it the app uses `assets/materials.txt`. The page opens with the values of L19 to L21, which have more flow and rounder corners than the app has now.
 
 ## History
 

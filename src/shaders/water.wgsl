@@ -77,9 +77,14 @@ fn paint(f: Frag) -> vec4<f32> {
     var shade = 0.0;
     if (d > -1.0 && d < 28.0) {
         let e = field(p - vec2<f32>(0.0, 6.0));
-        shade = mix(0.11, 0.26, theme) * pow(smoothstep(22.0, -8.0, e), 1.7);
+        shade = mix(0.08, 0.20, theme) * pow(smoothstep(22.0, -8.0, e), 1.7);
     }
-    if (d > 1.0) { return vec4<f32>(0.0, 0.0, 0.0, shade); }
+    // The line around it: a dark one outside, and further down a light one inside. Half a pixel
+    // wide, or one of the screen where that is more.
+    let line = max(0.5, px);
+    let outside = clamp((line - d) * scale + 0.5, 0.0, 1.0);
+    shade = 1.0 - (1.0 - shade) * (1.0 - outside * params.look.w * mix(0.07, 0.30, theme));
+    if (d > line + 0.5 * px) { return vec4<f32>(0.0, 0.0, 0.0, shade); }
 
     let rim = params.lens.y;
     let t = max(-d, 0.0);
@@ -124,6 +129,11 @@ fn paint(f: Frag) -> vec4<f32> {
     let glint = 0.12 + 0.88 * pow(max(light, 0.0), 1.5) + 0.5 * pow(max(-light, 0.0), 1.5);
     let shine = clamp(params.look.x * glint * coherence * (1.2 * exp(-t / 2.0) + 0.3 * profile), 0.0, 1.0);
     c = 1.0 - (1.0 - clamp(c, vec3<f32>(0.0), vec3<f32>(1.0))) * (1.0 - shine * vec3<f32>(0.94, 0.97, 1.0));
+
+    // The light line is brightest where the light falls on it and where it comes out again.
+    let inside = clamp((line + d) * scale + 0.5, 0.0, 1.0);
+    let lit = 0.45 + 0.55 * abs(light);
+    c = mix(c, vec3<f32>(1.0), inside * lit * coherence * params.look.w * mix(0.60, 0.24, theme));
 
     let cover = clamp(0.5 - d * scale, 0.0, 1.0);
     return vec4<f32>(c * cover, cover + (1.0 - cover) * shade);

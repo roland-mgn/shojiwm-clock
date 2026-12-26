@@ -1,0 +1,36 @@
+//! The sizes of the window's parts, as Apple has them on the Mac. Lengths are logical pixels, which
+//! are points there.
+//!
+//! The corners of the window are those of macOS 27, where every window has the same. The rest was
+//! measured on macOS 26.6 by others: where from is in `notes.md` (S3). Corners are not in here: they
+//! come from the roundness in `assets/materials.txt`.
+
+/// How tall the bar at the top is. What is in it is in its middle.
+pub const TOOLBAR: f32 = 52.0;
+/// Buttons, the search bar and switches: how tall they are, and how wide with only an icon.
+pub const CONTROL: f32 = 36.0;
+pub const GLYPH: f32 = 20.0;
+/// From the edge of the window to a control, above it and next to it.
+pub const INSET: f32 = (TOOLBAR - CONTROL) * 0.5;
+pub const GAP: f32 = 12.0;
+/// What is written on a control.
+pub const TEXT: f32 = 13.0;
+
+/// Close, minimize and maximize: how big, how far apart, and how far from the corner.
+pub const LIGHT: f32 = 14.0;
+pub const LIGHT_GAP: f32 = 9.0;
+pub const LIGHT_INSET: f32 = (TOOLBAR - LIGHT) * 0.5;
+/// Where they end.
+pub const LIGHTS: f32 = LIGHT_INSET + 3.0 * LIGHT + 2.0 * LIGHT_GAP;
+/// The first control after them.
+pub const AFTER_LIGHTS: f32 = LIGHTS + 14.0;
+
+pub const SIDEBAR: f32 = 220.0;
+pub const ROW: f32 = 28.0;
+pub const ROW_RADIUS: f32 = 7.0;
+pub const ROW_TEXT: f32 = 14.0;
+/// Between the rows and the sides of the sidebar.
+pub const ROW_INSET: f32 = 10.0;
+
+/// Below this the window has no room for the sidebar next to the main section.
+pub const NARROW: f32 = 640.0;
