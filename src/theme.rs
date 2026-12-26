@@ -37,7 +37,7 @@ pub struct Palette {
     pub muted: Color,
     /// The system colour, as readable on the ground.
     pub accent: Color,
-    /// The system colour on the sky of a card, which is dark in both themes.
+    /// The system colour on a dark sky. On a pale one it is `deep`.
     pub on_sky: Color,
     /// The Earth: water and land by day and by night.
     pub day_sea: Color,
@@ -65,13 +65,23 @@ pub fn ink_on(c: Color) -> f32 {
     crate::material::luma([c.r, c.g, c.b])
 }
 
-/// What is written on a sky.
-pub const ON_SKY: Color = Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
+/// What is written on a sky: white, or dark on a pale one at 1.
+pub fn on_sky(dark: f32) -> Color {
+    Color::WHITE.mix(colour(BLACK_INK, 1.0), dark)
+}
 
 const WHITE_INK: [f32; 3] = hex(0xf4f4f7);
 const BLACK_INK: [f32; 3] = hex(0x15161a);
 
+#[cfg(test)]
+pub const BLACK_INK_ON_SKY: u32 = 0x15161a;
+
 impl Palette {
+    /// The system colour on a sky where words are white, or dark at 1.
+    pub fn accent_on_sky(&self, dark: f32) -> Color {
+        self.on_sky.mix(colour(self.deep, 1.0), dark)
+    }
+
     pub fn new(m: &Materials, s: &Scheme, theme: f32) -> Self {
         let (deep, pale) = match m.hue {
             Hue::System => (s.deep, s.pale),
@@ -92,7 +102,7 @@ impl Palette {
             ink: two(BLACK_INK, WHITE_INK),
             muted: two(hex(0x5a5b63), hex(0xb0b2bb)),
             accent: two(deep, pale),
-            on_sky: colour(pale, 1.0).mix(ON_SKY, 0.35),
+            on_sky: colour(pale, 1.0).mix(Color::WHITE, 0.35),
             day_sea: two(light(l + 28.0), light(l + 34.0)),
             day_land: two(light(0.0), light(l * 0.4)),
             night_sea: two(dark(d), dark(d * 0.42)),

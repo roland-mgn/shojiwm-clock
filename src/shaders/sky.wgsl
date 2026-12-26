@@ -86,6 +86,7 @@ fn paint(f: Frag) -> vec4<f32> {
     let d = length(v) - radius;
     let outward = v / max(length(v), 1e-4);
     let light = dot(outward, LIGHT);
+    let pale = params.look.w;
     var c = vec3<f32>(0.0);
 
     if (d > -px) {
@@ -94,8 +95,8 @@ fn paint(f: Frag) -> vec4<f32> {
     if (d > -px && radius > 0.0) {
         // A soft shadow under the glass, and the dark half of the line around it.
         let under = length(v - vec2<f32>(0.0, 6.0)) - radius;
-        c *= 1.0 - 0.2 * pow(smoothstep(22.0, -8.0, under), 1.7);
-        c *= 1.0 - mix(0.55, 0.2, abs(light)) * params.look.z * clamp((max(0.5, px) - d) * scale + 0.5, 0.0, 1.0);
+        c *= 1.0 - mix(0.2, 0.12, pale) * pow(smoothstep(22.0, -8.0, under), 1.7);
+        c *= 1.0 - mix(0.55, 0.2, abs(light)) * mix(1.0, 0.5, pale) * params.look.z * clamp((max(0.5, px) - d) * scale + 0.5, 0.0, 1.0);
     }
     if (d < px && radius > 0.0) {
         let t = max(-d, 0.0);
@@ -114,9 +115,9 @@ fn paint(f: Frag) -> vec4<f32> {
         }
         // As the glass of the buttons where what is behind it is dark: it catches a little light,
         // and takes a hint of the system colour.
-        g = mix(g, vec3<f32>(0.055, 0.056, 0.064), 0.04);
-        g += (vec3<f32>(1.0) - g) * 0.125;
-        g *= mix(vec3<f32>(1.0), mix(params.pale, params.deep, 0.4) * 0.9, 0.5 * params.look.y);
+        g = mix(g, vec3<f32>(0.055, 0.056, 0.064), 0.04 * (1.0 - pale));
+        g += (vec3<f32>(1.0) - g) * mix(0.125, 0.36, pale);
+        g *= mix(vec3<f32>(1.0), mix(params.pale, params.deep, 0.4) * mix(0.9, 1.1, pale), 0.5 * params.look.y);
 
         let glint = 0.12 + 0.88 * pow(max(light, 0.0), 1.5) + 0.5 * pow(max(-light, 0.0), 1.5);
         let shine = clamp(params.look.x * glint * (1.2 * exp(-t / 2.0) + 0.3 * lens(t, width)), 0.0, 1.0);
@@ -126,7 +127,7 @@ fn paint(f: Frag) -> vec4<f32> {
         c = mix(c, g, clamp(0.5 - d * scale, 0.0, 1.0));
     }
 
-    c = mix(c, vec3<f32>(1.0), params.air.w);
+    c = mix(c, vec3<f32>(1.0 - pale), params.air.w);
     // Too fine to see, but without it the steps of a slow gradient show.
     c += (hash(f.ipx, 9u) - 0.5) / 255.0;
     return vec4<f32>(c, 1.0);

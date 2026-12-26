@@ -1,7 +1,7 @@
 //! The sky behind a clock: what its colours are, which stars can be seen and how far they have
 //! turned. All of it follows from where the sun is over the city.
 
-use crate::material::{Glass, hex};
+use crate::material::{Glass, hex, step};
 use crate::time::{sidereal, sun, sun_height};
 use crate::ui::Ui;
 use anti_webui::prelude::*;
@@ -45,6 +45,33 @@ const EVENING: [(f32, Row); 9] = [
     (90.0, DAY),
 ];
 
+/// The same in the light theme: paler, with dark words, until it is night there too. Between 4 and 7
+/// degrees under the horizon they turn white.
+const PALE_DAY: Row = [0x86b1e4, 0x9cc0e9, 0xb3cfed, 0xc9dcf0, 0xdbe6f1, 0xe6ebf0];
+const PALE_LOW: Row = [0x86aee0, 0x9fbfe6, 0xbacee8, 0xd2dae6, 0xe4e2e0, 0xeee6d6];
+const PALE_MORNING: [(f32, Row); 9] = [
+    (-18.0, NIGHT),
+    (-12.0, [0x03081a, 0x070f28, 0x0d1733, 0x161f3b, 0x212843, 0x2e3048]),
+    (-8.0, [0x1c2f58, 0x2a3f6a, 0x434f77, 0x5f5a7a, 0x7c6876, 0x8c7571]),
+    (-3.1, [0x7089c0, 0x8f9bcd, 0xb3a9cf, 0xd3b0c6, 0xe8b8b6, 0xf3c3a2]),
+    (0.0, [0x7f9fd2, 0xa0b1dc, 0xc5c0dc, 0xe2c6d2, 0xf2ccbf, 0xf9d3a8]),
+    (4.0, [0x86a9da, 0xa2bbe2, 0xc2cbe3, 0xdcd3dc, 0xeed9cd, 0xf6deba]),
+    (9.2, PALE_LOW),
+    (16.0, PALE_DAY),
+    (90.0, PALE_DAY),
+];
+const PALE_EVENING: [(f32, Row); 9] = [
+    (-18.0, NIGHT),
+    (-12.0, [0x030718, 0x080d24, 0x10142e, 0x1c1b34, 0x2b2336, 0x3b2b36]),
+    (-8.0, [0x1d2c58, 0x2c3768, 0x464172, 0x644b73, 0x7d5769, 0x8a6560]),
+    (-3.1, [0x6f83bb, 0x9196c9, 0xb9a3ca, 0xdca9bd, 0xf1b0a2, 0xfbba85]),
+    (0.0, [0x7f9cd0, 0xa1addb, 0xc9b9d9, 0xe7bdcb, 0xf6c3b2, 0xfccb98]),
+    (4.0, [0x86a8da, 0xa3b9e1, 0xc5c7e2, 0xe0cfd9, 0xf2d3c6, 0xf9d8b0]),
+    (9.2, PALE_LOW),
+    (16.0, PALE_DAY),
+    (90.0, PALE_DAY),
+];
+
 /// A colour in Oklab, where a mix of two looks like it is between them.
 type Lab = [f32; 3];
 
@@ -82,14 +109,34 @@ fn column(keys: &[(f32, Column); 9], height: f32) -> Column {
     std::array::from_fn(|i| between(a[i], b[i], t))
 }
 
-/// The same for a sun that is on its way down by `evening`, from 0 in the morning to 1.
-fn colours(height: f32, evening: f32) -> Column {
-    static KEYS: OnceLock<[[(f32, Column); 9]; 2]> = OnceLock::new();
-    let [morning, down] =
-        KEYS.get_or_init(|| [MORNING, EVENING].map(|k| k.map(|(h, row)| (h, row.map(lab)))));
-    let (a, b) = (column(morning, height), column(down, height));
-    std::array::from_fn(|i| between(a[i], b[i], evening))
+/// The same for a sun that is on its way down by `evening`, from 0 in the morning to 1, and for a
+/// theme that is `dark` at 1 and light at 0.
+fn colours(height: f32, evening: f32, dark: f32) -> Column {
+    static KEYS: OnceLock<[[(f32, Column); 9]; 4]> = OnceLock::new();
+    let keys = KEYS.get_or_init(|| {
+        [PALE_MORNING, PALE_EVENING, MORNING, EVENING].map(|k| k.map(|(h, row)| (h, row.map(lab))))
+    });
+    let of = |n: usize| {
+        let (a, b) = (column(&keys[n], height), column(&keys[n + 1], height));
+        std::array::from_fn(|i| between(a[i], b[i], evening))
+    };
+    let (pale, deep): (Column, Column) = (of(0), of(2));
+    std::array::from_fn(|i| between(pale[i], deep[i], dark))
 }
+
+/// The luminance of a colour in Oklab.
+fn luminance(c: Lab) -> f32 {
+    let l = (c[0] + 0.396_337_78 * c[1] + 0.215_803_76 * c[2]).powi(3);
+    let m = (c[0] - 0.105_561_346 * c[1] - 0.063_854_17 * c[2]).powi(3);
+    let s = (c[0] - 0.089_484_18 * c[1] - 1.291_485_5 * c[2]).powi(3);
+    let r = 4.076_741_7 * l - 3.307_711_6 * m + 0.230_969_94 * s;
+    let g = -1.268_438 * l + 2.609_757_4 * m - 0.341_319_4 * s;
+    let b = -0.004_196_086_3 * l - 0.703_418_6 * m + 1.707_614_7 * s;
+    0.2126 * r.max(0.0) + 0.7152 * g.max(0.0) + 0.0722 * b.max(0.0)
+}
+
+/// On a sky with this luminance, white and dark words can be read equally well.
+const EVEN: f32 = 0.197;
 
 /// The magnitude of the faintest star that can be seen, for a sun `height` degrees up. The bright
 /// ones come out from 3 degrees below the horizon on, and all are there at 13 degrees (Belokrylov
@@ -110,10 +157,12 @@ pub struct Sky {
     faintest: f32,
     /// How far the stars have turned, in radians.
     turn: f32,
+    /// The theme: 1 for the dark one and 0 for the light one.
+    dark: f32,
 }
 
 impl Sky {
-    pub fn new(at: Timestamp, (lat, lon): (f32, f32)) -> Self {
+    pub fn new(at: Timestamp, (lat, lon): (f32, f32), dark: f32) -> Self {
         let sun = sun(at);
         let height = sun_height(sun, lat, lon).asin().to_degrees();
         // How far the sun is past the south, or the north in the other half of the world.
@@ -126,7 +175,7 @@ impl Sky {
         // when looking south.
         let way = if lat < 0.0 { 1.0 } else { -1.0 };
         Self {
-            colours: colours(height, evening),
+            colours: colours(height, evening, dark),
             faintest,
             // While there are none the sky stays as it is, and nothing is drawn.
             turn: if faintest > 0.0 {
@@ -134,8 +183,32 @@ impl Sky {
             } else {
                 0.0
             },
+            dark,
         }
     }
+
+    /// How light it is this far down, from 0 at the top to 1.
+    fn light(&self, down: f32) -> f32 {
+        let t = down.clamp(0.0, 1.0) * (COLOURS - 1) as f32;
+        let i = (t as usize).min(COLOURS - 2);
+        luminance(between(self.colours[i], self.colours[i + 1], t - i as f32))
+    }
+
+    /// Whether what is written this far down has to be dark: 1 if so, and 0 for white. In the dark
+    /// theme it is always white.
+    pub fn ink(&self, down: f32) -> f32 {
+        if self.dark < 0.5 && self.light(down) > EVEN { 1.0 } else { 0.0 }
+    }
+
+    /// How much it is a pale sky, around the clock in its middle.
+    pub fn pale(&self) -> f32 {
+        step(0.12, 0.42, self.light(0.45)) * (1.0 - self.dark)
+    }
+}
+
+/// Follows whether what is written on a sky is dark.
+pub fn ink(of: impl Fn() -> f32 + 'static) -> Animated<f32> {
+    follow(of, Transition::ms(600).ease_in_out())
 }
 
 /// The sky over a place, as it changes. That is every ten seconds: often enough that no star is
@@ -144,7 +217,7 @@ pub fn over(ui: Ui, at: (f32, f32)) -> Memo<Sky> {
     let tick = memo(move || ui.now.get().as_second().div_euclid(10));
     memo(move || {
         tick.get();
-        Sky::new(ui.now.get_untracked(), at)
+        Sky::new(ui.now.get_untracked(), at, ui.pal.get().dark)
     })
 }
 
@@ -159,7 +232,7 @@ pub struct Place {
     pub radius: f32,
     /// How big the stars are, and how far apart.
     pub grain: f32,
-    /// How much lighter it all is, for a card under the pointer.
+    /// How much it all stands out, for a card under the pointer.
     pub lift: f32,
 }
 
@@ -168,13 +241,14 @@ struct SkyParams {
     colours: [[f32; 4]; COLOURS],
     /// The middle of the clock, half its size, and the size of the stars.
     clock: [f32; 4],
-    /// Where the sky starts and how high it is, the faintest star and how much lighter it all is.
+    /// Where the sky starts and how high it is, the faintest star and how much it all stands out.
     air: [f32; 4],
     /// The cosine and the sine of how far the stars have turned.
     turn: [f32; 2],
     /// How far the glass bends, how wide its edge is, the split of the colours and the softness.
     lens: [f32; 4],
-    /// The light on the edge, the hint of the system colour and the line around it.
+    /// The light on the edge, the hint of the system colour, the line around it and how pale the
+    /// sky is.
     look: [f32; 4],
     deep: [f32; 3],
     pale: [f32; 3],
@@ -213,7 +287,7 @@ pub fn paint(ui: Ui, sky: &Sky, at: Place) -> ShaderPaint {
             m.highlight / 100.0 * LIGHT,
             m.hint(),
             m.border / 100.0,
-            0.0,
+            sky.pale(),
         ],
         deep: p.deep,
         pale: p.pale,
@@ -230,33 +304,35 @@ mod tests {
         s.parse().unwrap()
     }
 
-    /// The luminance of a colour in Oklab.
-    fn bright(c: Lab) -> f32 {
-        let l = (c[0] + 0.396_337_78 * c[1] + 0.215_803_76 * c[2]).powi(3);
-        let m = (c[0] - 0.105_561_346 * c[1] - 0.063_854_17 * c[2]).powi(3);
-        let s = (c[0] - 0.089_484_18 * c[1] - 1.291_485_5 * c[2]).powi(3);
-        let r = 4.076_741_7 * l - 3.307_711_6 * m + 0.230_969_94 * s;
-        let g = -1.268_438 * l + 2.609_757_4 * m - 0.341_319_4 * s;
-        let b = -0.004_196_086_3 * l - 0.703_418_6 * m + 1.707_614_7 * s;
-        0.2126 * r.max(0.0) + 0.7152 * g.max(0.0) + 0.0722 * b.max(0.0)
-    }
-
     #[test]
     fn the_shader_is_valid() {
         anti_webui::wgpu::check_shader(&SKY).unwrap();
     }
 
-    /// Behind the words, that is down to nine tenths of a card. The shade behind them does the rest.
+    /// Behind the words, from 0.38 down a low card to 0.92 down a tall one. The shade behind white
+    /// words does the rest.
     #[test]
-    fn white_words_stand_out_all_day() {
-        for evening in [0.0, 0.3, 0.7, 1.0] {
-            for h in -80..=80 {
-                let c = colours(h as f32 * 0.25, evening);
-                for down in 0..=18 {
-                    let t = down as f32 / 20.0 * (COLOURS - 1) as f32;
-                    let i = (t as usize).min(COLOURS - 2);
-                    let ratio = 1.05 / (bright(between(c[i], c[i + 1], t - i as f32)) + 0.05);
-                    assert!(ratio >= 3.0, "{ratio} at {} deg, {down}", h as f32 * 0.25);
+    fn words_stand_out_all_day() {
+        let dark_ink = luminance(lab(crate::theme::BLACK_INK_ON_SKY));
+        for (dark, least) in [(1.0, 3.0), (0.0, 3.8)] {
+            for evening in [0.0, 0.3, 0.7, 1.0] {
+                for h in -80..=80 {
+                    let height = h as f32 * 0.25;
+                    let colours = colours(height, evening, dark);
+                    let sky = Sky { colours, faintest: -1.0, turn: 0.0, dark };
+                    // The words change together, by where most of them are.
+                    for (at, from, to) in [(0.5, 0.38, 0.62), (0.86, 0.8, 0.92)] {
+                        let ink = sky.ink(at);
+                        for down in [from, at, to] {
+                            let under = sky.light(down) + 0.05;
+                            let ratio = if ink > 0.5 {
+                                under / (dark_ink + 0.05)
+                            } else {
+                                1.05 / under
+                            };
+                            assert!(ratio >= least, "{ratio} at {height} deg, {down}, {dark}");
+                        }
+                    }
                 }
             }
         }
@@ -264,20 +340,31 @@ mod tests {
 
     #[test]
     fn day_and_night_stay_as_they_are() {
-        let noon = Sky::new(at("2026-12-26T11:00:00Z"), ROME);
-        assert_eq!(noon, Sky::new(at("2026-12-26T12:40:00Z"), ROME));
-        assert_eq!(noon, Sky::new(at("2026-06-21T07:00:00Z"), ROME));
+        let noon = Sky::new(at("2026-12-26T11:00:00Z"), ROME, 1.0);
+        assert_eq!(noon, Sky::new(at("2026-12-26T12:40:00Z"), ROME, 1.0));
+        assert_eq!(noon, Sky::new(at("2026-06-21T07:00:00Z"), ROME, 1.0));
         assert_eq!(noon.colours, DAY.map(lab));
-        let night = Sky::new(at("2026-12-26T21:00:00Z"), ROME);
+        let night = Sky::new(at("2026-12-26T21:00:00Z"), ROME, 1.0);
         assert_eq!(night.colours, NIGHT.map(lab));
-        assert_eq!(night.colours, Sky::new(at("2026-12-27T03:00:00Z"), ROME).colours);
+        assert_eq!(night.colours, Sky::new(at("2026-12-27T03:00:00Z"), ROME, 1.0).colours);
+    }
+
+    #[test]
+    fn only_the_light_theme_has_dark_words() {
+        for (when, light) in [("2026-12-26T11:00:00Z", 1.0), ("2026-12-26T21:00:00Z", 0.0)] {
+            assert_eq!(Sky::new(at(when), ROME, 0.0).ink(0.86), light);
+            assert_eq!(Sky::new(at(when), ROME, 1.0).ink(0.86), 0.0);
+        }
+        // Night is the same in both.
+        let night = |dark| Sky::new(at("2026-12-26T21:00:00Z"), ROME, dark).colours;
+        assert_eq!(night(0.0), night(1.0));
     }
 
     #[test]
     fn evenings_are_not_mornings() {
         // The sun is as high at both, 4 minutes after sunset and before sunrise.
-        let dusk = Sky::new(at("2026-12-26T15:48:00Z"), ROME);
-        let dawn = Sky::new(at("2026-12-26T06:32:00Z"), ROME);
+        let dusk = Sky::new(at("2026-12-26T15:48:00Z"), ROME, 1.0);
+        let dawn = Sky::new(at("2026-12-26T06:32:00Z"), ROME, 1.0);
         assert!(dusk.colours[4][1] > dawn.colours[4][1], "redder at the horizon");
     }
 
@@ -287,9 +374,9 @@ mod tests {
         for place in [ROME, (51.5, -0.1), (64.1, -21.9), (69.6, 18.9), (-33.9, 151.2), (1.3, 103.8)] {
             for day in ["2026-03-20", "2026-06-21", "2026-12-21"] {
                 let start = at(&format!("{day}T00:00:00Z"));
-                let mut last = Sky::new(start, place);
+                let mut last = Sky::new(start, place, 0.0);
                 for minute in 1..1440 {
-                    let next = Sky::new(start + jiff::SignedDuration::from_mins(minute), place);
+                    let next = Sky::new(start + jiff::SignedDuration::from_mins(minute), place, 0.0);
                     for i in 0..COLOURS {
                         for k in 0..3 {
                             let by = (next.colours[i][k] - last.colours[i][k]).abs();
@@ -313,7 +400,7 @@ mod tests {
 
     #[test]
     fn stars_turn_once_a_day() {
-        let night = |s: &str, place| Sky::new(at(s), place).turn;
+        let night = |s: &str, place| Sky::new(at(s), place, 1.0).turn;
         let by = |a: f32, b: f32| {
             let t = (b - a).rem_euclid(std::f32::consts::TAU);
             if t > std::f32::consts::PI { t - std::f32::consts::TAU } else { t }.to_degrees()

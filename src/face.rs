@@ -19,10 +19,14 @@ struct FaceParams {
 
 static FACE: Shader<FaceParams> = Shader::new("face", include_str!("shaders/face.wgsl"));
 
-/// It has no size yet. `reading` is the time it shows.
-pub fn face(ui: Ui, reading: impl Fn() -> Reading + 'static) -> Div {
+/// It has no size yet. `reading` is the time it shows, and `dark` whether it is white, at 0, or dark.
+pub fn face(
+    ui: Ui,
+    reading: impl Fn() -> Reading + 'static,
+    dark: impl Fn() -> f32 + 'static,
+) -> Div {
     shader(move || {
-        let r = reading();
+        let (r, dark) = (reading(), dark());
         let minute = f32::from(r.minute) / 60.0;
         FACE.params(FaceParams {
             hour: (f32::from(r.hour % 12) + minute) / 12.0,
@@ -30,8 +34,8 @@ pub fn face(ui: Ui, reading: impl Fn() -> Reading + 'static) -> Div {
             second: ui.second.get(),
             second_tail: ui.second_tail.get(),
             show_second: 1.0,
-            ink: theme::ON_SKY,
-            accent: ui.pal.get().on_sky,
+            ink: theme::on_sky(dark),
+            accent: ui.pal.get().accent_on_sky(dark),
         })
     })
 }

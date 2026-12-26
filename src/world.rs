@@ -917,6 +917,7 @@ fn world(ui: Ui, scene: Scene) -> Div {
                     let (to, lost) = spot(c);
                     flight.at(ui.coming.get(), to, lost)
                 });
+                let ink = sky::ink(move || over.get().ink((d.down + d.size * 0.5) / d.tall));
                 // It takes its part of the sky along, and that gets smaller with it.
                 div()
                     .fill(move || {
@@ -935,7 +936,7 @@ fn world(ui: Ui, scene: Scene) -> Div {
                             },
                         )
                     })
-                    .child(face(ui, reading).absolute().inset(0.0))
+                    .child(face(ui, reading, move || ink.get()).absolute().inset(0.0))
                     .absolute()
                     .pointer_events_none()
                     .dyn_style(move |s| {
