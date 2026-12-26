@@ -22,10 +22,16 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 |---|---|---|
 | L0 | Crystal Ice (taken to be the "broken ice" style) | What shoji-bar-4 `main` uses. To be replaced or evolved. |
 | L1 | Night | Starting point for the clock. Previewed. |
-| L2 | Thaw | Previewed, not picked |
-| L3 | Lens | Previewed, not picked. Recommended in the comparison. |
+| L2 | Thaw | Previewed, not picked. The effect looked broken and was hard to understand. |
+| L3 | Lens | Previewed, not picked. The constant glow on the borders was not liked. |
+| L4 | Rain on deep glass | Previewed live, waiting for a pick |
+| L5 | Meniscus with sundial | Previewed live, waiting for a pick |
+| L6 | Fluted with prism | Previewed live, waiting for a pick |
+| L7 | Still water with caustics | Previewed live, waiting for a pick |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
+
+L4 to L7 are a live WebGL preview: [the combinations page](docs/looks/2026-12-26-liquid-combinations.html) (download it and open it in a browser). They replace painted highlights with real refraction, and none has a constant border glow.
 
 ### L0: Crystal Ice
 
@@ -114,6 +120,55 @@ The glass takes the colour scheme's primary tint and has a bright inner edge lik
 
 Secondary ink is the ink at 0.72 on light and 0.74 on dark.
 
+### L4 to L7: what they share
+
+Values are from the `DRAW` and `SIM` shaders and the `Stage` class in the combinations page. Lengths are CSS px. `t` runs from 0 at the edge to 1 at the end of the edge band.
+
+| Token | Value |
+|---|---|
+| Merging | smooth union over 30 px |
+| Springs, stiffness / damping ratio | 170 / 0.52 back home, 620 / 0.80 while dragged |
+| Stretch while moving | speed / 5200 per axis, at most 0.13 |
+| Ripples | wave equation at half resolution, 120 steps a second, factor 0.30, reflecting off the glass edge |
+| Tap | drop 9 px wide, strength 0.9 |
+| Ink, light glass | `#0f1a24`, secondary at 0.82 |
+| Ink, dark glass | `#ffffff`, secondary at 0.86 |
+| Radius | cards 38, alarm and buttons 27, bar pill 19 |
+
+| Token | L4 | L5 | L6 | L7 |
+|---|---|---|---|---|
+| Edge band | 18 px | 15 px, up to 2.1 times wider on the leading side | 10 px | 16 px |
+| Edge bend | 44 px inward, `(1-t)^2.2` | 30 px outward, `(1-t)^2` | 18 px inward, `(1-t)^2` | 34 px inward, `(1-t)^2.2` |
+| Bend by ripples | 160 | 46 | 40 | 200 |
+| Ripple damping per step | 0.974 | 0.972 | 0.955 | 0.990 |
+| Blur radius setting | 5 | 9 | 3.2 | 7 |
+| Body, light background | `rgb(7,11,17)` at 0.46 edge to 0.70 centre, up to 0.17 more over bright areas | `rgb(246,250,252)` at 0.20 to 0.56 | `rgb(245,249,251)` at 0.56 | `rgb(237,251,252)` at 0.30 to 0.46 |
+| Body, dark background | same as light | `rgb(13,20,31)` at 0.20 to 0.58 | `rgb(14,20,29)` at 0.54 | `rgb(8,26,36)` at 0.30 to 0.52 |
+
+### L4: Rain on deep glass
+
+![L4 on a day and a night background](docs/looks/l4-rain-deep-glass.jpg)
+
+Dark glass that absorbs more where it is thick, with rain rings all over the surface. White ink on every background. Rain slider default 0.32, giving `150 * amount^2` drops a second across all pieces. Each drop is 3.2 to 5.8 px wide with strength 0.50 to 1.10. Redraws for as long as it rains.
+
+### L5: Meniscus with sundial
+
+![L5 at 9:30 and at 20:00](docs/looks/l5-meniscus-sundial.jpg)
+
+Flat clear glass whose edge curls up. One sun (6:00 to 18:00) or moon crosses the desktop. The glint is about 24 px long on the edge nearest to it, and the shadow falls away from it (black 0.25 by day, 0.16 by night). Still at rest.
+
+### L6: Fluted with prism
+
+![L6 while moving, on a day and a night background](docs/looks/l6-fluted-prism.jpg)
+
+Upright ribs 13 px wide, each shifting the background by up to 27 px either way. While moving, red and blue split apart by up to 22 px either way, full at 420 px/s, gone at rest. Still at rest.
+
+### L7: Still water with caustics
+
+![L7 after a tap, on a day and a night background](docs/looks/l7-still-water-caustics.jpg)
+
+Clear glass that is flat until tapped. In place of a shadow, light lands 20 px right and 44 px below as moving lines (pattern size 150 px, speed 0.55), and answers the ripples. The light keeps drifting at rest.
+
 ### Readability in the preview
 
 Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA asks for 4.5 on normal text and 3 on large text such as the time. Bold is below that.
@@ -125,6 +180,8 @@ Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA a
 | L3 Lens | 15.8, 6.7, 15.1 | 16.1, 9.5, 12.8 |
 
 L2's numbers assume light or dark mode matches the wallpaper. When they don't match, it drops to about 3:1.
+
+L4 to L7, measured the same way on the day, night and app window backgrounds, with rain falling on L4, ripples on L7, and L5 and L6 at rest. The lowest value of any text was 5.7 (L4), 6.7 (L5), 5.5 (L6) and 5.6 (L7).
 
 ## Layouts
 
@@ -152,6 +209,8 @@ L2's numbers assume light or dark mode matches the wallpaper. When they don't ma
 Newest first.
 
 ### 26 December 2026
+- L4 to L7 added as a live preview: four combinations of refraction styles. Rain was asked for. A style with a visible waterline in each card was turned down.
+- L2 and L3 turned down as they were.
 - Repository set up as a Rust project on AntiWebUI, with an empty window and no features. A draft of a first version was started and dropped before it was pushed, so there is nothing of it to restore.
 - L1, L2 and L3 compared side by side on light and dark wallpapers.
 - README and these notes added.
