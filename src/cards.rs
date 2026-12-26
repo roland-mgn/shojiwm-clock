@@ -3,6 +3,7 @@
 
 use crate::cities::City;
 use crate::controls::{icon, press, ringed};
+use crate::edges::edges;
 use crate::face::face;
 use crate::material::{Flow, mix, step};
 use crate::sky::{self, Place, Sky};
@@ -208,18 +209,12 @@ pub fn discs(ui: Ui) -> Vec<Disc> {
     })
 }
 
-#[derive(ShaderParams, Clone, Copy)]
-struct VeilParams {
-    color: Color,
-    hold: f32,
-    strength: f32,
-    up: f32,
-}
-
-static VEIL: Shader<VeilParams> = Shader::new("veil", include_str!("shaders/veil.wgsl"));
-
 pub fn cards(ui: Ui) -> Div {
     let grid = memo(move || Grids::of(ui));
+    let tall = memo(move || {
+        let (g, n) = (grid.get(), ui.cities.get().len());
+        ABOVE + mix(g.tall.all(n), g.low.all(n), ui.low.get()) + 24.0 + ui.floor()
+    });
     let list = div()
         .absolute()
         .left(0.0)
@@ -233,11 +228,7 @@ pub fn cards(ui: Ui) -> Div {
         .child(
             div()
                 .relative()
-                .dyn_style(move |s| {
-                    let (g, n) = (grid.get(), ui.cities.get().len());
-                    let all = mix(g.tall.all(n), g.low.all(n), ui.low.get());
-                    s.w(ui.main().0).h(ABOVE + all + 24.0 + ui.floor())
-                })
+                .dyn_style(move |s| s.w(ui.main().0).h(tall.get()))
                 .child(
                     for_each(
                         move || ui.cities.get(),
@@ -250,22 +241,7 @@ pub fn cards(ui: Ui) -> Div {
                 ),
         );
 
-    let veil = move |up: bool, tall: f32| {
-        shader(move || {
-            VEIL.params(VeilParams {
-                color: ui.pal.get().ground,
-                hold: if up { 0.1 } else { 0.42 },
-                strength: if up { 0.94 } else { 0.9 },
-                up: if up { 1.0 } else { 0.0 },
-            })
-        })
-        .absolute()
-        .left(0.0)
-        .right(0.0)
-        .h(tall)
-        .pointer_events_none()
-    };
-
+    let [top, bottom] = edges(ui, tall);
     div()
         .absolute()
         .inset(0.0)
@@ -279,8 +255,8 @@ pub fn cards(ui: Ui) -> Div {
             }
         })
         .child(list)
-        .child(veil(false, TOOLBAR + 18.0).top(0.0))
-        .child(veil(true, 56.0).bottom(0.0))
+        .child(top)
+        .child(bottom)
         .child(show(
             move || ui.cities.get().is_empty() && !ui.world.get(),
             move || {
@@ -807,10 +783,5 @@ mod tests {
         }
         assert_eq!(g.place((-900.0, 9000.0), 9), 8);
         assert_eq!(g.place((0.0, 0.0), 0), 0);
-    }
-
-    #[test]
-    fn the_shader_is_valid() {
-        anti_webui::wgpu::check_shader(&VEIL).unwrap();
     }
 }

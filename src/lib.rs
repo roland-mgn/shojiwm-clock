@@ -4,6 +4,7 @@ mod bar;
 mod cards;
 mod cities;
 mod controls;
+mod edges;
 mod face;
 mod material;
 mod metrics;
