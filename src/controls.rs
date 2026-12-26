@@ -54,7 +54,7 @@ pub const PIECES: usize = 6;
 struct WaterParams {
     /// The middle and half the size of each piece. One without a height isn't there.
     pieces: [[f32; 4]; PIECES],
-    /// Whether what is written on each is light.
+    /// Whether what is written on each is light, and how far it reaches for those before it.
     inks: [[f32; 4]; PIECES],
     lens: [f32; 4],
     look: [f32; 4],
@@ -65,19 +65,45 @@ struct WaterParams {
 
 static WATER: Shader<WaterParams> = Shader::new("water", include_str!("shaders/water.wgsl"));
 
-/// Water glass in the shape of `pieces`, over whatever the window has drawn before it. `wet` is
-/// how much they reach for each other, from 0 to 1: at rest every piece is crisp. The middle value
-/// says for each piece whether what is written on it is light, and so the glass dark.
-pub fn water(ui: Ui, f: impl Fn() -> ([[f32; 4]; PIECES], [f32; PIECES], f32) + 'static) -> Div {
+/// Pieces of water glass.
+#[derive(Clone, Copy, Default)]
+pub struct Drops {
+    /// The middle and half the size of each.
+    pub pieces: [[f32; 4]; PIECES],
+    /// Whether what is written on each is light, and so the glass dark.
+    pub inks: [f32; PIECES],
+    /// How far each reaches for the ones before it, of which the first two are no part. At rest
+    /// none does and all are crisp.
+    pub reach: [f32; PIECES],
+    /// The line that the pieces that reach for each other have in common: the height of their
+    /// middle.
+    pub line: f32,
+}
+
+impl Drops {
+    pub fn one(piece: [f32; 4], ink: f32) -> Self {
+        let mut d = Self::default();
+        d.pieces[0] = piece;
+        d.inks[0] = ink;
+        d
+    }
+}
+
+/// Water glass over whatever the window has drawn before it.
+pub fn water(ui: Ui, f: impl Fn() -> Drops + 'static) -> Div {
     div().pointer_events_none().fill(move || {
         let m = ui.mats.get().water;
         let p = ui.pal.get();
-        let (pieces, inks, wet) = f();
+        let drops = f();
+        let mut inks = [[0.0; 4]; PIECES];
+        for (n, i) in inks.iter_mut().enumerate() {
+            (i[0], i[1]) = (drops.inks[n], drops.reach[n]);
+        }
         let back = Image::backdrop();
         WATER
             .params(WaterParams {
-                pieces,
-                inks: inks.map(|i| [i, 0.0, 0.0, 0.0]),
+                pieces: drops.pieces,
+                inks,
                 lens: [m.bend(), m.rim(), m.split(), m.softness_px()],
                 look: [
                     m.highlight / 100.0,
@@ -85,7 +111,7 @@ pub fn water(ui: Ui, f: impl Fn() -> ([[f32; 4]; PIECES], [f32; PIECES], f32) + 
                     m.hint(),
                     m.border / 100.0,
                 ],
-                shape: [m.radius(), m.merge_distance * wet, 0.0, 0.0],
+                shape: [m.radius(), drops.line, 0.0, 0.0],
                 deep: p.deep,
                 pale: p.pale,
             })

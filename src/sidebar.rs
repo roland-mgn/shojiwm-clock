@@ -1,17 +1,18 @@
 //! The sidebar: the sections, the window buttons and the way to put it away. In a narrow window the
 //! sections are a bar at the bottom, which is always there.
 
-use crate::controls::{PIECES, frosted, icon, press, swell, water};
+use crate::controls::{Drops, frosted, icon, press, swell, water};
 use crate::material::Flow;
 use crate::metrics::{
     AFTER_LIGHTS, CONTROL, GLYPH, INSET, LIGHT, LIGHT_GAP, LIGHT_INSET, ROW, ROW_GAP, ROW_TEXT,
     SIDEBAR, TAB, TAB_GLYPH, TAB_INSET, TABS, TOOLBAR,
 };
-use crate::theme::{self, Palette};
+use crate::theme::{self, Palette, colour};
 use crate::ui::{Section, Ui};
-use crate::world::ink;
+use crate::world::{beside, ink};
 use anti_webui::prelude::*;
 use anti_webui_symbols_outlined::{self as icons, Symbol};
+use std::time::Duration;
 
 const FIRST: f32 = TOOLBAR + 4.0;
 /// From one section to the next.
@@ -35,17 +36,44 @@ struct FlatParams {
     /// Its corner, and how far the two reach for each other.
     shape: [f32; 2],
     feather: f32,
+    /// Where the panel starts that the selected part runs into, and how round the way into it is.
+    panel: [f32; 2],
     color: Color,
 }
 
 static FLAT: Shader<FlatParams> = Shader::new("flat", include_str!("shaders/flat.wgsl"));
 
+/// 1 while the selected section and the main section are one, 0 when they have let go of each
+/// other. They do when another section is selected, and run together again where that one is.
+fn joined(ui: Ui) -> Animated<f32> {
+    let joined = animated(1.0);
+    let latest = std::rc::Rc::new(std::cell::Cell::new(0_u32));
+    effect(move || {
+        ui.section.get();
+        let mine = latest.get() + 1;
+        latest.set(mine);
+        if mine == 1 {
+            return;
+        }
+        joined.to(0.0, Transition::ms(110).ease_out());
+        let latest = latest.clone();
+        set_timeout(Duration::from_millis(190), move || {
+            if latest.get() == mine {
+                joined.spring_to(1.0, Flow::of(ui.mats.get_untracked().flat.flow).home());
+            }
+        });
+    });
+    joined
+}
+
 /// The selected section, in the flat colour. On its way to another it stretches a little. `at`
-/// says where a section is, the middle and half the size, also between two of them.
+/// says where a section is, the middle and half the size, also between two of them. `panel` is
+/// where the main section starts, if it is one with that.
 fn selected(
     ui: Ui,
     radius: f32,
-    shade: fn(&Palette) -> Color,
+    shade: impl Fn() -> Color + 'static,
+    panel: Option<f32>,
     at: impl Fn(f32) -> [f32; 4] + 'static,
 ) -> Div {
     let row = move || {
@@ -54,19 +82,33 @@ fn selected(
     };
     let flow = Flow::of(ui.mats.get_untracked().flat.flow);
     let (head, tail) = (follow(row, flow.home()), follow(row, flow.tail()));
+    let joined = panel.map(|x| (x, joined(ui)));
     shader(move || {
         let flat = ui.mats.get().flat;
         // The tail stays within a row and a half, and gets thinner the longer it is.
         let far = (tail.get() - head.get()).clamp(-1.5, 1.5);
         let thin = 1.0 - 0.35 * far.abs().min(1.0);
         let [x, y, w, h] = at(head.get() + far);
+        let (mut head, mut tail) = (at(head.get()), [x, y, w * thin, h * thin]);
+        let mut panel = [1e4, 0.0];
+        if let Some((edge, joined)) = joined {
+            let t = joined.get();
+            // It goes on under the panel, until all of its round end is.
+            for part in [&mut head, &mut tail] {
+                let left = part[0] - part[2];
+                let right = part[0] + part[2] + (edge + h + 2.0 - x - w) * t;
+                (part[0], part[2]) = ((left + right) * 0.5, (right - left) * 0.5);
+            }
+            panel = [edge, (6.0 + 0.8 * flat.merge_distance) * t.clamp(0.0, 1.0)];
+        }
         FLAT.params(FlatParams {
-            head: at(head.get()),
-            tail: [x, y, w * thin, h * thin],
+            head,
+            tail,
             // At rest the two are one, and exactly as big as the section.
             shape: [radius, flat.merge_distance * 0.45 * far.abs().min(1.0)],
             feather: flat.feather(),
-            color: shade(&ui.pal.get()),
+            panel,
+            color: shade(),
         })
     })
     .absolute()
@@ -74,19 +116,22 @@ fn selected(
 }
 
 /// The icon of a section, filled in the system colour while it is the selected one.
-fn sign(ui: Ui, s: Section, size: f32, on: Memo<bool>) -> Div {
+fn sign(s: Section, size: f32, on: Memo<bool>, accent: impl Fn() -> Color + 'static) -> Div {
     icon(symbol(s), size)
         .transition(Transition::ms(200))
         .dyn_style(move |st| {
-            let p = ui.pal.get();
             let st = st.font_axis(b"FILL", if on.get() { 1.0 } else { 0.0 });
-            if on.get() { st.text_color(p.accent) } else { st }
+            if on.get() { st.text_color(accent()) } else { st }
         })
 }
 
-fn item(ui: Ui, n: usize, s: Section) -> Div {
+fn item(ui: Ui, n: usize, s: Section, light: Animated<f32>) -> Div {
     let i = Interaction::new();
     let on = memo(move || ui.section.get() == s);
+    // Only Timezones has a map next to it, which may be dark in the light theme.
+    let light = move || {
+        if s == Section::Timezones { light.get() } else { ui.pal.get().dark }
+    };
     let b = div()
         .absolute()
         .left(INSET)
@@ -104,6 +149,8 @@ fn item(ui: Ui, n: usize, s: Section) -> Div {
         .interaction(i)
         .dyn_style(move |st| {
             let hover = i.hovered() && !on.get();
+            // The selected one is written on the colour of the main section.
+            let st = if on.get() { st.text_color(theme::ink(light())) } else { st };
             st.bg(ui.pal.get().ink.with_alpha(if hover { 0.08 } else { 0.0 }))
                 .font_weight(if on.get() {
                     FontWeight::SEMIBOLD
@@ -111,7 +158,10 @@ fn item(ui: Ui, n: usize, s: Section) -> Div {
                     FontWeight::MEDIUM
                 })
         })
-        .child(sign(ui, s, GLYPH, on))
+        .child(sign(s, GLYPH, on, move || {
+            let p = ui.pal.get();
+            colour(p.deep, 1.0).mix(colour(p.pale, 1.0), light())
+        }))
         .child(s.name())
         .access(move |a| {
             a.role(Role::Tab)
@@ -123,13 +173,18 @@ fn item(ui: Ui, n: usize, s: Section) -> Div {
     press(ui, b)
 }
 
-/// The sections, on the glass. They leave with it to the left.
+/// The sections, on the glass. They leave with it to the left. The selected one is a part of the
+/// main section.
 pub fn sidebar(ui: Ui) -> Div {
+    let middle = FIRST + ROW * 0.5;
+    let shade = beside(ui, middle);
+    let light = ink(ui, move || [0.0, FIRST, 8.0, ROW]);
     let mut bar = div()
         .absolute()
         .top(0.0)
         .bottom(0.0)
-        .w(SIDEBAR)
+        // A little under the main section, so that nothing shows between the two.
+        .w(SIDEBAR + 1.0)
         .overflow_hidden()
         .dyn_style(move |s| {
             let side = ui.side.get();
@@ -141,19 +196,24 @@ pub fn sidebar(ui: Ui) -> Div {
         })
         .on_pointer_down(move_window)
         .child(
-            selected(ui, ROW * 0.5, |p| p.ground, |row| {
+            selected(ui, ROW * 0.5, move || shade.get(), Some(SIDEBAR), |row| {
                 let middle = FIRST + row * PITCH + ROW * 0.5;
                 [SIDEBAR * 0.5, middle, SIDEBAR * 0.5 - INSET, ROW * 0.5]
             })
             .left(0.0)
             .top(0.0)
-            .w(SIDEBAR)
+            .w(SIDEBAR + 1.0)
             .h(FIRST + Section::ALL.len() as f32 * PITCH + 20.0),
         );
     for (n, s) in Section::ALL.into_iter().enumerate() {
-        bar = bar.child(item(ui, n, s));
+        bar = bar.child(item(ui, n, s, light));
     }
     bar
+}
+
+/// The bar is over the main section, so in the dark the shade of that would hardly show on it.
+fn on_bar(p: &Palette) -> Color {
+    p.ground.mix(p.raised, p.dark)
 }
 
 /// How wide a section is in the bar at the bottom of a window this wide.
@@ -203,9 +263,7 @@ pub fn tabs(ui: Ui) -> Show {
                     .inset(0.0),
                 )
                 .child(
-                    // The bar is over the main section, so in the dark the shade of that would
-                    // hardly show on it.
-                    selected(ui, TABS * 0.5 - TAB_INSET, |p| p.ground.mix(p.raised, p.dark), move |n| {
+                    selected(ui, TABS * 0.5 - TAB_INSET, move || on_bar(&ui.pal.get()), None, move |n| {
                         let half = tab.get() * 0.5;
                         let x = PAD + TAB_INSET + n * tab.get() + half;
                         [x, PAD + TABS * 0.5, half, TABS * 0.5 - TAB_INSET]
@@ -232,7 +290,7 @@ fn tab_of(ui: Ui, s: Section, wide: Memo<f32>) -> Div {
             st.w(wide.get())
                 .bg(ui.pal.get().ink.with_alpha(if hover { 0.08 } else { 0.0 }))
         })
-        .child(sign(ui, s, TAB_GLYPH, on))
+        .child(sign(s, TAB_GLYPH, on, move || ui.pal.get().accent))
         .access(move |a| {
             a.role(Role::Tab)
                 .label(s.name())
@@ -317,10 +375,8 @@ pub fn chrome(ui: Ui) -> Div {
     let glass = water(ui, move || {
         let out = ((ui.away() - 0.35) / 0.65).clamp(0.0, 1.0);
         let half = (CONTROL * 0.5 + by.get()) * out * much();
-        let mut pieces = [[0.0; 4]; PIECES];
         let middle = PAD + CONTROL * 0.5;
-        pieces[0] = [middle, middle, half, half];
-        (pieces, [light.get(); PIECES], 0.0)
+        Drops::one([middle, middle, half, half], light.get())
     })
     .absolute()
     .top(INSET - PAD)

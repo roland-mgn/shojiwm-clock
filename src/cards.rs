@@ -1,40 +1,56 @@
-//! The city clocks: solid cards in a grid that scrolls under the controls.
+//! The city clocks: solid cards in a grid that scrolls under the controls. In a narrow window they
+//! are wide and low, one below the other, with the clock on the left.
 
 use crate::cities::City;
 use crate::controls::{icon, press, ringed};
 use crate::face::face;
-use crate::material::Flow;
+use crate::material::{Flow, mix, step};
 use crate::theme::Palette;
-use crate::time::read;
-use crate::metrics::{CONTROL, TEXT, TOOLBAR};
+use crate::time::{Reading, read};
+use crate::metrics::{CONTROL, SIDEBAR, TEXT, TOOLBAR};
 use crate::sidebar::move_window;
-use crate::ui::{Ui, corners, has, rounded};
+use crate::ui::{FONT, Ui, corners, has, rounded};
+use anti_webui::core::svg::measure_text;
 use anti_webui::prelude::*;
 use anti_webui_symbols_outlined as icons;
 
-const GAP: f32 = 16.0;
 const NARROWEST: f32 = 232.0;
 /// Where the first row starts.
 const ABOVE: f32 = TOOLBAR + 8.0;
 
+/// Around the clock in a low card.
+const PAD: f32 = 12.0;
+/// From there to the words, and right of the time. The second is for small cards.
+const BESIDE: (f32, f32) = (14.0, 10.0);
+const END: (f32, f32) = (18.0, 14.0);
+/// The size of the mark of a picked card.
+const MARK: f32 = 24.0;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Grid {
     margin: f32,
+    gap: f32,
     columns: usize,
     width: f32,
     disc: f32,
     height: f32,
 }
 
+fn margin(room: f32) -> f32 {
+    if room < 400.0 { 12.0 } else { 20.0 }
+}
+
 impl Grid {
-    fn new(room: f32) -> Self {
-        let margin = if room < 400.0 { 12.0 } else { 20.0 };
+    /// Tall cards, with the clock above the words.
+    fn tall(room: f32) -> Self {
+        let (margin, gap) = (margin(room), 16.0);
         let inner = (room - 2.0 * margin).max(120.0);
-        let columns = ((inner + GAP) / (NARROWEST + GAP)).floor().max(1.0);
-        let width = (inner - GAP * (columns - 1.0)) / columns;
+        let columns = ((inner + gap) / (NARROWEST + gap)).floor().max(1.0);
+        let width = (inner - gap * (columns - 1.0)) / columns;
         let disc = (width * 0.64).clamp(80.0, 176.0).round();
         Self {
             margin,
+            gap,
             columns: columns as usize,
             width,
             disc,
@@ -42,25 +58,100 @@ impl Grid {
         }
     }
 
+    /// Low cards as wide as there is room, with the clock on the left.
+    fn low(room: f32) -> Self {
+        let margin = margin(room);
+        let width = (room - 2.0 * margin).max(120.0);
+        let disc = (width * 0.19).clamp(48.0, 64.0).round();
+        Self {
+            margin,
+            gap: 10.0,
+            columns: 1,
+            width,
+            disc,
+            height: disc + 2.0 * PAD,
+        }
+    }
+
     fn at(&self, n: usize) -> (f32, f32) {
         let (column, row) = (n % self.columns, n / self.columns);
         (
-            self.margin + column as f32 * (self.width + GAP),
-            row as f32 * (self.height + GAP),
+            self.margin + column as f32 * (self.width + self.gap),
+            row as f32 * (self.height + self.gap),
         )
     }
 
     /// Which place the middle of a card at this corner is over.
     fn place(&self, (x, y): (f32, f32), count: usize) -> usize {
-        let column = ((x - self.margin + self.width * 0.5) / (self.width + GAP)).floor();
-        let row = ((y + self.height * 0.5) / (self.height + GAP)).floor();
+        let column = ((x - self.margin + self.width * 0.5) / (self.width + self.gap)).floor();
+        let row = ((y + self.height * 0.5) / (self.height + self.gap)).floor();
         let column = column.clamp(0.0, (self.columns - 1) as f32) as usize;
         (row.max(0.0) as usize * self.columns + column).min(count.saturating_sub(1))
     }
 
-    fn tall(&self, count: usize) -> f32 {
+    /// How high this many cards are together.
+    fn all(&self, count: usize) -> f32 {
         let rows = count.div_ceil(self.columns) as f32;
-        (rows * (self.height + GAP) - GAP).max(0.0)
+        (rows * (self.height + self.gap) - self.gap).max(0.0)
+    }
+
+    fn small(&self) -> bool {
+        self.width < 300.0
+    }
+
+    /// The size of the time in a low card.
+    fn time(&self) -> f32 {
+        if self.small() { 20.0 } else { 26.0 }
+    }
+
+    /// How far from the clock the words in a low card start, and from the right edge they end.
+    fn words(&self) -> (f32, f32) {
+        if self.small() {
+            (BESIDE.1, END.1)
+        } else {
+            (BESIDE.0, END.0)
+        }
+    }
+
+    /// Whether a low card has room for both the time and the mark of a picked one. Without it the
+    /// mark takes the place of the time.
+    fn roomy(&self) -> bool {
+        self.width >= 400.0
+    }
+}
+
+/// The tall cards and the low ones. While the window gets narrow the cards are between the two.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Grids {
+    tall: Grid,
+    low: Grid,
+    narrow: bool,
+}
+
+impl Grids {
+    fn of(ui: Ui) -> Self {
+        let (window, narrow) = (ui.size.get().0, ui.narrow.get());
+        // Each as it was before the sidebar moved, so that the cards only change once.
+        let beside = narrow && ui.shown.get();
+        Self {
+            tall: Grid::tall(if beside { window - SIDEBAR } else { ui.main_goal().0 }),
+            low: Grid::low(window),
+            narrow,
+        }
+    }
+
+    /// The one that the cards are in, or on their way to.
+    fn now(&self) -> Grid {
+        if self.narrow { self.low } else { self.tall }
+    }
+
+    fn at(&self, n: usize, t: f32) -> (f32, f32) {
+        let (a, b) = (self.tall.at(n), self.low.at(n));
+        (mix(a.0, b.0, t), mix(a.1, b.1, t))
+    }
+
+    fn mixed(&self, of: fn(&Grid) -> f32, t: f32) -> f32 {
+        mix(of(&self.tall), of(&self.low), t)
     }
 }
 
@@ -75,7 +166,7 @@ struct VeilParams {
 static VEIL: Shader<VeilParams> = Shader::new("veil", include_str!("shaders/veil.wgsl"));
 
 pub fn cards(ui: Ui) -> Div {
-    let grid = memo(move || Grid::new(ui.main_goal().0));
+    let grid = memo(move || Grids::of(ui));
     let list = div()
         .absolute()
         .left(0.0)
@@ -89,8 +180,9 @@ pub fn cards(ui: Ui) -> Div {
             div()
                 .relative()
                 .dyn_style(move |s| {
-                    let tall = grid.get().tall(ui.cities.get().len());
-                    s.w(ui.main().0).h(ABOVE + tall + 24.0 + ui.floor())
+                    let (g, n) = (grid.get(), ui.cities.get().len());
+                    let all = mix(g.tall.all(n), g.low.all(n), ui.low.get());
+                    s.w(ui.main().0).h(ABOVE + all + 24.0 + ui.floor())
                 })
                 .child(
                     for_each(
@@ -173,18 +265,118 @@ pub fn cards(ui: Ui) -> Div {
         ))
 }
 
-fn card(ui: Ui, c: &'static City, grid: Memo<Grid>) -> Div {
+/// The words of a card, for measuring them too.
+fn name_text(size: f32) -> Style {
+    Style::default()
+        .font_family(FONT)
+        .text_size(size)
+        .font_weight(FontWeight::SEMIBOLD)
+        .font_axis(b"wdth", 108.0)
+}
+
+fn time_text(size: f32) -> Style {
+    Style::default()
+        .font_family(FONT)
+        .text_size(size)
+        .font_weight(FontWeight::SEMIBOLD)
+}
+
+fn note_text(size: f32) -> Style {
+    Style::default().font_family(FONT).text_size(size)
+}
+
+/// As much of `text` as there is room for.
+fn fit(text: &str, room: f32, style: &Style) -> String {
+    if measure_text(text, style).0 <= room {
+        return text.to_string();
+    }
+    let mut part: Vec<char> = text.chars().collect();
+    while part.pop().is_some() {
+        let short = format!("{}…", part.iter().collect::<String>().trim_end());
+        if measure_text(&short, style).0 <= room {
+            return short;
+        }
+    }
+    String::new()
+}
+
+/// What a card says and how wide that is: in a tall card and in a low one.
+#[derive(Clone, PartialEq)]
+struct Words {
+    name: String,
+    clock: String,
+    note: String,
+    name_wide: f32,
+    clock_wide: (f32, f32),
+    note_wide: f32,
+}
+
+/// The sizes of the name, the time and the difference in a tall card, and of the first and the last
+/// in a low one.
+const NAME: f32 = 18.0;
+const LINE: f32 = 14.0;
+const LOW_NAME: f32 = 17.0;
+const LOW_LINE: f32 = 13.0;
+
+impl Words {
+    fn new(c: &City, r: &Reading, g: &Grids) -> Self {
+        let clock = r.clock();
+        let wide = |size: f32| measure_text(&clock, &time_text(size)).0;
+        let clock_wide = (wide(LINE), wide(g.low.time()));
+        let (name, note) = if g.narrow {
+            let mark = if g.low.roomy() { MARK + PAD } else { 0.0 };
+            let (start, end) = g.low.words();
+            let room =
+                g.low.width - PAD - g.low.disc - start - 8.0 - clock_wide.1 - end - mark;
+            let style = note_text(LOW_LINE);
+            let note = [r.difference(), r.short_difference()]
+                .into_iter()
+                .find(|n| measure_text(n, &style).0 <= room)
+                .unwrap_or_else(|| r.hours());
+            (fit(c.name, room, &name_text(LOW_NAME)), note)
+        } else {
+            let room = g.tall.width * 0.88;
+            let style = note_text(LINE);
+            (
+                fit(c.name, room, &name_text(NAME)),
+                fit(&r.difference(), room - clock_wide.0 - 7.0, &style),
+            )
+        };
+        Self {
+            name_wide: measure_text(&name, &name_text(NAME)).0,
+            note_wide: measure_text(&note, &note_text(LINE)).0,
+            clock_wide,
+            name,
+            clock,
+            note,
+        }
+    }
+}
+
+/// One line of words that starts at `x`, with its middle at `y`.
+fn line(s: Style, (x, y): (f32, f32), size: f32) -> Style {
+    let high = (size * 1.36).round();
+    s.left(x)
+        .top(y - high * 0.5)
+        .h(high)
+        .text_size(size)
+        .line_height(LineHeight::Px(high))
+}
+
+fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
     let index = memo(move || ui.cities.get().iter().position(|l| std::ptr::eq(*l, c)));
     let picked = memo(move || has(&ui.picked.get(), c));
     let held = signal(false);
-    let first = untrack(|| grid.get());
-    let place = animated(first.at(untrack(|| index.get()).unwrap_or(0)));
-    let width = animated(first.width);
+    let (first, t) = untrack(|| (grid.get(), ui.low.get()));
+    let place = animated(first.at(untrack(|| index.get()).unwrap_or(0), t));
+    let width = animated(first.mixed(|g| g.width, t));
 
-    // To its place in the grid: with the window while that is resized, and on a spring otherwise.
-    let last = std::cell::Cell::new(ui.size.get_untracked());
+    // To its place in the grid: with the window while that is resized or getting narrow, and on a
+    // spring otherwise.
+    let last = std::cell::Cell::new((ui.size.get_untracked(), t));
     effect(move || {
-        let (g, size) = (grid.get(), ui.size.get());
+        let (g, t) = (grid.get(), ui.low.get());
+        let size = (ui.size.get(), t);
         let resized = last.replace(size) != size;
         let Some(n) = index.get() else {
             return;
@@ -194,11 +386,11 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grid>) -> Div {
         }
         untrack(|| {
             if resized {
-                place.set(g.at(n));
-                width.set(g.width);
+                place.set(g.at(n, t));
+                width.set(g.mixed(|g| g.width, t));
             } else {
-                place.spring_to(g.at(n), ui.home());
-                width.spring_to(g.width, ui.home());
+                place.spring_to(g.at(n, t), ui.home());
+                width.spring_to(g.mixed(|g| g.width, t), ui.home());
             }
         });
     });
@@ -209,6 +401,21 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grid>) -> Div {
         ui.minute.get();
         read(ui.now.get_untracked(), &zone, &here)
     });
+    let words = memo(move || Words::new(c, &reading.get(), &grid.get()));
+    // Where the clock is: its left edge, its top and its size.
+    let disc = move || {
+        let (g, t) = (grid.get(), ui.low.get());
+        let size = g.mixed(|g| g.disc, t);
+        (mix((width.get() - size) * 0.5, PAD, t), mix(22.0, PAD, t), size)
+    };
+    // The words stay with it, below or beside it. They change places while they can't be seen, as
+    // they would cross the clock and each other otherwise.
+    let low = memo(move || ui.low.get() > 0.45);
+    let seen = move || {
+        let t = ui.low.get();
+        1.0 - step(0.0, 0.3, t) + step(0.6, 0.95, t)
+    };
+
     let i = Interaction::new();
     let lift = follow(
         move || if held.get() { 1.0 } else { 0.0 },
@@ -225,9 +432,6 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grid>) -> Div {
     };
     let body = div()
         .absolute()
-        .flex()
-        .flex_col()
-        .items_center()
         .whitespace_nowrap()
         .interaction(i)
         .dyn_style(move |s| {
@@ -236,8 +440,7 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grid>) -> Div {
             s.left(x)
                 .top(y + ABOVE)
                 .w(width.get())
-                .h(g.height)
-                .pt(22.0_f32)
+                .h(g.mixed(|g| g.height, ui.low.get()))
                 .rounded(ui.mats.get().flat.radius())
                 .bg(look(&p))
                 .scale(1.0 + 0.025 * t)
@@ -253,36 +456,68 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grid>) -> Div {
         })
         .child(
             face(ui, move || reading.get(), (c.lat, c.lon))
-                .flex_none()
-                .dyn_style(move |s| s.size(grid.get().disc)),
+                .absolute()
+                .dyn_style(move |s| {
+                    let (x, y, size) = disc();
+                    s.size(size).left(x).top(y)
+                }),
         )
         .child(
-            div()
-                .mt(16.0)
-                .h(24.0)
-                .max_w(Length::Percent(88.0))
-                .overflow_hidden()
-                .text_size(18.0_f32)
-                .line_height(LineHeight::Px(24.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .font_axis(b"wdth", 108.0)
-                .child(c.name),
+            text(move || words.get().name)
+                .absolute()
+                .dyn_style(move |_| {
+                    let (w, (x, y, size)) = (words.get(), disc());
+                    let (at, size) = if low.get() {
+                        let x = x + size + grid.get().low.words().0;
+                        ((x, y + size * 0.5 - 10.5), LOW_NAME)
+                    } else {
+                        let x = (width.get() - w.name_wide) * 0.5;
+                        ((x, y + size + 28.0), NAME)
+                    };
+                    line(name_text(size), at, size).opacity(seen())
+                }),
         )
         .child(
-            div()
-                .h(22.0)
-                .flex()
-                .items_center()
-                .gap(7.0_f32)
-                .text_size(14.0_f32)
-                .line_height(LineHeight::Px(22.0))
-                .child(text(move || reading.get().clock()).font_weight(FontWeight::SEMIBOLD))
-                .child(
-                    text(move || reading.get().difference())
-                        .dyn_style(move |s| s.text_color(ui.pal.get().muted)),
-                ),
+            text(move || words.get().clock)
+                .absolute()
+                .dyn_style(move |_| {
+                    let (w, g, (_, y, size)) = (words.get(), grid.get().low, disc());
+                    let (at, size, there) = if low.get() {
+                        let split = ui.split.get().clamp(0.0, 1.0);
+                        // It makes room for the mark, or makes way for it.
+                        let (aside, there) = if g.roomy() {
+                            ((MARK + PAD) * split, 1.0)
+                        } else {
+                            (0.0, 1.0 - (split * 1.6).min(1.0))
+                        };
+                        let x = width.get() - g.words().1 - w.clock_wide.1 - aside;
+                        ((x, y + size * 0.5), g.time(), there)
+                    } else {
+                        let both = w.clock_wide.0 + 7.0 + w.note_wide;
+                        let x = (width.get() - both) * 0.5;
+                        ((x, y + size + 51.0), LINE, 1.0)
+                    };
+                    line(time_text(size), at, size).opacity(seen() * there)
+                }),
         )
-        .child(mark(ui, picked))
+        .child(
+            text(move || words.get().note)
+                .absolute()
+                .dyn_style(move |_| {
+                    let (w, (x, y, size)) = (words.get(), disc());
+                    let (at, size) = if low.get() {
+                        let x = x + size + grid.get().low.words().0;
+                        ((x, y + size * 0.5 + 11.0), LOW_LINE)
+                    } else {
+                        let x = (width.get() + w.clock_wide.0 + 7.0 - w.note_wide) * 0.5;
+                        ((x, y + size + 51.0), LINE)
+                    };
+                    line(note_text(size), at, size)
+                        .text_color(ui.pal.get().muted)
+                        .opacity(seen())
+                }),
+        )
+        .child(mark(ui, picked, grid))
         .access(move |a| {
             let r = reading.get();
             let a = a.label(format!("{}, {}, {}", c.name, r.clock(), r.difference()));
@@ -312,7 +547,7 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grid>) -> Div {
                     let flow = Flow::of(ui.mats.get_untracked().flat.flow);
                     place.spring_to(to, flow.held());
                     let n = ui.cities.get_untracked().len();
-                    let to = untrack(|| grid.get()).place(to, n);
+                    let to = untrack(|| grid.get()).now().place(to, n);
                     if let Some(now) = untrack(|| index.get()).filter(|now| *now != to) {
                         ui.cities.update(|l| {
                             let c = l.remove(now);
@@ -345,17 +580,15 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grid>) -> Div {
 }
 
 /// Whether a card is picked, while cities can be.
-fn mark(ui: Ui, picked: Memo<bool>) -> Div {
+fn mark(ui: Ui, picked: Memo<bool>, grid: Memo<Grids>) -> Div {
     let on = follow(
         move || if picked.get() { 1.0 } else { 0.0 },
         ui.home(),
     );
     div()
         .absolute()
-        .top(12.0)
-        .right(12.0)
-        .size(24.0)
-        .rounded(12.0_f32)
+        .size(MARK)
+        .rounded(MARK * 0.5)
         .border(2.0_f32)
         .flex()
         .items_center()
@@ -367,7 +600,10 @@ fn mark(ui: Ui, picked: Memo<bool>) -> Div {
                 return s.hidden();
             }
             let k = on.get().clamp(0.0, 1.0);
-            s.opacity(t)
+            let (low, g) = (ui.low.get(), grid.get().low);
+            s.top(mix(12.0, (g.height - MARK) * 0.5, low))
+                .right(mix(12.0, g.words().1, low))
+                .opacity(t)
                 .scale(0.6 + 0.4 * t)
                 .bg(p.accent.with_alpha(k))
                 .border_color(p.muted.mix(p.accent, k))
@@ -451,19 +687,30 @@ mod tests {
     #[test]
     fn fills_the_section() {
         for room in [200, 280, 360, 480, 640, 900, 1120, 1700] {
-            let g = Grid::new(room as f32);
+            let g = Grid::tall(room as f32);
             let right = g.at(g.columns - 1).0 + g.width;
             assert!((right - (room as f32 - g.margin)).abs() < 0.1, "{room} {g:?}");
             assert!(g.columns == 1 || g.width >= NARROWEST - 0.1);
             assert!(g.disc <= g.width);
         }
         // The window opens with three, as in the sketch.
-        assert_eq!(Grid::new(900.0).columns, 3);
+        assert_eq!(Grid::tall(900.0).columns, 3);
+    }
+
+    #[test]
+    fn low_cards_are_one_below_the_other() {
+        for room in [250, 320, 420, 639] {
+            let g = Grid::low(room as f32);
+            assert_eq!(g.at(1).0, g.margin);
+            assert!((g.margin * 2.0 + g.width - room as f32).abs() < 0.1);
+            assert!(g.width > g.height * 2.4, "{room} {g:?}");
+            assert_eq!(g.place((g.margin, g.at(2).1 + g.height * 0.4), 9), 2);
+        }
     }
 
     #[test]
     fn a_card_belongs_where_its_middle_is() {
-        let g = Grid::new(900.0);
+        let g = Grid::tall(900.0);
         for n in 0..9 {
             let (x, y) = g.at(n);
             assert_eq!(g.place((x, y), 9), n);

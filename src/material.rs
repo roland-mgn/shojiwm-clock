@@ -66,8 +66,14 @@ pub const fn hex(v: u32) -> [f32; 3] {
     ]
 }
 
-fn lerp(a: f32, b: f32, t: f32) -> f32 {
+pub fn mix(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
+}
+
+/// From 0 to 1 between two values, slowly at both ends.
+pub fn step(from: f32, to: f32, x: f32) -> f32 {
+    let t = ((x - from) / (to - from)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 impl Glass {
@@ -128,11 +134,11 @@ impl Flow {
     }
     /// Going home.
     pub fn home(self) -> Spring {
-        Spring::from_ratio(lerp(460.0, 150.0, self.0), lerp(1.0, 0.56, self.0))
+        Spring::from_ratio(mix(460.0, 150.0, self.0), mix(1.0, 0.56, self.0))
     }
     /// Under the pointer.
     pub fn held(self) -> Spring {
-        Spring::from_ratio(lerp(1500.0, 700.0, self.0), 0.88)
+        Spring::from_ratio(mix(1500.0, 700.0, self.0), 0.88)
     }
     /// How loose it all is: 1 is a flow of 21, which these movements were first made for.
     pub fn loose(self) -> f32 {
@@ -140,20 +146,20 @@ impl Flow {
     }
     /// What is left behind when something moves on.
     pub fn tail(self) -> Spring {
-        Spring::from_ratio(lerp(460.0, 260.0, self.loose()), 1.0)
+        Spring::from_ratio(mix(460.0, 260.0, self.loose()), 1.0)
     }
-    /// How a piece leaves another: quickly, landing softly (the curve of bea4dev's island demo).
+    /// How a piece leaves another: quickly, landing softly (the curve of bea4dev's island demo, at
+    /// a flow of 21 as long as there).
     pub fn split(self) -> Transition {
-        let ms = lerp(420.0, 1000.0, self.loose());
+        let ms = mix(800.0, 1000.0, self.loose());
         Transition::ms(ms as u64).cubic_bezier(0.1, 0.9, 0.2, 1.0)
     }
-    /// The world view opens: the edges that go away from the button, and those next to it. At a
-    /// flow of 21 it is the motion of the live activities in shoji-bar-4 (`feel` in `liquid.rs`).
+    /// The world view opens: its middle leads, and it grows after that.
     pub fn lead(self) -> Spring {
-        Spring::from_ratio(lerp(420.0, 260.0, self.loose()), lerp(1.0, 0.80, self.loose()))
+        Spring::from_ratio(mix(250.0, 170.0, self.loose()), mix(1.0, 0.80, self.loose()))
     }
     pub fn trail(self) -> Spring {
-        Spring::from_ratio(lerp(380.0, 170.0, self.loose()), lerp(1.0, 0.92, self.loose()))
+        Spring::from_ratio(mix(125.0, 85.0, self.loose()), mix(1.0, 0.92, self.loose()))
     }
 }
 
@@ -284,7 +290,7 @@ pub fn pair_from(c: [f32; 3]) -> ([f32; 3], [f32; 3]) {
         } else {
             (1.0, (target - own) / (1.0 - own).max(1e-4))
         };
-        c.map(|v| lerp(v, to, t))
+        c.map(|v| mix(v, to, t))
     };
     (toward(0.33), toward(0.77))
 }

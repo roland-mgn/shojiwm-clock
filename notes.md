@@ -6,9 +6,9 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 
 | | Current |
 |---|---|
-| Look | L23: the materials of L22 (frosted sidebar, solid main section, water glass buttons and search bar) with Apple's corners and edges, and much less flow and merging. |
-| Layout | S6, built: Apple's sizes (S3), bigger and round sections in the sidebar (S5), and a bar of icons at the bottom instead of it in narrow windows |
-| Features | F1 (Timezones), F7 (Edit) and F8 (World view over the whole main section) are built. F2 to F5 are in the sidebar and not built. |
+| Look | L24: the materials of L22 (frosted sidebar, solid main section, water glass buttons and search bar) with the corners, edges and little flow of L23, and the selected section in one piece with the main section |
+| Layout | S7, built: Apple's sizes (S3), bigger and round sections in the sidebar (S5), and in narrow windows a bar of icons at the bottom instead of it (S6) and wide, low cards |
+| Features | F1 (Timezones), F7 (Edit, moving as in F9) and F8 (World view over the whole main section, opening as in F10) are built. F2 to F5 are in the sidebar and not built. |
 
 ## How to go back
 
@@ -43,7 +43,8 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L20 | Frosted glass | Current, for the sidebar. Roundness, flow and merge distance replaced by L23. |
 | L21 | Flat colour | Current, for the main section and everything solid in it. Roundness, flow and merge distance replaced by L23. |
 | L22 | Materials by area | Built (pull request 5). Which material goes where and the shades are current. Corners, edges, shadow, flow and merging replaced by L23. |
-| L23 | Apple's corners and edges, little flow | Current, built (pull request 6) |
+| L23 | Apple's corners and edges, little flow | Current, built (pull request 6). The selected section as a row of its own is replaced by L24, the speed of Edit by F9 and that of the world view by F10. |
+| L24 | Selected section in one piece with the main section | Current, built (pull request 7) |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
 
@@ -527,6 +528,20 @@ The sidebar goes on 420 with ratio 1.0 whatever the flow is, so that nothing of 
 | Night | 10.2:1 | 7.7:1 |
 | App window (white) | 4.7:1 | 9.4:1 |
 
+### L24: selected section in one piece with the main section
+
+Built in pull request 7. Asked for: the button on the left merges into the right panel when it is selected. "The button on the left" was read as the selected section of the sidebar (Timezones, Alarm and so on). In L22 the two were joined as well, with a sidebar and sizes that are no longer there, and in L23 the section was a row of its own. What isn't here is as in L23.
+
+![The selected section in the dark theme](docs/app/2026-12-26-merged-option-dark.jpg)
+![The selected section in the light theme](docs/app/2026-12-26-merged-option-light.jpg)
+![From Timezones to Stopwatch, 0 to 600 ms](docs/app/2026-12-26-merged-option-moving.jpg)
+
+- **Shape:** round on the left as before (18), and on the right it runs into the main section, with a round way in of 14 above and below it. That is 6 + 0.8 x the merge distance of the flat colour.
+- **Movement:** when another section is selected, it lets go of the main section in 110 ms (ease out), glides there, and from 190 ms on runs into it again, on the spring for going home. While it has let go it ends 8 before the main section, as in L23.
+- **Next to the open map** it has the colour of the sea beside it, night or day, as the map goes up to the edge there. The change takes 240 ms (ease in and out). Its name and icon are light on the night side and dark on the day side, in both themes.
+- In the bar at the bottom of a narrow window the selected section stays a capsule of its own, as that bar floats over the main section.
+- To bring the row of L23 back, pass `None` instead of `Some(SIDEBAR)` to `selected` in `src/sidebar.rs`.
+
 ### Readability in the preview
 
 Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA asks for 4.5 on normal text and 3 on large text such as the time. Bold is below that.
@@ -559,6 +574,7 @@ L19 to L21 at rest with the values above, on the morning, night and app window b
 | S4 | Round sidebar button, and a bar at the bottom | Built (pull request 6). How the bar works and its material are current, its names and size are replaced by S6. The round button is replaced by S5, which has that of S3 again. |
 | S5 | Bigger, round sections in the sidebar | Current, built (pull request 6) |
 | S6 | Bar at the bottom without names | Current, built (pull request 6) |
+| S7 | Wide, low cards in narrow windows | Current, built (pull request 7) |
 
 ### S1: first window sketch (25 December 2026)
 
@@ -680,6 +696,30 @@ The bar of S4 with only its icons, as asked for (pull request 6). The sidebar ke
 
 The smaller size wasn't asked for. It follows from the icons alone, and leaves 10 px more for what is above. Screen readers still get the names.
 
+### S7: wide, low cards in narrow windows (26 December 2026)
+
+Built in pull request 7. Asked for: in a window that is narrow enough, the saved timezones become wide and low, with the clock on the left. "Narrow enough" is below 640, where the sidebar becomes a bar at the bottom (S4). From 640 on the cards are those of S3.
+
+![Windows of 420, 600 (editing), 250 and 360 by 620](docs/app/2026-12-26-low-cards.jpg)
+
+| | S3, below 640 | S7 |
+|---|---|---|
+| Columns | 1, or 2 from about 520 | **1** |
+| Clock | on top, 64% of the width, 80 to 176 | **left**, 19% of the width, **48 to 64**, 12 from the edges |
+| Height of a card | 104 + the clock | **24 + the clock**, 72 to 88 |
+| Between two cards | 16 | **10** |
+| City | 18, in the middle | **17**, next to the clock, 14 from it |
+| How far ahead or behind | 14, after the time | **13**, under the city |
+| Time | 14, under the city | **26**, on the right, 18 from the edge |
+
+- **Cards narrower than 300** (windows below 324): the time is 20, the words start 10 from the clock and end 14 from the edge.
+- Where "tomorrow, 8 h ahead" doesn't fit it is "tomorrow, +8 h", and then "+8 h". A city's name that doesn't fit ends in "…".
+- **Editing:** the mark is on the right, in the middle of the height. The time moves 36 to the left for it. In a card narrower than 400 the mark takes the place of the time instead.
+- **From one to the other:** the cards change shape while the sidebar goes to the bottom, on the same spring (420, ratio 1.0). The clock shrinks and moves to the left, and the words fade out below it and in again next to it.
+- Dragging cards into another order works as before.
+
+The time on the right and its size weren't asked for. They fill the width that the clock leaves.
+
 ## Features
 
 | ID | Feature | State |
@@ -690,8 +730,10 @@ The smaller size wasn't asked for. It follows from the icons alone, and leaves 1
 | F4 | Timer | Planned |
 | F5 | Pomodoro | Planned |
 | F6 | World view | Built (pull request 5). Replaced by F8. |
-| F7 | Edit: End, Select all, Delete | Built (pull request 5). Its sizes and speed are now those of S3 and L23. |
-| F8 | World view over the whole main section | Built (pull request 6) |
+| F7 | Edit: End, Select all, Delete | Built (pull request 5). Its sizes are now those of S3. How it splits is replaced by F9. |
+| F8 | World view over the whole main section | Current, built (pull request 6). How it opens and closes is replaced by F10. |
+| F9 | Edit: the others come through the main button | Current, built (pull request 7) |
+| F10 | World view that opens like a drop | Current, built (pull request 7) |
 
 ### F1: Timezones
 
@@ -738,11 +780,52 @@ F6 with these changes. What isn't here is as in F6.
 - **Globe and Map:** two halves of 78 x 36, 8 from the corner, the solid part 3 inside the glass.
 - The Earth turns to a city in 1000 ms, `cubic-bezier(.1, .9, .2, 1)`, whatever the flow is.
 
+### F9: Edit, the others come through the main button
+
+F7 with another movement (pull request 7). Asked for: nothing gets thicker while the parts are still together, and the other buttons come right through the main one without changing width, similar to bea4dev's [true-liquid-glass-shojiwm](https://github.com/bea4dev/true-liquid-glass-shojiwm). That repository has no licence, so nothing was copied from it. Its page could not be opened while this was built, so the movement follows what was asked for and what was noted about its demo before: `cubic-bezier(.1, .9, .2, 1)`, 1000 ms, a blend of 40.
+
+![Edit splitting, 0 to 600 ms](docs/app/2026-12-26-edit-through.jpg)
+
+| | F7 with L23 | F9 |
+|---|---|---|
+| Edit and End | 56 and 52 wide, Edit shrank | both **56**: it stays as it is and only its word changes |
+| Select all and Delete | grew from inside Edit to their width | slide out from behind it **at their full width** (92, or 36 as icons) |
+| Height while together | up to 2.5 px more where they overlapped, a quarter of the merge distance | **36 all the time** |
+| Between two that part | one merge distance (10) for all, letting go at the end | a neck of up to **24** (2.4 x the merge distance), only once they are nearly apart, gone at 95% of the final gap |
+| Time at flow 5 | 558 ms | **848 ms** (800 at flow 0, 1000 at 21) |
+
+- The words are on the parts from the start and show from 60% to 95% of the way out.
+- Going back is the same the other way round.
+- The search bar and the globe never reach for the parts.
+
+### F10: world view that opens like a drop
+
+F8 with another way to open and close (pull request 7). Asked for: a more liquid opening.
+
+![Opening as a globe and as a map, and closing](docs/app/2026-12-26-liquid-world-view.jpg)
+
+In F6 and F8 a rounded rectangle grew out of the globe button. Now it is a drop:
+
+- **It leaves the button** with a neck between the two, which reaches 80 (40 + 4 x the merge distance of water glass) and is gone when the drop is large.
+- **It grows** as a round body and wets the sides of the main section once it is within 120 of them (60 + 6 x the merge distance). It climbs along them, and the corners fill last.
+- **Its edge** bends what is in it like a lens, up to 23 px over the outer 46, less in a small drop. It has a thin light line (white, 40% in the dark theme and 75% in the light one) and a shadow (black, 28%, 8 lower). All of that fades away as it fills up, so the open world view looks as in F8.
+- **Closing** it draws together first and is then pulled back into the button.
+
+| Springs, stiffness and damping ratio | Flow 0 | Flow 5 | Flow 21 |
+|---|---|---|---|
+| Opening, its middle | 250, 1.0 | 231, 0.95 | 170, 0.80 |
+| Opening, its size | 125, 1.0 | 115, 0.98 | 85, 0.92 |
+| Closing, its middle | 230, 1.0 | 230, 1.0 | 230, 1.0 |
+| Closing, its size | 460, 1.0 | 460, 1.0 | 460, 1.0 |
+
+In L23 the edges were on 382 with 0.95 and 330 with 0.98 at flow 5, and closed on 620 with 1.0. The shape is in `src/shaders/drop.wgsl` and `Drop` in `src/world.rs`.
+
 ## Change log
 
 Newest first.
 
 ### 26 December 2026
+- Pull request 7: L24 joins the selected section of the sidebar with the main section, S7 makes the cards wide and low in narrow windows, F9 lets the parts of Edit come through it without anything getting thicker, and F10 opens and closes the world view like a drop.
 - S6 (pull request 6): no names in the bar at the bottom, which is lower and narrower for that.
 - S5 (pull request 6): the sections in the sidebar are 36 high and round, and the button that hides it is as it was in S3.
 - S4 (pull request 6): the sidebar button is a round piece of glass like the others, and in narrow windows the sidebar is a bar at the bottom that is always there.
@@ -766,7 +849,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (L24, S7, F9).
+1. Give it the next free ID (L25, S8, F11).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.

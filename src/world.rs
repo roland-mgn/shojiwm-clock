@@ -3,11 +3,12 @@
 
 use crate::bar;
 use crate::cities::City;
-use crate::controls::{PIECES, icon, press, water};
+use crate::controls::{Drops, icon, press, water};
+use crate::material::{mix, step};
 use crate::metrics::{CONTROL, INSET, TEXT, TOOLBAR};
 use crate::theme::{self, ink_on};
 use crate::time::{read, sun, sun_height};
-use crate::ui::{Ui, corners, has, rounded};
+use crate::ui::{Section, Ui, corners, has, rounded};
 use anti_webui::core::svg::measure_text;
 use anti_webui::gpu::{GpuFrame, GpuInit, GpuPaint, gpu_canvas, wgpu};
 use anti_webui::prelude::*;
@@ -149,20 +150,81 @@ impl Camera {
     }
 }
 
-/// Where the edges of the world view are now: left, top, right, bottom. It comes out of the globe
-/// button at `from` and ends up over all of a main section of this size: the edges that go away
-/// from the button lead and the ones next to it let go later, so it stretches first.
-pub fn edges(from: [f32; 4], (w, h): (f32, f32), lead: f32, trail: f32) -> [f32; 4] {
-    let go = |n: usize, to: f32, t: f32| from[n] + (to - from[n]) * t;
-    [go(0, 0.0, trail), go(1, 0.0, trail), go(2, w, lead), go(3, h, lead)]
+/// The world view on its way out of the globe button and back into it: a drop. Its middle leads and
+/// it grows after that, so it leaves the button first and then spreads out.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Drop {
+    /// As in `drop.wgsl`.
+    body: [f32; 4],
+    button: [f32; 4],
+    room: [f32; 4],
+    /// How much it still is one: 0 when it is open and there is only what is in it.
+    wet: f32,
 }
+
+impl Drop {
+    /// `at` is how far its middle is on its way, `size` how far it has grown, and `merge` the merge
+    /// distance.
+    fn new([l, t, r, b]: [f32; 4], (w, h): (f32, f32), at: f32, size: f32, merge: f32) -> Self {
+        let button = ((l + r) * 0.5, (t + b) * 0.5, (b - t) * 0.5);
+        // It ends up larger than the main section, so that its round corners are outside of it.
+        let past = w.min(h) * 0.5 * 0.3;
+        let grown = size.max(0.0);
+        let half = |room: f32| mix(button.2, room * 0.5 + past, grown);
+        let (x, y) = (half(w), half(h));
+        Self {
+            body: [mix(button.0, w * 0.5, at), mix(button.1, h * 0.5, at), x, y],
+            button: [
+                button.0,
+                button.1,
+                button.2,
+                (40.0 + 4.0 * merge) * step(0.0, 0.12, at) * (1.0 - step(0.6, 1.0, size)),
+            ],
+            room: [
+                w,
+                h,
+                (60.0 + 6.0 * merge) * step(0.04, 0.4, size),
+                x.min(y) * mix(1.0, 0.6, step(0.5, 1.0, size)),
+            ],
+            wet: 1.0 - step(0.9, 0.995, at.min(size)),
+        }
+    }
+
+    #[cfg(test)]
+    fn covers(&self, (x, y): (f32, f32)) -> bool {
+        let r = self.room[3];
+        let q = |p: f32, n: usize| (p - self.body[n]).abs() - self.body[n + 2] + r;
+        let (a, b) = (q(x, 0), q(y, 1));
+        a.max(b).min(0.0) + a.max(0.0).hypot(b.max(0.0)) - r <= 0.0
+    }
+}
+
+#[derive(ShaderParams, Clone, Copy)]
+struct PourParams {
+    body: [f32; 4],
+    button: [f32; 4],
+    room: [f32; 4],
+    color: Color,
+    wet: f32,
+}
+
+static POUR: Shader<PourParams> = Shader::new(
+    "pour",
+    concat!(include_str!("shaders/drop.wgsl"), include_str!("shaders/pour.wgsl")),
+);
 
 /// The flat map is at least this much of the height of the world view.
 const TALL: f32 = 0.76;
 
 /// The view for a world view of this size, of which the bar at the bottom covers `floor`. `out` is
-/// how far the Earth has come out of the globe button, from 0 to 1.
-fn view((w, h): (f32, f32), floor: f32, button: [f32; 4], camera: &Camera, out: f32) -> View {
+/// how far the Earth has come out of the globe button, from 0 to 1, and how far it has grown.
+fn view(
+    (w, h): (f32, f32),
+    floor: f32,
+    button: [f32; 4],
+    camera: &Camera,
+    (out, grown): (f32, f32),
+) -> View {
     // The Earth goes on under that bar, but what there is to see is above it.
     let h = (h - floor).max(1.0);
     let k = camera.curl.get();
@@ -192,7 +254,7 @@ fn view((w, h): (f32, f32), floor: f32, button: [f32; 4], camera: &Camera, out: 
             from.0 + (w * 0.5 - from.0) * out,
             from.1 + (middle - from.1) * out,
         ),
-        scale: 12.0 + (scale - 12.0) * out,
+        scale: 12.0 + (scale - 12.0) * grown,
         k: k.max(0.004),
         lon: camera.lon.get(),
         tilt: lat * k,
@@ -208,7 +270,11 @@ struct Look {
     spill: f32,
     opacity: f32,
     colours: [Color; 4],
+    drop: Drop,
+    glint: f32,
 }
+
+const EARTH: &str = concat!(include_str!("shaders/drop.wgsl"), include_str!("shaders/earth.wgsl"));
 
 struct Earth {
     pipeline: wgpu::RenderPipeline,
@@ -228,7 +294,7 @@ fn land() -> (u32, u32, Vec<u8>) {
     (info.width, info.height, data)
 }
 
-const UNIFORMS: usize = 28;
+const UNIFORMS: usize = 44;
 
 impl GpuPaint for Earth {
     type Props = Look;
@@ -237,7 +303,7 @@ impl GpuPaint for Earth {
         let device = gpu.device;
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("earth"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/earth.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(EARTH.into()),
         });
         let (width, height, data) = land();
         let texture = device.create_texture_with_data(
@@ -342,6 +408,9 @@ impl GpuPaint for Earth {
         for c in look.colours {
             data.extend(c.premultiplied());
         }
+        let d = look.drop;
+        data.extend(d.body.into_iter().chain(d.button).chain(d.room));
+        data.extend([d.wet, px, look.glint, 0.0]);
         debug_assert_eq!(data.len(), UNIFORMS);
         let bytes: Vec<u8> = data.iter().flat_map(|v| v.to_ne_bytes()).collect();
         frame.queue.write_buffer(&self.uniforms, 0, &bytes);
@@ -436,16 +505,27 @@ struct Scene {
     view: Memo<View>,
     sun: Memo<(f32, f32)>,
     out: Memo<f32>,
+    drop: Memo<Drop>,
 }
 
 impl Scene {
     fn new(ui: Ui) -> Self {
         let size = memo(move || ui.main());
-        let out = memo(move || ui.lead.get().clamp(0.0, 1.0));
+        // What is on it comes when it is nearly there.
+        let out = memo(move || ui.lead.get().min(ui.trail.get()).clamp(0.0, 1.0));
+        let drop = memo(move || {
+            let merge = ui.mats.get().water.merge_distance;
+            Drop::new(bar::globe(ui), size.get(), ui.lead.get(), ui.trail.get(), merge)
+        });
         Self {
             size,
             out,
-            view: memo(move || view(size.get(), ui.floor(), bar::globe(ui), &ui.camera, out.get())),
+            drop,
+            view: memo(move || {
+                let t = |a: Animated<f32>| a.get().max(0.0);
+                let out = (t(ui.lead), t(ui.trail));
+                view(size.get(), ui.floor(), bar::globe(ui), &ui.camera, out)
+            }),
             sun: memo(move || {
                 ui.minute.get();
                 sun(ui.now.get_untracked())
@@ -472,6 +552,32 @@ impl Scene {
     }
 }
 
+/// The colour of the main section at its left edge, this far down: that of the sea where the flat map
+/// goes up to there.
+pub fn beside(ui: Ui, y: f32) -> Memo<Color> {
+    let scene = Scene::new(ui);
+    let open = follow(
+        move || {
+            let map = ui.world.get() && ui.section.get() == Section::Timezones;
+            if map { 1.0 } else { 0.0 }
+        },
+        Transition::ms(240).ease_in_out(),
+    );
+    memo(move || {
+        let (p, t) = (ui.pal.get(), open.get());
+        let flat = (1.0 - ui.camera.curl.get() / 0.25).clamp(0.0, 1.0);
+        if t * flat <= 0.0 {
+            return p.ground;
+        }
+        let (v, s) = (scene.view.get(), scene.sun.get());
+        let sea = v.ground(0.5, y).map_or(p.ground, |(lat, lon)| {
+            let day = ((sun_height(s, lat, lon) + 0.1045) / 0.09).clamp(0.0, 1.0);
+            p.night_sea.mix(p.day_sea, day)
+        });
+        p.ground.mix(sea, t * flat)
+    })
+}
+
 /// Whether what is written on a control in the main section is light, from 0 to 1. It is as the
 /// theme has it, but over the map it goes by what is behind the control.
 pub fn ink(ui: Ui, at: impl Fn() -> [f32; 4] + 'static) -> Animated<f32> {
@@ -495,43 +601,34 @@ pub fn ink(ui: Ui, at: impl Fn() -> [f32; 4] + 'static) -> Animated<f32> {
     )
 }
 
-/// The world view: a sheet that comes out of the globe button.
+/// The world view: a drop that comes out of the globe button and fills the main section.
 pub fn panel(ui: Ui) -> Show {
     show(
-        move || ui.world.get() || ui.lead.get() > 0.002,
+        move || ui.world.get() || ui.lead.get().max(ui.trail.get()) > 0.002,
         move || {
             let scene = Scene::new(ui);
-            let at = memo(move || {
-                edges(bar::globe(ui), ui.main(), ui.lead.get(), ui.trail.get())
-            });
+            let ground = shader(move || {
+                let d = scene.drop.get();
+                POUR.params(PourParams {
+                    body: d.body,
+                    button: d.button,
+                    room: d.room,
+                    color: ui.pal.get().ground,
+                    wet: d.wet,
+                })
+            })
+            .absolute()
+            .inset(0.0);
             div()
                 .absolute()
+                .inset(0.0)
                 .overflow_hidden()
                 .on_pointer_down(|e| e.stop_propagation())
-                .dyn_style(move |s| {
-                    let [l, t, r, d] = at.get();
-                    let open = scene.out.get();
-                    // From the round button to the corners of the window.
-                    let ((a, b), from) = (corners(ui), CONTROL * 0.5);
-                    let go = |to: f32| from + (to - from) * open;
-                    rounded(s, (go(a), go(b)))
-                        .left(l)
-                        .top(t)
-                        .w((r - l).max(1.0))
-                        .h((d - t).max(1.0))
-                        .bg(ui.pal.get().ground)
-                })
+                .dyn_style(move |s| rounded(s, corners(ui)))
                 // What is in it stays where it is going to be, and is uncovered.
-                .child(
-                    div()
-                        .absolute()
-                        .dyn_style(move |s| {
-                            let ([l, t, _, _], (w, h)) = (at.get(), scene.size.get());
-                            s.left(-l).top(-t).w(w).h(h)
-                        })
-                        .child(world(ui, scene))
-                        .child(switch(ui, scene)),
-                )
+                .child(ground)
+                .child(world(ui, scene))
+                .child(switch(ui, scene))
         },
     )
 }
@@ -594,13 +691,11 @@ fn switch(ui: Ui, scene: Scene) -> Div {
         .pointer_events_none()
         .dyn_style(move |s| {
             s.bottom(ui.floor() + INSET - PAD)
-                .opacity(scene.out.get().powi(4))
+                .opacity(step(0.82, 0.98, scene.out.get()))
         })
         .child(
             water(ui, move || {
-                let mut pieces = [[0.0; 4]; PIECES];
-                pieces[0] = [PAD + W, PAD + H * 0.5, W, H * 0.5];
-                (pieces, [light.get(); PIECES], 0.0)
+                Drops::one([PAD + W, PAD + H * 0.5, W, H * 0.5], light.get())
             })
             .absolute()
             .inset(0.0),
@@ -669,8 +764,10 @@ fn world(ui: Ui, scene: Scene) -> Div {
             view: v,
             sun: scene.sun.get(),
             spill: 2000.0 * (1.0 - v.k / 0.25).clamp(0.0, 1.0).powi(3),
-            opacity: (out.get() * 4.0).clamp(0.0, 1.0),
+            opacity: (ui.lead.get() * 5.0).clamp(0.0, 1.0),
             colours: [p.day_sea, p.day_land, p.night_sea, p.night_land],
+            drop: scene.drop.get(),
+            glint: 0.75 - 0.35 * p.dark,
         }
     })
     .absolute()
@@ -756,7 +853,7 @@ fn world(ui: Ui, scene: Scene) -> Div {
                     };
                     s.left(m.x - 5.5)
                         .top(m.y - 5.5)
-                        .opacity(m.dot * out.get().powi(3))
+                        .opacity(m.dot * step(0.75, 0.96, out.get()))
                         .bg(p.accent)
                         .border_color(p.ground)
                 });
@@ -810,7 +907,7 @@ fn world(ui: Ui, scene: Scene) -> Div {
                     s.left(m.at.0)
                         .top(m.at.1)
                         .w(width.get().unwrap_or(80.0))
-                        .opacity(m.name * out.get().powi(3))
+                        .opacity(m.name * step(0.75, 0.96, out.get()))
                         .bg(if hover.hovered() { p.raised } else { p.card })
                         .text_color(p.ink)
                 })
@@ -851,6 +948,30 @@ mod tests {
             k,
             lon: lon.to_radians(),
             tilt: tilt.to_radians(),
+        }
+    }
+
+    #[test]
+    fn the_shaders_are_valid() {
+        anti_webui::wgpu::check_shader(&POUR).unwrap();
+        wgpu::naga::front::wgsl::parse_str(EARTH).unwrap();
+    }
+
+    #[test]
+    fn the_drop_starts_as_the_button_and_ends_up_everywhere() {
+        let button = [8.0, 8.0, 44.0, 44.0];
+        for (w, h) in [(250.0, 600.0), (900.0, 800.0), (1500.0, 420.0)] {
+            let start = Drop::new(button, (w, h), 0.0, 0.0, 10.0);
+            assert_eq!(start.body, [26.0, 26.0, 18.0, 18.0]);
+            assert_eq!((start.button[3], start.room[2]), (0.0, 0.0));
+            // The springs may still be a little off when it is no longer drawn as a drop.
+            for t in [0.995, 1.0, 1.03] {
+                assert_eq!(Drop::new(button, (w, h), t, t, 10.0).wet, 0.0);
+                let end = Drop::new(button, (w, h), t, t, 10.0);
+                for corner in [(0.0, 0.0), (w, 0.0), (0.0, h), (w, h)] {
+                    assert!(end.covers(corner), "{w} {h} {t} {corner:?}");
+                }
+            }
         }
     }
 
