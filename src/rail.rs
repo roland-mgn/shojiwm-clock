@@ -1,9 +1,9 @@
 //! The sections: a droplet rail at the left edge, a capsule of water glass with their icons in the
 //! middle of the height, which swells open with their names while it is pointed at. In a narrow
-//! window it comes down and lies along the bottom, a bar of frosted glass. Also the window buttons,
-//! and what moves the window.
+//! window it comes down and lies along the bottom, a bar of the same glass. Also the window
+//! buttons, and what moves the window.
 
-use crate::controls::{Drops, frosted, icon, press, ringed, water};
+use crate::controls::{Drops, icon, press, ringed, water};
 use crate::material::{Flow, hex, mix};
 use crate::metrics::{
     BESIDE_RAIL, CONTROL, GLYPH, INSET, LIGHT, LIGHT_GAP, LIGHT_INSET, RAIL, RAIL_IN, RAIL_LEAST,
@@ -197,7 +197,7 @@ impl Rail {
 
     /// The colour of what is written on the glass.
     fn ink(&self) -> Color {
-        theme::ink(self.light()).mix(self.ui.pal.get().ink, self.low())
+        theme::ink(self.light())
     }
 }
 
@@ -222,7 +222,10 @@ pub fn rail(ui: Ui) -> Div {
     let much = move || if wanted.get() { 1.0 } else { 0.0 };
     let open = follow(much, Transition::ms(500).cubic_bezier(0.2, 1.15, 0.3, 1.0));
     let names = follow(much, Transition::ms(250).ease_out());
-    let over = ink(ui, move || standing(ui.size.get().1, 0.0));
+    // What is behind the glass where it is when shut, standing or lying.
+    let over = ink(ui, move || {
+        capsule(ui.size.get(), 0.0, ui.low.get().clamp(0.0, 1.0))
+    });
     let chosen = move || {
         let at = Section::ALL.iter().position(|s| *s == ui.section.get());
         at.unwrap_or(0) as f32
@@ -247,16 +250,7 @@ pub fn rail(ui: Ui) -> Div {
         drops
     })
     .absolute()
-    .inset(-PAD)
-    .dyn_style(move |s| s.opacity(1.0 - r.low()));
-    let frosted = frosted(ui, move || {
-        let [_, _, w, h] = r.capsule();
-        let (w, h) = (w * 0.5, h * 0.5);
-        [PAD + w, PAD + h, w, h]
-    })
-    .absolute()
-    .inset(-PAD)
-    .dyn_style(move |s| s.opacity(r.low()));
+    .inset(-PAD);
 
     let mut glass = div()
         .absolute()
@@ -271,7 +265,6 @@ pub fn rail(ui: Ui) -> Div {
         .on_pointer_down(|e| e.stop_propagation())
         .access(|a| a.role(Role::TabList).label("Sections"))
         .child(water)
-        .child(frosted)
         .child(
             selected(
                 ui,

@@ -6,7 +6,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 
 | | Current |
 |---|---|
-| Look | L29 on L27 and L26: a solid window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and frosted glass is only in the bar at the bottom of a narrow window. The cards scroll out in a short, dark, grainy blur. Materials of L22, with the corners, edges and little flow of L23. |
+| Look | L31, L30 and L29 on L27 and L26: a solid window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and in a narrow window the bar at the bottom is water glass too. The cards scroll out in a short, dark, grainy blur. Materials of L22, with the corners, edges and little flow of L23. |
 | Layout | S12, built: the droplet rail, and the search bar in the middle of the top. Below 640 the rail comes down as a bar of icons at the bottom (S6) and the cards are wide and low (S7). |
 | Features | F1 (Timezones, with the search of F13 and the sky of F15), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built. F2 to F5 are in the rail and not built. |
 
@@ -39,17 +39,19 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L16 | Lens, Clear, no border (from L13) | Previewed live, not picked. Replaced by L19 to L21. |
 | L17 | Lens, Satin, no border (from L14) | Tuned to refraction 35, refraction width 18, colour split 27, frost 0, tint 0, flow 21, which became the start of L19. Replaced by L19 to L21. |
 | L18 | Lens, Tinted, no border (from L15) | Previewed live, not picked. Replaced by L19 to L21. |
-| L19 | Water glass (from L17) | Current, for the rail, the buttons and the search bar. Flow, merge distance and shadow replaced by L23. |
-| L20 | Frosted glass | Current, for the bar at the bottom of a narrow window and the corners of the window. As the sidebar replaced by L25 and L26. Roundness, flow and merge distance replaced by L23. |
+| L19 | Water glass (from L17) | Current, for the rail, the bar at the bottom (L30), the buttons and the search bar. Flow, merge distance and shadow replaced by L23. |
+| L20 | Frosted glass | Current, for the corners of the window and the grain of the scroll edges. As the sidebar replaced by L25 and L26, and as the bar at the bottom by L30. Roundness, flow and merge distance replaced by L23. |
 | L21 | Flat colour | Current, for the main section and everything solid in it but the city cards (L27). Roundness, flow and merge distance replaced by L23. |
 | L22 | Materials by area | Built (pull request 5). The shades are current, and which material goes where except for the sidebar, which L25 replaces. Corners, edges, shadow, flow and merging replaced by L23, and the colours of the city cards and of the clocks by L27. |
 | L23 | Apple's corners and edges, little flow | Current, built (pull request 6). The selected section as a row of its own is replaced by L24, the speed of Edit by F9 (now F12) and that of the world view by F10 (now F11). |
 | L24 | Selected section in one piece with the main section | Built (pull request 7). Replaced by L25. |
 | L25 | No sidebar, sections in water glass at the top | Built (pull request 9). Replaced by L26. |
-| L26 | Droplet rail | Current, built (pull request 10) |
+| L26 | Droplet rail | Current, built (pull request 10). The glass of its bar at the bottom is replaced by L30. |
 | L27 | Living sky | Current, built (pull request 11) |
 | L28 | Scroll edges that scatter light | Built (pull request 12). Too big, and it flickered when scrolled slowly. Replaced by L29. |
 | L29 | Short dark scroll edges with grain | Current, built (pull request 13) |
+| L30 | The bar at the bottom in water glass | Current, built (pull request 14) |
+| L31 | The seconds drop keeps its size | Current, built (pull request 14) |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
 
@@ -714,6 +716,41 @@ Built in pull request 13. Asked for after trying L28 on the desktop: "if i go sl
 
 The code is `src/edges.rs` and `src/shaders/scatter.wgsl`.
 
+### L30: the bar at the bottom in water glass
+
+Built in pull request 14. Asked for as "make the bottom bar liquid glass as well not frosted glass". It replaces the frosted glass of the bar (L20 with L23, as S6 and L26 had it).
+
+![Before and now, over a card, dark and light](docs/app/2026-12-26-glass-bar.jpg)
+![Narrow windows: dark, light, another section and the world view](docs/app/2026-12-26-glass-bar-narrow.jpg)
+
+| | L30 | before (L26) |
+|---|---|---|
+| Glass of the bar | water glass (L19 with L23), the same as the rail shut | frosted glass (L20 with L23) |
+| Size and place | **52** high, corners 26, 8 from the bottom, in the middle, 56 a section and less in a narrow window | the same |
+| Icons | 24, `#15161a` in the light theme and `#f4f4f7` in the dark one, and over the open map by what is behind the bar | by the theme only |
+| Selected | a capsule of flat colour, `#353944` in the dark theme and `#f6f6f7` in the light one, its icon in the system colour | the same |
+| From the rail to the bar | **one piece of glass** changes its shape, on a spring of 420 with ratio 1.0 | the water glass faded out as the frosted glass faded in |
+
+- Frosted glass (L20) is still in the corners of the window and in the grain of the scroll edges, and its values stay in `assets/materials.txt`.
+- **To bring the frosted bar back:** revert pull request 14, or take `src/shaders/frosted.wgsl`, `frosted()` in `src/controls.rs` and what `src/rail.rs` does with it from commit `0e6cd4f`.
+
+### L31: the seconds drop keeps its size
+
+Built in pull request 14. Asked for as "the tiny dot of the seconds flickers a lot every time it moves". It replaces the drop of S2.
+
+![Before above and now below, through one second](docs/app/2026-12-26-seconds-drop.jpg)
+
+The radii are parts of the radius of the clock. The drop goes round at 0.83 of it.
+
+| | L31 | S2 |
+|---|---|---|
+| Still | 0.034 | 0.034 |
+| Moving, its front | **0.034** | 0.05, from the first moment to the last |
+| Moving, its back | from 0.034 down to **0.024** by the time the two ends are 0.07 apart | 0.034 |
+
+- **Why:** the front was one and a half times as thick as soon as the drop moved at all, and shrank again as it arrived. Once a second, that read as flicker.
+- The movement is as it was: the front in 170 ms, `cubic-bezier(.1, .9, .2, 1)`, the back in 260 ms, `cubic-bezier(.3, 0, .2, 1)`. It still runs into the hours as it passes them.
+
 ### Readability in the preview
 
 Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA asks for 4.5 on normal text and 3 on large text such as the time. Bold is below that.
@@ -1180,6 +1217,7 @@ Built in pull request 11. How it looks is L27.
 Newest first.
 
 ### 26 December 2026
+- Pull request 14: L30 makes the bar at the bottom water glass, L31 stops the seconds drop from changing size at every second, and shadows and fine lines no longer flicker. The window drew only what had changed, and drew shadows twice where two changes overlapped. That was in AntiWebUI, so it showed in every app built on it, and is fixed there.
 - Pull request 13: L29 makes the scroll edges shorter and softer, with a black gradient and grain, and stops the flicker of L28.
 - Pull request 12: L28 lets the cards scroll out in their own scattered light, as in Apple's soft scroll edges, in place of a grey strip at the top and at the bottom.
 - Pull request 11: L27 and F15 put the sky over each city behind its clock, with stars at night, and make the clocks discs of water glass in it. The skies are paler in the light theme. The colours are those of three screenshots of the iPhone's clock.
@@ -1210,7 +1248,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (after L29, S12, F15).
+1. Give it the next free ID (after L31, S12, F15).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.

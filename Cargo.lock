@@ -47,7 +47,7 @@ dependencies = [
 [[package]]
 name = "anti-webui"
 version = "0.1.0"
-source = "git+https://github.com/roland-mgn/AntiWebUI.git?branch=fix%2Fpersistent-notification-expiry#61c92f566f1119f821addd8cddf0c66f9b56676d"
+source = "git+https://github.com/roland-mgn/AntiWebUI.git?rev=8758b87aba9d3d008f58c7367d6ef3f6485cc5c9#8758b87aba9d3d008f58c7367d6ef3f6485cc5c9"
 dependencies = [
  "anti-webui-internal",
 ]
@@ -55,7 +55,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-app"
 version = "0.1.0"
-source = "git+https://github.com/roland-mgn/AntiWebUI.git?branch=fix%2Fpersistent-notification-expiry#61c92f566f1119f821addd8cddf0c66f9b56676d"
+source = "git+https://github.com/roland-mgn/AntiWebUI.git?rev=8758b87aba9d3d008f58c7367d6ef3f6485cc5c9#8758b87aba9d3d008f58c7367d6ef3f6485cc5c9"
 dependencies = [
  "anti-webui-core",
  "anti-webui-macos",
@@ -73,7 +73,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-core"
 version = "0.1.0"
-source = "git+https://github.com/roland-mgn/AntiWebUI.git?branch=fix%2Fpersistent-notification-expiry#61c92f566f1119f821addd8cddf0c66f9b56676d"
+source = "git+https://github.com/roland-mgn/AntiWebUI.git?rev=8758b87aba9d3d008f58c7367d6ef3f6485cc5c9#8758b87aba9d3d008f58c7367d6ef3f6485cc5c9"
 dependencies = [
  "anti-webui-style",
  "icu_properties",
@@ -95,7 +95,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-internal"
 version = "0.1.0"
-source = "git+https://github.com/roland-mgn/AntiWebUI.git?branch=fix%2Fpersistent-notification-expiry#61c92f566f1119f821addd8cddf0c66f9b56676d"
+source = "git+https://github.com/roland-mgn/AntiWebUI.git?rev=8758b87aba9d3d008f58c7367d6ef3f6485cc5c9#8758b87aba9d3d008f58c7367d6ef3f6485cc5c9"
 dependencies = [
  "anti-webui-app",
  "anti-webui-core",
@@ -108,7 +108,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-macos"
 version = "0.1.0"
-source = "git+https://github.com/roland-mgn/AntiWebUI.git?branch=fix%2Fpersistent-notification-expiry#61c92f566f1119f821addd8cddf0c66f9b56676d"
+source = "git+https://github.com/roland-mgn/AntiWebUI.git?rev=8758b87aba9d3d008f58c7367d6ef3f6485cc5c9#8758b87aba9d3d008f58c7367d6ef3f6485cc5c9"
 dependencies = [
  "anti-webui-core",
  "dispatch2",
@@ -125,7 +125,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-macros"
 version = "0.1.0"
-source = "git+https://github.com/roland-mgn/AntiWebUI.git?branch=fix%2Fpersistent-notification-expiry#61c92f566f1119f821addd8cddf0c66f9b56676d"
+source = "git+https://github.com/roland-mgn/AntiWebUI.git?rev=8758b87aba9d3d008f58c7367d6ef3f6485cc5c9#8758b87aba9d3d008f58c7367d6ef3f6485cc5c9"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -135,17 +135,17 @@ dependencies = [
 [[package]]
 name = "anti-webui-style"
 version = "0.1.0"
-source = "git+https://github.com/roland-mgn/AntiWebUI.git?branch=fix%2Fpersistent-notification-expiry#61c92f566f1119f821addd8cddf0c66f9b56676d"
+source = "git+https://github.com/roland-mgn/AntiWebUI.git?rev=8758b87aba9d3d008f58c7367d6ef3f6485cc5c9#8758b87aba9d3d008f58c7367d6ef3f6485cc5c9"
 
 [[package]]
 name = "anti-webui-symbols-outlined"
 version = "0.1.0"
-source = "git+https://github.com/roland-mgn/AntiWebUI.git?branch=fix%2Fpersistent-notification-expiry#61c92f566f1119f821addd8cddf0c66f9b56676d"
+source = "git+https://github.com/roland-mgn/AntiWebUI.git?rev=8758b87aba9d3d008f58c7367d6ef3f6485cc5c9#8758b87aba9d3d008f58c7367d6ef3f6485cc5c9"
 
 [[package]]
 name = "anti-webui-wayland"
 version = "0.1.0"
-source = "git+https://github.com/roland-mgn/AntiWebUI.git?branch=fix%2Fpersistent-notification-expiry#61c92f566f1119f821addd8cddf0c66f9b56676d"
+source = "git+https://github.com/roland-mgn/AntiWebUI.git?rev=8758b87aba9d3d008f58c7367d6ef3f6485cc5c9#8758b87aba9d3d008f58c7367d6ef3f6485cc5c9"
 dependencies = [
  "anti-webui-core",
  "raw-window-handle",
@@ -160,7 +160,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-web"
 version = "0.1.0"
-source = "git+https://github.com/roland-mgn/AntiWebUI.git?branch=fix%2Fpersistent-notification-expiry#61c92f566f1119f821addd8cddf0c66f9b56676d"
+source = "git+https://github.com/roland-mgn/AntiWebUI.git?rev=8758b87aba9d3d008f58c7367d6ef3f6485cc5c9#8758b87aba9d3d008f58c7367d6ef3f6485cc5c9"
 dependencies = [
  "anti-webui-core",
  "js-sys",
@@ -174,7 +174,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-wgpu"
 version = "0.1.0"
-source = "git+https://github.com/roland-mgn/AntiWebUI.git?branch=fix%2Fpersistent-notification-expiry#61c92f566f1119f821addd8cddf0c66f9b56676d"
+source = "git+https://github.com/roland-mgn/AntiWebUI.git?rev=8758b87aba9d3d008f58c7367d6ef3f6485cc5c9#8758b87aba9d3d008f58c7367d6ef3f6485cc5c9"
 dependencies = [
  "anti-webui-core",
  "ash",
@@ -200,7 +200,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-widgets"
 version = "0.1.0"
-source = "git+https://github.com/roland-mgn/AntiWebUI.git?branch=fix%2Fpersistent-notification-expiry#61c92f566f1119f821addd8cddf0c66f9b56676d"
+source = "git+https://github.com/roland-mgn/AntiWebUI.git?rev=8758b87aba9d3d008f58c7367d6ef3f6485cc5c9#8758b87aba9d3d008f58c7367d6ef3f6485cc5c9"
 dependencies = [
  "anti-webui-core",
 ]
@@ -208,7 +208,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-windows"
 version = "0.1.0"
-source = "git+https://github.com/roland-mgn/AntiWebUI.git?branch=fix%2Fpersistent-notification-expiry#61c92f566f1119f821addd8cddf0c66f9b56676d"
+source = "git+https://github.com/roland-mgn/AntiWebUI.git?rev=8758b87aba9d3d008f58c7367d6ef3f6485cc5c9#8758b87aba9d3d008f58c7367d6ef3f6485cc5c9"
 dependencies = [
  "anti-webui-core",
  "image",
@@ -220,7 +220,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-x11"
 version = "0.1.0"
-source = "git+https://github.com/roland-mgn/AntiWebUI.git?branch=fix%2Fpersistent-notification-expiry#61c92f566f1119f821addd8cddf0c66f9b56676d"
+source = "git+https://github.com/roland-mgn/AntiWebUI.git?rev=8758b87aba9d3d008f58c7367d6ef3f6485cc5c9#8758b87aba9d3d008f58c7367d6ef3f6485cc5c9"
 dependencies = [
  "anti-webui-core",
  "log",

@@ -40,7 +40,10 @@ fn paint(f: Frag) -> vec4<f32> {
     if (params.show_second > 0.5) {
         let head = along(params.second) * 0.83;
         let tail = along(params.second_tail) * 0.83;
-        let own = capsule(p, tail, head, 0.034, 0.05);
+        // On its way it stretches and its end thins, but it stays as big as it is at rest: a change
+        // of size at every second shows as flicker.
+        let stretched = smoothstep(0.0, 0.07, length(head - tail));
+        let own = capsule(p, tail, head, 0.034 - 0.01 * stretched, 0.034);
         // Hours it touches join it, and take its colour as they do.
         let drop = blend(own, hours, 0.075);
         let share = smoothstep(0.075, -0.02, own);
