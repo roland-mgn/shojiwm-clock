@@ -7,7 +7,7 @@ use crate::face::face;
 use crate::material::{Flow, mix, step};
 use crate::theme::Palette;
 use crate::time::{Reading, read};
-use crate::metrics::{CONTROL, TEXT, TOOLBAR};
+use crate::metrics::{BESIDE_RAIL, CONTROL, TEXT, TOOLBAR};
 use crate::ui::{FONT, Ui, corner, has};
 use crate::world::LAND;
 use anti_webui::core::svg::measure_text;
@@ -28,6 +28,8 @@ const MARK: f32 = 24.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Grid {
+    /// Where they start, and what is left free at the right.
+    left: f32,
     margin: f32,
     gap: f32,
     columns: usize,
@@ -41,14 +43,16 @@ fn margin(room: f32) -> f32 {
 }
 
 impl Grid {
-    /// Tall cards, with the clock above the words.
+    /// Tall cards, with the clock above the words. They are next to the rail.
     fn tall(room: f32) -> Self {
         let (margin, gap) = (margin(room), 16.0);
-        let inner = (room - 2.0 * margin).max(120.0);
+        let left = BESIDE_RAIL;
+        let inner = (room - left - margin).max(120.0);
         let columns = ((inner + gap) / (NARROWEST + gap)).floor().max(1.0);
         let width = (inner - gap * (columns - 1.0)) / columns;
         let disc = (width * 0.64).clamp(80.0, 176.0).round();
         Self {
+            left,
             margin,
             gap,
             columns: columns as usize,
@@ -64,6 +68,7 @@ impl Grid {
         let width = (room - 2.0 * margin).max(120.0);
         let disc = (width * 0.19).clamp(48.0, 64.0).round();
         Self {
+            left: margin,
             margin,
             gap: 10.0,
             columns: 1,
@@ -76,14 +81,14 @@ impl Grid {
     fn at(&self, n: usize) -> (f32, f32) {
         let (column, row) = (n % self.columns, n / self.columns);
         (
-            self.margin + column as f32 * (self.width + self.gap),
+            self.left + column as f32 * (self.width + self.gap),
             row as f32 * (self.height + self.gap),
         )
     }
 
     /// Which place the middle of a card at this corner is over.
     fn place(&self, (x, y): (f32, f32), count: usize) -> usize {
-        let column = ((x - self.margin + self.width * 0.5) / (self.width + self.gap)).floor();
+        let column = ((x - self.left + self.width * 0.5) / (self.width + self.gap)).floor();
         let row = ((y + self.height * 0.5) / (self.height + self.gap)).floor();
         let column = column.clamp(0.0, (self.columns - 1) as f32) as usize;
         (row.max(0.0) as usize * self.columns + column).min(count.saturating_sub(1))
@@ -713,11 +718,14 @@ pub fn undo(ui: Ui) -> Show {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::metrics::NARROW;
 
     #[test]
     fn fills_the_section() {
-        for room in [200, 280, 360, 480, 640, 900, 1120, 1700] {
+        // Only windows with room for the rail have them.
+        for room in [NARROW as i32, 760, 900, 1120, 1700] {
             let g = Grid::tall(room as f32);
+            assert_eq!(g.at(0).0, BESIDE_RAIL);
             let right = g.at(g.columns - 1).0 + g.width;
             assert!((right - (room as f32 - g.margin)).abs() < 0.1, "{room} {g:?}");
             assert!(g.columns == 1 || g.width >= NARROWEST - 0.1);

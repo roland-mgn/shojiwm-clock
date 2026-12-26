@@ -6,7 +6,8 @@ use crate::cities::City;
 use crate::controls::{Drops, icon, press, water};
 use crate::face::face;
 use crate::material::{mix, step};
-use crate::metrics::{CONTROL, INSET, TEXT, TOOLBAR};
+use crate::metrics::{BESIDE_RAIL, CONTROL, INSET, TEXT, TOOLBAR};
+use crate::rail;
 use crate::theme::{self, ink_on};
 use crate::time::{read, sun, sun_height};
 use crate::ui::{Ui, corner, has};
@@ -454,7 +455,7 @@ fn pin(view: &View, room: (f32, f32), cities: &[(&City, f32)]) -> Vec<Pin> {
         .collect();
     // The switch in the corner is over the names.
     let low = room.1 - INSET - CONTROL;
-    taken.push((INSET, low, 2.0 * PART, CONTROL));
+    taken.push((INSET, low, BESIDE_RAIL + 2.0 * PART, CONTROL));
     spots
         .iter()
         .zip(cities)
@@ -598,7 +599,8 @@ fn switch(ui: Ui, scene: Scene) -> Div {
     let map = signal(camera.curl.get_untracked() < 0.5);
     let light = ink(ui, move || {
         let (_, h) = scene.size.get();
-        [INSET, h - ui.floor() - INSET - H, 2.0 * W, H]
+        let x = rail::beside(scene.size.get(), ui.floor());
+        [x, h - ui.floor() - INSET - H, 2.0 * W, H]
     });
     let at = follow(move || if map.get() { 1.0 } else { 0.0 }, ui.home());
     let part = move |is_map: bool, symbol: &'static Symbol, name: &'static str| {
@@ -639,12 +641,12 @@ fn switch(ui: Ui, scene: Scene) -> Div {
     };
     div()
         .absolute()
-        .left(INSET - PAD)
         .w(2.0 * W + 2.0 * PAD)
         .h(H + 2.0 * PAD)
         .pointer_events_none()
         .dyn_style(move |s| {
-            s.bottom(ui.floor() + INSET - PAD)
+            s.left(rail::beside(scene.size.get(), ui.floor()) - PAD)
+                .bottom(ui.floor() + INSET - PAD)
                 .opacity(settled(ui.coming.get()))
         })
         .child(
