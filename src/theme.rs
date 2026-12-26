@@ -27,7 +27,7 @@ pub struct Palette {
     pub dark: f32,
     pub deep: [f32; 3],
     pub pale: [f32; 3],
-    /// The main section and the selected part of the sidebar.
+    /// The ground of the window.
     pub ground: Color,
     /// A step away from the ground: city cards.
     pub card: Color,

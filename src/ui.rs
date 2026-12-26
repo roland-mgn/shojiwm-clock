@@ -1,15 +1,16 @@
 //! What the window knows, and how its parts are put together.
 //!
-//! The sidebar is frosted glass, which ShojiWM draws behind the window. The main section is solid.
-//! Its buttons and its search bar are water glass, which bends what is behind it in the window.
+//! The window is solid. The sections are a bar of water glass at the top, or of frosted glass at
+//! the bottom of a narrow window. That, the buttons and the search bar bend what is behind them in
+//! the window.
 
 use crate::cities::City;
 use crate::material::{Flow, Hue, Materials};
-use crate::metrics::{INSET, NARROW, SIDEBAR, TABS, TEXT};
+use crate::metrics::{INSET, NARROW, TABS, TEXT, TOOLBAR};
 use crate::shoji::{Frost, News, Shoji};
-use crate::theme::{Palette, Scheme, colour};
+use crate::theme::{Palette, Scheme};
 use crate::world::Camera;
-use crate::{bar, cards, sidebar, store, time, world};
+use crate::{bar, cards, store, tabs, time, world};
 use anti_webui::prelude::*;
 use std::time::Duration;
 
@@ -56,17 +57,11 @@ pub struct Ui {
     pub mats: Signal<Materials>,
     pub scheme: Signal<Scheme>,
     pub pal: Memo<Palette>,
-    /// ShojiWM draws the frosted glass.
-    pub glass: Signal<bool>,
 
     pub size: Signal<(f32, f32)>,
     pub section: Signal<Section>,
-    /// The sidebar is wanted: it is there where the window has room for it.
-    pub shown: Signal<bool>,
-    /// How wide the sidebar is now.
-    pub side: Animated<f32>,
-    /// The window has no room for the sidebar next to the main section. There it is a bar at the
-    /// bottom, which can't be put away.
+    /// The window has no room for the sections in the bar at the top. There they are a bar at the
+    /// bottom.
     pub narrow: Memo<bool>,
     /// How far that bar has come up, 0 to 1.
     pub low: Animated<f32>,
@@ -131,11 +126,8 @@ impl Ui {
             mats,
             scheme,
             pal,
-            glass: signal(false),
             size,
             section: signal(Section::Timezones),
-            shown: signal(true),
-            side: animated(SIDEBAR),
             narrow,
             low: animated(0.0),
             now,
@@ -161,26 +153,15 @@ impl Ui {
         }
     }
 
-    /// The size of the main section.
+    /// The size of the main section, which is all of the window.
     pub fn main(&self) -> (f32, f32) {
         let (w, h) = self.size.get();
-        ((w - self.side.get()).max(1.0), h)
+        (w.max(1.0), h)
     }
 
     /// How much of the height of the main section the bar at the bottom is over.
     pub fn floor(&self) -> f32 {
         (TABS + INSET) * self.low.get().clamp(0.0, 1.0)
-    }
-
-    /// The size the main section is going to have when nothing moves any more.
-    pub fn main_goal(&self) -> (f32, f32) {
-        let (w, h) = self.size.get();
-        ((w - if self.beside() { SIDEBAR } else { 0.0 }).max(1.0), h)
-    }
-
-    /// How far the sidebar has gone away, 0 to 1.
-    pub fn away(&self) -> f32 {
-        (1.0 - self.side.get() / SIDEBAR).clamp(0.0, 1.0)
     }
 
     pub fn flow(&self) -> Flow {
@@ -189,18 +170,6 @@ impl Ui {
 
     pub fn home(&self) -> Spring {
         self.flow().home()
-    }
-
-    /// Whether the sidebar is there, or on its way.
-    pub fn beside(&self) -> bool {
-        self.shown.get() && !self.narrow.get()
-    }
-
-    /// Shows the sidebar or puts it away. As a bar at the bottom it stays.
-    pub fn toggle_sidebar(&self) {
-        if !untrack(|| self.narrow.get()) {
-            self.shown.update(|s| *s = !*s);
-        }
     }
 
     pub fn add(&self, c: &'static City) {
@@ -391,33 +360,19 @@ fn watch_materials(ui: Ui) {
         .ok();
 }
 
-/// Tells ShojiWM which part of the window is frosted glass.
-fn frost(ui: Ui) {
-    let shoji = Shoji::connect(move |news| match news {
-        News::Glass => ui.glass.set(true),
-        News::Gone => ui.glass.set(false),
-        News::Scheme(s) => ui.scheme.set(s),
-    });
-    // It is there at once and goes once the sidebar has: the main section covers the rest, so the
-    // two never have to meet in the same frame.
-    let wide = signal(SIDEBAR);
-    effect(move || {
-        if ui.beside() {
-            wide.set(SIDEBAR);
-        } else {
-            set_timeout(Duration::from_millis(700), move || {
-                if !untrack(|| ui.beside()) {
-                    wide.set(0.0);
-                }
-            });
+/// Tells ShojiWM the corners of the window, and hears about light, dark and the system colour from
+/// it. No part of the window is frosted glass of the compositor, so that is 0 wide.
+fn ask(ui: Ui) {
+    let shoji = Shoji::connect(move |news| {
+        if let News::Scheme(s) = news {
+            ui.scheme.set(s);
         }
     });
     effect(move || {
         let m = ui.mats.get();
         let radius = corner(ui);
         shoji.show(&Frost {
-            // It goes on a little under the main section.
-            width: wide.get() + 24.0,
+            width: 0.0,
             radius,
             glass: m.frosted,
             hue: match m.hue {
@@ -438,49 +393,30 @@ pub fn corner(ui: Ui) -> f32 {
     }
 }
 
-/// The corners of the main section, on the left and on the right. The left ones are those of the
-/// window once the sidebar is gone.
-pub fn corners(ui: Ui) -> (f32, f32) {
-    let r = corner(ui);
-    ((r - ui.side.get()).max(0.0), r)
-}
-
-pub fn rounded(mut s: Style, (left, right): (f32, f32)) -> Style {
-    s.radius_top_left = Some(left);
-    s.radius_bottom_left = Some(left);
-    s.radius_top_right = Some(right);
-    s.radius_bottom_right = Some(right);
-    s
-}
-
 fn main_section(ui: Ui) -> Div {
+    let timezones = move || ui.section.get() == Section::Timezones;
     div()
         .absolute()
-        .top(0.0)
-        .bottom(0.0)
+        .inset(0.0)
         .overflow_hidden()
-        .dyn_style(move |s| {
-            rounded(s, corners(ui))
-                .left(ui.side.get())
-                .w(ui.main().0)
-                .bg(ui.pal.get().ground)
-        })
-        .child(show(
-            move || ui.section.get() == Section::Timezones,
-            move || {
-                div()
-                    .absolute()
-                    .inset(0.0)
-                    .child(cards::cards(ui))
-                    .child(world::panel(ui))
-                    .child(bar::bar(ui))
-                    .child(cards::undo(ui))
-            },
-        ))
-        .child(show(
-            move || ui.section.get() != Section::Timezones,
-            move || not_yet(ui),
-        ))
+        .dyn_style(move |s| s.rounded(corner(ui)).bg(ui.pal.get().ground))
+        .child(show(timezones, move || cards::cards(ui)))
+        .child(show(timezones, move || world::panel(ui)))
+        .child(show(move || !timezones(), move || not_yet(ui)))
+        // Over the cards and over the map, the window moves by its top edge.
+        .child(
+            div()
+                .absolute()
+                .left(0.0)
+                .right(0.0)
+                .top(0.0)
+                .h(TOOLBAR)
+                .on_pointer_down(tabs::move_window),
+        )
+        // Under the other controls, so that the open search bar is over it.
+        .child(tabs::top(ui))
+        .child(show(timezones, move || bar::bar(ui)))
+        .child(show(timezones, move || cards::undo(ui)))
 }
 
 /// A section that is still to come.
@@ -495,7 +431,7 @@ fn not_yet(ui: Ui) -> Div {
         .gap(6.0_f32)
         .px(24.0_f32)
         .dyn_style(move |s| s.pb(ui.floor()))
-        .on_pointer_down(sidebar::move_window)
+        .on_pointer_down(tabs::move_window)
         .child(
             text(move || ui.section.get().name())
                 .text_size(22.0_f32)
@@ -514,30 +450,26 @@ pub fn root() -> Div {
     let ui = Ui::new();
     tick(ui);
     watch_materials(ui);
-    frost(ui);
+    ask(ui);
     // Undo is there for as long as it takes to notice a mistake.
     effect(move || {
         if ui.deleted.get().is_some() {
             set_timeout(Duration::from_secs(8), move || ui.deleted.set(None));
         }
     });
-    // The sidebar goes to the bottom when the window gets too narrow for it, and comes back with
-    // the room. A window that opens narrow has it there from the start.
+    // The sections go to the bottom when the window gets too narrow for them, and come back with
+    // the room. A window that opens narrow has them there from the start.
     let open = memo(move || ui.size.get().0 >= 1.0);
     let settled = std::cell::Cell::new(false);
     effect(move || {
-        let side = if ui.beside() { SIDEBAR } else { 0.0 };
         let low = if ui.narrow.get() { 1.0 } else { 0.0 };
         if !open.get() {
             return;
         }
         if settled.replace(true) {
-            // Neither looks in again once it is away.
-            let way = Spring::from_ratio(420.0, 1.0);
-            ui.side.spring_to(side, way);
-            ui.low.spring_to(low, way);
+            // It doesn't look in again once it is away.
+            ui.low.spring_to(low, Spring::from_ratio(420.0, 1.0));
         } else {
-            ui.side.set(side);
             ui.low.set(low);
         }
     });
@@ -549,42 +481,21 @@ pub fn root() -> Div {
         .on_resized(move |w, h| ui.size.set((w, h)))
         .dyn_style(move |s| s.text_color(ui.pal.get().ink))
         .on_key_down(move |e| {
-            let ctrl = e.modifiers.ctrl;
-            match &e.key {
-                Key::Named(NamedKey::Escape) => {
-                    if ui.editing.get_untracked() {
-                        ui.edit(false);
-                    } else if ui.world.get_untracked() {
-                        ui.open_world(false);
-                    } else {
-                        return;
-                    }
-                }
-                Key::Character(c) if ctrl && c == "b" => {
-                    ui.toggle_sidebar();
-                },
-                _ => return,
+            if e.key != Key::Named(NamedKey::Escape) {
+                return;
+            }
+            if ui.editing.get_untracked() {
+                ui.edit(false);
+            } else if ui.world.get_untracked() {
+                ui.open_world(false);
+            } else {
+                return;
             }
             e.prevent_default();
         })
-        // Without ShojiWM's glass the sidebar is a plain tint.
-        .child(div().absolute().top(0.0).bottom(0.0).left(0.0).dyn_style(move |s| {
-            // On all of the screen there is nothing behind it to see.
-            if (ui.glass.get() && !window_fullscreen()) || ui.side.get() < 0.5 {
-                return s.hidden();
-            }
-            let p = ui.pal.get();
-            let tint = colour(p.pale, 1.0)
-                .mix(Color::WHITE, 0.62)
-                .mix(colour(p.deep, 1.0).mix(p.night, 0.78), p.dark);
-            s.w(SIDEBAR + 24.0)
-                .rounded(corner(ui))
-                .bg(tint.with_alpha(0.93))
-        }))
-        .child(sidebar::sidebar(ui))
         .child(main_section(ui))
-        .child(sidebar::tabs(ui))
-        .child(sidebar::chrome(ui))
+        .child(tabs::bottom(ui))
+        .child(tabs::window_buttons(ui))
         .child(edge(ui))
 }
 

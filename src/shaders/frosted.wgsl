@@ -1,6 +1,5 @@
 // Frosted glass over what the window has already drawn: the bar at the bottom of a narrow window.
-// The sidebar has the same glass from ShojiWM (`clock-glass.frag` in roland-mgn/Linux), as only that
-// sees what is behind the window. The lens is adapted from ShojiWM's island-refract.frag (MIT
+// ShojiWM has the same glass for behind a window (`clock-glass.frag` in roland-mgn/Linux). The lens is adapted from ShojiWM's island-refract.frag (MIT
 // License, Copyright (c) 2026 bea4dev, https://github.com/bea4dev/ShojiWM).
 // Lengths are logical pixels.
 //

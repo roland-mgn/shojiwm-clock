@@ -1,11 +1,10 @@
-//! Talking to ShojiWM. Only the compositor can see what is behind the window, so it draws the
-//! frosted glass of the sidebar: this tells it which part is glass and with which values, and
-//! hears about light, dark and the system colour. The other end is `src/clock-glass.ts` in the
-//! ShojiWM configuration.
+//! Talking to ShojiWM: this tells it the corners of the window and hears about light, dark and the
+//! system colour. It can also draw frosted glass behind a part of the window, which only the
+//! compositor can see behind, but no part is such glass now, so it is asked for 0 wide. The other
+//! end is `src/clock-glass.tsx` in the ShojiWM configuration.
 //!
 //! The socket carries a line of JSON per message (`packages/shoji_wm/src/ipc.ts`). Without
-//! ShojiWM, or with a configuration that doesn't know the method, the window draws a plain tinted
-//! sidebar of its own.
+//! ShojiWM, or with a configuration that doesn't know the method, the window has its own colours.
 
 use crate::material::{Glass, hex, pair_from};
 use crate::theme::Scheme;
