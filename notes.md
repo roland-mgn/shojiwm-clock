@@ -7,7 +7,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | | Current |
 |---|---|
 | Look | L23: the materials of L22 (frosted sidebar, solid main section, water glass buttons and search bar) with Apple's corners and edges, and much less flow and merging. |
-| Layout | S4, built: Apple's sizes (S3), a round sidebar button, and a bar at the bottom instead of the sidebar in narrow windows |
+| Layout | S5, built: Apple's sizes (S3), bigger and round sections in the sidebar, and a bar at the bottom instead of it in narrow windows (S4) |
 | Features | F1 (Timezones), F7 (Edit) and F8 (World view over the whole main section) are built. F2 to F5 are in the sidebar and not built. |
 
 ## How to go back
@@ -555,8 +555,9 @@ L19 to L21 at rest with the values above, on the morning, night and app window b
 |---|---|---|
 | S1 | First window sketch | Replaced by S2 |
 | S2 | First built window | Built (pull request 5). Replaced by S3. |
-| S3 | Apple's sizes, and small windows | Built (pull request 6). The sizes are current. The sidebar's button and what narrow windows do are replaced by S4. |
-| S4 | Round sidebar button, and a bar at the bottom | Current, built (pull request 6) |
+| S3 | Apple's sizes, and small windows | Built (pull request 6). The sizes are current. The rows of the sidebar are replaced by S5, and what narrow windows do by S4. |
+| S4 | Round sidebar button, and a bar at the bottom | Built (pull request 6). The bar is current. The round button is replaced by S5, which has that of S3 again. |
+| S5 | Bigger, round sections in the sidebar | Current, built (pull request 6) |
 
 ### S1: first window sketch (25 December 2026)
 
@@ -641,6 +642,27 @@ S3 with two changes, both in pull request 6. Asked for: a sidebar button that is
 - The search bar says "Search" where it is narrower than 150. In the narrowest windows (up to about 280) the globe makes room while Edit is split.
 - **Readability:** the names in the bar at 4.6:1 or better over the brightest part of the map in the dark theme, 15:1 in the light one, leaving out the worst 5% of the pixels. The icon of the sidebar button is at 3.5:1 or better in the dark theme over a white window (3 is enough for icons).
 
+### S5: bigger, round sections in the sidebar (26 December 2026)
+
+What the first change of S4 was meant to be (pull request 6): "sidebar button" stood for Timezones, Alarm, Stopwatch, Timer and Pomodoro, not for the button that hides the sidebar. What isn't here is as in S4.
+
+![The bigger sections in the dark theme](docs/app/2026-12-26-round-sections-dark.jpg)
+![The bigger sections in the light theme](docs/app/2026-12-26-round-sections-light.jpg)
+
+| | S3 and S4 | S5 |
+|---|---|---|
+| Height of a section | 28 | **36**, as the other buttons |
+| Corners | 7 | **18**, a capsule |
+| Between two sections | 0 | **4** |
+| From the sides of the sidebar | 10 | **8** |
+| Icon | 18 | **20**, starting at 19, where the window buttons do |
+| Between icon and name | 7 | **9** |
+| Name | 14 | 14 |
+
+- The button that hides the sidebar is that of S3 again: an icon without glass on the sidebar, and round water glass once the sidebar is gone. To bring the round one back, see `src/shaders/water.wgsl` and `chrome` in `src/sidebar.rs` at commit `675ddc4`.
+- The selected section is exactly as big as the others now, here and in the bar at the bottom. It was 1.1 px bigger on each side.
+- **Readability** of the names, measured as in L23: 4.9:1 (morning, dark), 12.8:1 (morning, light), 4.7:1 (white app window, dark) and 7.5:1 (night, light).
+
 ## Features
 
 | ID | Feature | State |
@@ -704,6 +726,7 @@ F6 with these changes. What isn't here is as in F6.
 Newest first.
 
 ### 26 December 2026
+- S5 (pull request 6): the sections in the sidebar are 36 high and round, and the button that hides it is as it was in S3.
 - S4 (pull request 6): the sidebar button is a round piece of glass like the others, and in narrow windows the sidebar is a bar at the bottom that is always there.
 - After the first try on the real desktop (pull request 6): L23 takes most of the flow and merging out and brings Apple's corners and edges, S3 brings Apple's sizes, a sidebar that goes away completely and small windows that hold together, and F8 lets the world view cover the whole main section.
 - First version of the app (pull request 5): L22 puts each material in its place, S2 replaces S1, and F1, F6 and F7 are built. Asked for on the way: the globe button instead of a plus, two kinds of map, a solid main section with a frosted sidebar and water glass controls only, the world view that opens from its button, a close button in place of a bar at the bottom, and Edit in three parts.
@@ -725,7 +748,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (L24, S5, F9).
+1. Give it the next free ID (L24, S6, F9).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.

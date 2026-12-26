@@ -2,7 +2,7 @@
 
 A system clock app for [ShojiWM](https://github.com/roland-mgn/ShojiWM), and the place where a new look for the whole desktop gets tried out first. The name is provisional.
 
-![The clock in the dark theme](docs/app/2026-12-26-round-sidebar-button-dark.jpg)
+![The clock in the dark theme](docs/app/2026-12-26-round-sections-dark.jpg)
 
 ## Status
 
@@ -15,7 +15,7 @@ Apple Clock is the main inspiration, reimagined rather than copied. Corners, edg
 
 ## Look
 
-Three materials, each in its place: a sidebar of frosted glass, a solid main section, and buttons and a search bar of water glass. `notes.md` has them as L22 and L23, with all the values, and the sizes as S3 and S4. Once a look works well here, it moves to the rest of the desktop.
+Three materials, each in its place: a sidebar of frosted glass, a solid main section, and buttons and a search bar of water glass. `notes.md` has them as L22 and L23, with all the values, and the sizes as S3 to S5. Once a look works well here, it moves to the rest of the desktop.
 
 To try other values, open [the materials page](docs/looks/2026-12-26-glass-materials.html), press "Copy values" and paste them into `~/.config/shojiwm-clock/materials.txt`. The open window follows the file. Without it the app uses `assets/materials.txt`. The page opens with the values of L19 to L21, which have more flow and rounder corners than the app has now.
 

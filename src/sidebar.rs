@@ -4,8 +4,8 @@
 use crate::controls::{PIECES, frosted, icon, press, swell, water};
 use crate::material::Flow;
 use crate::metrics::{
-    AFTER_LIGHTS, CONTROL, GLYPH, INSET, LIGHT, LIGHT_GAP, LIGHT_INSET, ROW, ROW_INSET, ROW_RADIUS,
-    ROW_TEXT, SIDEBAR, TAB, TAB_GLYPH, TAB_INSET, TAB_TEXT, TABS, TOOLBAR,
+    AFTER_LIGHTS, CONTROL, GLYPH, INSET, LIGHT, LIGHT_GAP, LIGHT_INSET, ROW, ROW_GAP, ROW_TEXT,
+    SIDEBAR, TAB, TAB_GLYPH, TAB_INSET, TAB_TEXT, TABS, TOOLBAR,
 };
 use crate::theme::{self, Palette};
 use crate::ui::{Section, Ui};
@@ -14,6 +14,8 @@ use anti_webui::prelude::*;
 use anti_webui_symbols_outlined::{self as icons, Symbol};
 
 const FIRST: f32 = TOOLBAR + 4.0;
+/// From one section to the next.
+const PITCH: f32 = ROW + ROW_GAP;
 
 fn symbol(s: Section) -> &'static Symbol {
     match s {
@@ -61,7 +63,8 @@ fn selected(
         FLAT.params(FlatParams {
             head: at(head.get()),
             tail: [x, y, w * thin, h * thin],
-            shape: [radius, flat.merge_distance * 0.45],
+            // At rest the two are one, and exactly as big as the section.
+            shape: [radius, flat.merge_distance * 0.45 * far.abs().min(1.0)],
             feather: flat.feather(),
             color: shade(&ui.pal.get()),
         })
@@ -86,13 +89,14 @@ fn item(ui: Ui, n: usize, s: Section) -> Div {
     let on = memo(move || ui.section.get() == s);
     let b = div()
         .absolute()
-        .left(ROW_INSET)
-        .top(FIRST + n as f32 * ROW)
-        .w(SIDEBAR - 2.0 * ROW_INSET)
+        .left(INSET)
+        .top(FIRST + n as f32 * PITCH)
+        .w(SIDEBAR - 2.0 * INSET)
         .h(ROW)
-        .rounded(ROW_RADIUS)
-        .px(8.0_f32)
-        .gap(7.0_f32)
+        .rounded(ROW * 0.5)
+        // The icons start where the window buttons do.
+        .px(LIGHT_INSET - INSET)
+        .gap(9.0_f32)
         .flex()
         .items_center()
         .whitespace_nowrap()
@@ -107,7 +111,7 @@ fn item(ui: Ui, n: usize, s: Section) -> Div {
                     FontWeight::MEDIUM
                 })
         })
-        .child(sign(ui, s, 18.0, on))
+        .child(sign(ui, s, GLYPH, on))
         .child(s.name())
         .access(move |a| {
             a.role(Role::Tab)
@@ -137,14 +141,14 @@ pub fn sidebar(ui: Ui) -> Div {
         })
         .on_pointer_down(move_window)
         .child(
-            selected(ui, ROW_RADIUS, |p| p.ground, |row| {
-                let middle = FIRST + (row + 0.5) * ROW;
-                [SIDEBAR * 0.5, middle, SIDEBAR * 0.5 - ROW_INSET, ROW * 0.5]
+            selected(ui, ROW * 0.5, |p| p.ground, |row| {
+                let middle = FIRST + row * PITCH + ROW * 0.5;
+                [SIDEBAR * 0.5, middle, SIDEBAR * 0.5 - INSET, ROW * 0.5]
             })
             .left(0.0)
             .top(0.0)
             .w(SIDEBAR)
-            .h(FIRST + Section::ALL.len() as f32 * ROW + 20.0),
+            .h(FIRST + Section::ALL.len() as f32 * PITCH + 20.0),
         );
     for (n, s) in Section::ALL.into_iter().enumerate() {
         bar = bar.child(item(ui, n, s));
@@ -312,9 +316,9 @@ fn window_buttons(ui: Ui) -> Div {
         ))
 }
 
-/// The window buttons and the button of the sidebar, over everything else. That one is a piece of
-/// water glass like the other buttons, on the sidebar too. It is gone while the sidebar is a bar at
-/// the bottom, as that can't be put away.
+/// The window buttons and the button of the sidebar, over everything else. That one is a plain icon
+/// on the frosted glass, and becomes water glass where the main section takes its place. It is gone
+/// while the sidebar is a bar at the bottom, as that can't be put away.
 pub fn chrome(ui: Ui) -> Div {
     const PAD: f32 = 30.0;
     let i = Interaction::new();
@@ -327,20 +331,18 @@ pub fn chrome(ui: Ui) -> Div {
     let much = move || (1.0 - 1.6 * ui.low.get()).clamp(0.0, 1.0);
     let light = ink(ui, move || [left() - ui.side.get(), INSET, CONTROL, CONTROL]);
     let glass = water(ui, move || {
-        let half = (CONTROL * 0.5 + by.get()) * much();
+        let out = ((ui.away() - 0.35) / 0.65).clamp(0.0, 1.0);
+        let half = (CONTROL * 0.5 + by.get()) * out * much();
         let mut pieces = [[0.0; 4]; PIECES];
         let middle = PAD + CONTROL * 0.5;
         pieces[0] = [middle, middle, half, half];
-        // On the sidebar it goes by the theme, as everything there.
-        let on = ui.pal.get().dark;
-        let light = on + (light.get() - on) * ui.away();
-        (pieces, [light; PIECES], 0.0)
+        (pieces, [light.get(); PIECES], 0.0)
     })
     .absolute()
     .top(INSET - PAD)
     .size(CONTROL + 2.0 * PAD)
     .dyn_style(move |s| {
-        if much() <= 0.0 {
+        if ui.away() <= 0.35 || much() <= 0.0 {
             s.hidden()
         } else {
             s.left(left() - PAD)

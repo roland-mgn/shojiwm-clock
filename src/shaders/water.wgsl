@@ -124,27 +124,17 @@ fn paint(f: Frag) -> vec4<f32> {
     c *= mix(vec3<f32>(1.0), mix(mix(params.pale, vec3<f32>(1.0), 0.12), mix(params.pale, params.deep, 0.4) * 0.9, theme), k);
     c = mix(c, mix(mix(params.pale, vec3<f32>(1.0), 0.45), params.deep * 0.74, theme), k * mix(0.42, 0.78 * k, theme));
 
-    // Over the frosted glass of ShojiWM the window has nothing that could be bent: there it is a
-    // light film.
-    let there = clamp(read1(f.px).a, 0.0, 1.0);
-    let film = mix(0.50, 0.12, theme);
-    c = mix(vec3<f32>(film), clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)), there);
-    var full = mix(film, 1.0, there);
-
     // Light from the upper left catches the rim that faces it, and the opposite one more weakly.
     let light = dot(-inward, normalize(vec2<f32>(-0.45, -0.89)));
     let glint = 0.12 + 0.88 * pow(max(light, 0.0), 1.5) + 0.5 * pow(max(-light, 0.0), 1.5);
     let shine = clamp(params.look.x * glint * coherence * (1.2 * exp(-t / 2.0) + 0.3 * profile), 0.0, 1.0);
-    c = 1.0 - (1.0 - c) * (1.0 - shine * vec3<f32>(0.94, 0.97, 1.0));
-    full = 1.0 - (1.0 - full) * (1.0 - shine);
+    c = 1.0 - (1.0 - clamp(c, vec3<f32>(0.0), vec3<f32>(1.0))) * (1.0 - shine * vec3<f32>(0.94, 0.97, 1.0));
 
     // The light line is brightest where the light falls on it and where it comes out again.
     let inside = clamp((line + d) * scale + 0.5, 0.0, 1.0);
     let lit = 0.45 + 0.55 * abs(light);
-    let bright = inside * lit * coherence * params.look.w * mix(0.60, 0.24, theme);
-    c = mix(c, vec3<f32>(1.0), bright);
-    full = mix(full, 1.0, bright);
+    c = mix(c, vec3<f32>(1.0), inside * lit * coherence * params.look.w * mix(0.60, 0.24, theme));
 
     let cover = clamp(0.5 - d * scale, 0.0, 1.0);
-    return vec4<f32>(c * cover, full * cover + (1.0 - cover) * shade);
+    return vec4<f32>(c * cover, cover + (1.0 - cover) * shade);
 }

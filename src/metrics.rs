@@ -26,11 +26,11 @@ pub const LIGHTS: f32 = LIGHT_INSET + 3.0 * LIGHT + 2.0 * LIGHT_GAP;
 pub const AFTER_LIGHTS: f32 = LIGHTS + 14.0;
 
 pub const SIDEBAR: f32 = 220.0;
-pub const ROW: f32 = 28.0;
-pub const ROW_RADIUS: f32 = 7.0;
+/// The sections in it are as high and as round as the other buttons. Apple's are 28 high there, with
+/// corners of 7 and nothing between them.
+pub const ROW: f32 = CONTROL;
+pub const ROW_GAP: f32 = 4.0;
 pub const ROW_TEXT: f32 = 14.0;
-/// Between the rows and the sides of the sidebar.
-pub const ROW_INSET: f32 = 10.0;
 
 /// Below this the window has no room for the sidebar next to the main section, and it is a bar at
 /// the bottom instead.
