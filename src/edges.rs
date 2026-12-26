@@ -1,71 +1,50 @@
-//! The edges that the cards scroll out at. Nothing covers them there: their light scatters, more the
-//! closer they get, as under the bars of iOS and macOS.
+//! The edges that the cards scroll out at: their light scatters a little, more the closer they get,
+//! and it gets darker, under a fine grain.
 
+use crate::material::mix;
 use crate::metrics::TOOLBAR;
 use crate::ui::Ui;
 use anti_webui::prelude::*;
 
 /// How far an edge reaches in past the controls at the top, or past the bar at the bottom of a
 /// narrow window.
-const PAST: f32 = 32.0;
+const PAST: f32 = 8.0;
 const TOP: f32 = TOOLBAR + PAST;
 /// The one at the bottom where there is no bar.
-const BOTTOM: f32 = 56.0;
-/// The blur at the edge itself, and the two that it is made from.
-const SIGMA: f32 = 16.0;
-const STEPS: [f32; 2] = [2.0, 6.0];
-/// Which part of the height has all of the blur.
-const HOLD: f32 = 0.2;
-/// How much of the ground is in it at the very edge.
-const DIM: f32 = 0.12;
-/// How far past itself an edge has to look. The light that comes from far away still comes from within
-/// it, so this is little, and there is less to work out for each frame.
-const RIM: f32 = 6.0;
+const BOTTOM: f32 = 36.0;
+/// The blur at the edge itself.
+const SIGMA: f32 = 7.0;
+/// How dark it gets at the edge, in the light theme and in the dark one.
+const SHADE: (f32, f32) = (0.2, 0.55);
+/// How strong the grain is there, times that of the frosted glass: in the light theme and in the
+/// dark one, as in that.
+const GRAIN: (f32, f32) = (0.3, 0.24);
 /// How far there is to scroll until an edge is all there. At the end of the list it is gone.
 const COMES: f32 = 28.0;
 
 #[derive(ShaderParams, Clone, Copy)]
 struct Params {
-    ground: [f32; 3],
-    steps: [f32; 2],
+    shade: [f32; 4],
     sigma: f32,
+    grain: f32,
     much: f32,
-    hold: f32,
-    dim: f32,
     up: f32,
 }
 
+static SIDEWAYS: Shader<Params> = Shader::new(
+    "scatter sideways",
+    concat!(
+        include_str!("shaders/scatter.wgsl"),
+        "fn paint(f: Frag) -> vec4<f32> { return sideways(f); }"
+    ),
+);
 static SCATTER: Shader<Params> = Shader::new(
     "scatter",
     concat!(
-        include_str!("shaders/spread.wgsl"),
-        include_str!("shaders/scatter.wgsl")
+        include_str!("shaders/scatter.wgsl"),
+        "fn paint(f: Frag) -> vec4<f32> { return finish(f); }"
     ),
 );
-
-#[derive(ShaderParams, Clone, Copy)]
-struct Spread {
-    sigma: f32,
-}
-
-static SPREAD: Shader<Spread> = Shader::new(
-    "spread",
-    concat!(
-        include_str!("shaders/spread.wgsl"),
-        "fn paint(f: Frag) -> vec4<f32> { return seen(spread(0, f.px, params.sigma)); }"
-    ),
-);
-
-/// What is missing to `to` for something spread out by `has`.
-fn missing(has: f32, to: f32) -> f32 {
-    (to * to - has * has).sqrt()
-}
-
-/// `image` spread out from `has` to `to`.
-fn spread(image: Image, has: f32, to: f32) -> Image {
-    let sigma = missing(has, to);
-    image.through(&SPREAD, Spread { sigma }).reach(RIM)
-}
 
 /// One edge, where `hidden` is how much of what scrolls is out of view behind it.
 fn edge(ui: Ui, bottom: bool, hidden: impl Fn() -> f32 + 'static) -> Div {
@@ -77,22 +56,19 @@ fn edge(ui: Ui, bottom: bool, hidden: impl Fn() -> f32 + 'static) -> Div {
         .pointer_events_none()
         .dyn_style(move |s| if much.get() > 0.0 { s } else { s.hidden() })
         .fill(move || {
-            let ground = ui.pal.get().ground;
-            let back = Image::backdrop();
-            let little = spread(back.clone(), 0.0, STEPS[0]);
-            let more = spread(little.clone(), STEPS[0], STEPS[1]);
-            SCATTER
-                .params(Params {
-                    ground: [ground.r, ground.g, ground.b],
-                    steps: STEPS,
-                    sigma: SIGMA,
-                    much: much.get(),
-                    hold: HOLD,
-                    dim: DIM,
-                    up: if bottom { 1.0 } else { 0.0 },
-                })
-                .inputs([back, little, more])
-                .reach(RIM)
+            let dark = ui.pal.get().dark;
+            let params = Params {
+                shade: [0.0, 0.0, 0.0, mix(SHADE.0, SHADE.1, dark)],
+                sigma: SIGMA,
+                grain: ui.mats.get().frosted.grain / 100.0 * mix(GRAIN.0, GRAIN.1, dark),
+                much: much.get(),
+                up: if bottom { 1.0 } else { 0.0 },
+            };
+            // The furthest that is read, though little comes from past the edge's own box: it hardly
+            // spreads where it ends.
+            let reach = SIGMA * 3.0 + 1.0;
+            let sideways = Image::backdrop().through(&SIDEWAYS, params).reach(reach);
+            SCATTER.params(params).inputs([sideways]).reach(reach)
         })
 }
 
@@ -106,7 +82,7 @@ pub fn edges(ui: Ui, tall: Memo<f32>) -> [Div; 2] {
             .bottom(0.0)
             .dyn_style(move |s| {
                 let low = ui.low.get().clamp(0.0, 1.0);
-                s.h(BOTTOM + (ui.floor() + PAST - BOTTOM) * low)
+                s.h(mix(BOTTOM, ui.floor() + PAST, low))
             }),
     ]
 }
@@ -114,6 +90,6 @@ pub fn edges(ui: Ui, tall: Memo<f32>) -> [Div; 2] {
 #[cfg(test)]
 #[test]
 fn the_shaders_are_valid() {
+    anti_webui::wgpu::check_shader(&SIDEWAYS).unwrap();
     anti_webui::wgpu::check_shader(&SCATTER).unwrap();
-    anti_webui::wgpu::check_shader(&SPREAD).unwrap();
 }
