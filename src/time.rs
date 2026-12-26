@@ -45,20 +45,43 @@ impl Reading {
 
     /// How it differs from here, in words: "tomorrow, 9 h ahead".
     pub fn difference(&self) -> String {
-        let day = match self.day {
+        let day = self.day_word();
+        if self.ahead == 0 {
+            return format!("{day}same time");
+        }
+        let way = if self.ahead > 0 { "ahead" } else { "behind" };
+        format!("{day}{} {way}", self.span())
+    }
+
+    /// The same where there is little room: "tomorrow, +9 h".
+    pub fn short_difference(&self) -> String {
+        let day = self.day_word();
+        format!("{day}{}", self.hours())
+    }
+
+    /// Only the hours: "+9 h".
+    pub fn hours(&self) -> String {
+        match self.ahead {
+            0 => "same time".to_string(),
+            a if a > 0 => format!("+{}", self.span()),
+            _ => format!("\u{2212}{}", self.span()),
+        }
+    }
+
+    fn day_word(&self) -> &'static str {
+        match self.day {
             d if d > 0 => "tomorrow, ",
             d if d < 0 => "yesterday, ",
             _ => "",
-        };
-        let (h, m) = (self.ahead.abs() / 60, self.ahead.abs() % 60);
-        let span = match (h, m) {
-            (0, 0) => return format!("{day}same time"),
+        }
+    }
+
+    fn span(&self) -> String {
+        match (self.ahead.abs() / 60, self.ahead.abs() % 60) {
             (0, m) => format!("{m} min"),
             (h, 0) => format!("{h} h"),
             (h, m) => format!("{h} h {m} min"),
-        };
-        let way = if self.ahead > 0 { "ahead" } else { "behind" };
-        format!("{day}{span} {way}")
+        }
     }
 }
 

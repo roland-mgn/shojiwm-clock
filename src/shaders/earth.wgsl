@@ -1,6 +1,6 @@
 // The Earth as a ball, as a flat map, and everything between: `k` is how much it is curled up.
 // Every pixel is traced back to where it is on the ground (the same way round as `View` in
-// `world.rs`, which places the cities).
+// `world.rs`, which places the cities). `Drop` is from `drop.wgsl`, which goes above this.
 
 struct Earth {
     centre: vec2<f32>,    // physical pixels
@@ -16,6 +16,12 @@ struct Earth {
     day_land: vec4<f32>,
     night_sea: vec4<f32>,
     night_land: vec4<f32>,
+    // The shape of the world view: only while it opens and closes, when `wet` isn't 0.
+    drop: Drop,
+    wet: f32,
+    px: f32,              // physical pixels per logical one
+    glint: f32,           // how light the edge of the drop is
+    rest: f32,
 }
 @group(0) @binding(0) var<uniform> u: Earth;
 @group(0) @binding(1) var land: texture_2d<f32>;
@@ -31,8 +37,23 @@ fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
 
 @fragment
 fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    // The edge of the drop bends what is in it, as the edge of a lens does.
+    var place = at.xy;
+    var shape = 1.0;
+    var glint = 0.0;
+    if (u.wet > 0.0) {
+        let q = at.xy / u.px;
+        let d = drop_field(q, u.drop);
+        if (d > 1.0) { return vec4<f32>(0.0); }
+        let out = drop_out(q, u.drop);
+        let wide = min(46.0, 0.45 * min(u.drop.body.z, u.drop.body.w));
+        let rim = clamp(1.0 + d / wide, 0.0, 1.0);
+        place -= out.xy * rim * rim * rim * wide * 0.5 * u.wet * u.px;
+        shape = clamp(0.5 - d * u.px, 0.0, 1.0);
+        glint = u.glint * u.wet * smoothstep(-2.2, -0.4, d / clamp(out.z, 0.1, 1.0)) * (0.45 + 0.55 * abs(out.y));
+    }
     let k = u.k;
-    let p = vec2<f32>(at.x - u.centre.x, u.centre.y - at.y) / u.scale;
+    let p = vec2<f32>(place.x - u.centre.x, u.centre.y - place.y) / u.scale;
 
     // How far inside the outline, in pixels.
     let top = sin(k * PI * 0.5) / k;
@@ -71,5 +92,6 @@ fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
 
     let night = mix(u.night_sea, u.night_land, ground);
     let light = mix(u.day_sea, u.day_land, ground);
-    return mix(night, light, day) * cover * u.opacity;
+    let earth = mix(night, light, day) * cover * u.opacity;
+    return (earth * (1.0 - glint) + vec4<f32>(glint)) * shape;
 }

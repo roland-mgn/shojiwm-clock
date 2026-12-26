@@ -94,8 +94,7 @@ pub struct Ui {
 
     /// The world view is open.
     pub world: Signal<bool>,
-    /// Its edges on their way from the globe button to where they belong: the ones that go away
-    /// from the button, and the ones that stay near it and let go later.
+    /// How far it has come out of the globe button: its middle, and how far it has grown.
     pub lead: Animated<f32>,
     pub trail: Animated<f32>,
     pub camera: Camera,
@@ -279,9 +278,9 @@ impl Ui {
             self.lead.spring_to(1.0, self.flow().lead());
             self.trail.spring_to(1.0, self.flow().trail());
         } else {
-            let home = Spring::from_ratio(620.0, 1.0);
-            self.lead.spring_to(0.0, home);
-            self.trail.spring_to(0.0, home);
+            // It draws together first, and then goes back into the button.
+            self.lead.spring_to(0.0, Spring::from_ratio(230.0, 1.0));
+            self.trail.spring_to(0.0, Spring::from_ratio(460.0, 1.0));
             self.visiting.set(None);
         }
     }

@@ -27,12 +27,28 @@ fn piece(p: vec2<f32>, b: vec4<f32>) -> f32 {
     return min(max(q.x, q.y), 0.0) + l - r;
 }
 
+// Pieces on their way out of another one reach for it, but together they are never thicker than the
+// thickest of them: what would bulge is cut at the line they all share. So they stay one even band
+// until they part, and only the neck between them gets thin. The first two pieces are on their own.
 fn field(p: vec2<f32>) -> f32 {
+    var alone = 1e4;
     var d = 1e4;
+    var half = 0.0;
+    var reach = 0.0;
     for (var i = 0; i < 6; i++) {
-        if (params.pieces[i].w > 0.5) { d = blend(d, piece(p, params.pieces[i]), params.shape.y); }
+        if (params.pieces[i].w <= 0.5) { continue; }
+        let e = piece(p, params.pieces[i]);
+        if (i < 2) {
+            alone = min(alone, e);
+        } else {
+            let k = params.inks[i].y;
+            d = blend(d, e, k);
+            half = max(half, params.pieces[i].w);
+            reach = max(reach, k);
+        }
     }
-    return d;
+    if (reach > 0.01) { d = max(d, abs(p.y - params.shape.y) - half); }
+    return min(alone, d);
 }
 
 fn lens(t: f32, width: f32) -> f32 {

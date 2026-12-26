@@ -2,9 +2,9 @@
 //! splits into three.
 
 use crate::cities::{self, City};
-use crate::controls::{PIECES, icon, press, swell, water};
+use crate::controls::{Drops, icon, press, swell, water};
 use crate::metrics::{AFTER_LIGHTS, CONTROL, GAP, GLYPH, INSET, TEXT, TOOLBAR};
-use crate::material::Flow;
+use crate::material::{Flow, mix, step};
 use crate::time::read;
 use crate::theme;
 use crate::ui::{Ui, has};
@@ -14,8 +14,9 @@ use anti_webui_symbols_outlined as icons;
 
 const TOP: f32 = INSET;
 const HEIGHT: f32 = CONTROL;
+/// Edit and End are the same button and equally wide, so nothing about it changes when the others
+/// come out of it.
 const EDIT: f32 = 56.0;
-const END: f32 = 52.0;
 const ALL: f32 = 92.0;
 const DELETE: f32 = 92.0;
 /// The tallest the glass and its shadow get.
@@ -27,6 +28,9 @@ const WRITABLE: f32 = 150.0;
 /// Between controls that would not fit otherwise.
 const CLOSE: f32 = 8.0;
 
+/// How far the parts of Edit reach for each other, times the merge distance.
+const NECK: f32 = 2.4;
+
 /// The left edge and the width of a control. One without a width isn't there.
 type Span = (f32, f32);
 
@@ -35,14 +39,16 @@ struct Layout {
     globe: Span,
     search: Span,
     end: Span,
+    /// These two slide out from behind End as they are. The part that is still behind it isn't
+    /// counted, so they get wider until they are out.
     all: Span,
     delete: Span,
+    /// How wide they are when they are out.
+    full: (f32, f32),
     /// Select all and Delete have no room for words.
     small: bool,
-}
-
-fn mix(a: f32, b: f32, t: f32) -> f32 {
-    a + (b - a) * t
+    /// Between the parts when they are out.
+    gap: f32,
 }
 
 /// Where the globe is while the sidebar is `away`: after the window buttons and the button of the
@@ -68,9 +74,8 @@ pub fn globe(ui: Ui) -> [f32; 4] {
 fn layout(width: f32, left: f32, split: f32, seek: f32) -> Layout {
     let right = width - INSET;
     let from = left + HEIGHT + GAP;
-    let edit = (right - EDIT, EDIT);
     // End stays where Edit was, so the same place starts and ends it.
-    let end = (right - END, END);
+    let end = (right - EDIT, EDIT);
     // The words of Select all and Delete go first where there is little room, then the search.
     let small = end.0 - ALL - DELETE - 3.0 * GAP - HEIGHT < from;
     let (all, delete) = if small { (HEIGHT, HEIGHT) } else { (ALL, DELETE) };
@@ -99,17 +104,29 @@ fn layout(width: f32, left: f32, split: f32, seek: f32) -> Layout {
         (x, w)
     };
     let go = |a: Span, b: Span, t: f32| (mix(a.0, b.0, t), mix(a.1, b.1, t).max(0.0));
-    // All three come out of Edit. Inside it they are a little smaller, so its outline stays.
-    let inside = |w: f32| (edit.0 + (EDIT - w) * 0.5, w);
-    let still = go(search(edit.0), search(all.0), split);
+    // They start behind End, and come out through it to the left.
+    let out = |to: Span| {
+        let x = mix(end.0, to.0, split);
+        (x, to.1.min(end.0 + end.1 - x))
+    };
+    let still = go(search(end.0), search(all.0), split);
     Layout {
         globe,
         search: go(still, (left, (right - left).max(HEIGHT)), seek),
-        end: go(edit, end, split),
-        all: go(inside(all.1.min(EDIT - 4.0)), all, split),
-        delete: go(inside(delete.1.min(EDIT - 4.0)), delete, split),
+        end,
+        all: out(all),
+        delete: out(delete),
+        full: (all.1, delete.1),
         small,
+        gap,
     }
+}
+
+/// How far a piece reaches for the next one, where this is the room between them and `gap` is what
+/// that ends up as: not at all while they are one, more the further they get apart, and no longer
+/// once they have let go.
+fn neck(room: f32, gap: f32, most: f32) -> f32 {
+    most * step(-HEIGHT, -HEIGHT * 0.35, room) * (1.0 - step(gap * 0.5, gap * 0.95, room))
 }
 
 fn span(s: Style, (x, w): Span) -> Style {
@@ -154,11 +171,6 @@ fn middle() -> Div {
         .justify_center()
 }
 
-fn step(from: f32, to: f32, t: f32) -> f32 {
-    let t = ((t - from) / (to - from)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
 pub fn bar(ui: Ui) -> Div {
     // In a narrow window the search bar takes the place of the others while it is used.
     let cramped = memo(move || {
@@ -201,7 +213,11 @@ pub fn bar(ui: Ui) -> Div {
     let glass = water(ui, move || {
         let l = at.get();
         let t = ui.split.get();
-        let mut pieces = [[0.0; 4]; PIECES];
+        let mut drops = Drops {
+            line: TOP + HEIGHT * 0.5,
+            ..Drops::default()
+        };
+        let pieces = &mut drops.pieces;
         let mut put = |n: usize, (x, w): Span, by: f32, much: f32| {
             if w < 2.0 || much < 0.05 {
                 return;
@@ -220,13 +236,17 @@ pub fn bar(ui: Ui) -> Div {
         put(1, l.search, using.get(), 1.0);
         put(2, l.end, swells[2].get(), rest);
         if t > 0.0 {
-            put(3, l.all, swells[3].get(), rest);
-            put(4, l.delete, swells[4].get(), rest);
+            put(3, l.delete, swells[4].get(), rest);
+            put(4, l.all, swells[3].get(), rest);
+            // Each holds on to the one it comes out of until it is nearly there.
+            let most = ui.mats.get().water.merge_distance * NECK;
+            drops.reach[3] = neck(l.end.0 - l.delete.0 - l.delete.1, l.gap, most);
+            drops.reach[4] = neck(l.delete.0 - l.all.0 - l.all.1, l.gap, most);
         }
-        // They hold on to each other while they split, and are crisp when they are done.
-        let mut on = [0.0; PIECES];
-        on.iter_mut().zip(inks).for_each(|(o, i)| *o = i.get());
-        (pieces, on, (1.0 - step(0.8, 1.0, t)) * step(0.0, 0.05, t))
+        for (to, from) in drops.inks.iter_mut().zip([0, 1, 2, 4, 3]) {
+            *to = inks[from].get();
+        }
+        drops
     })
     .absolute()
     .left(0.0)
@@ -287,19 +307,38 @@ pub fn bar(ui: Ui) -> Div {
         .on_click(move |_| ui.edit(!ui.editing.get_untracked()));
 
     let small = memo(move || at.get().small);
+    // What is written on them moves along with them, and shows once they are out.
+    let words = move |part: fn(&Layout) -> (Span, f32)| {
+        div()
+            .absolute()
+            .left(0.0)
+            .top(0.0)
+            .bottom(0.0)
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(5.0_f32)
+            .dyn_style(move |s| {
+                let l = at.get();
+                let ((x, _), full) = part(&l);
+                s.w(full).opacity(step(0.6, 0.95, (l.end.0 - x) / full))
+            })
+    };
     let all = control(hands[3], inks[3], move || at.get().all)
-        .dyn_style(move |s| parts(s, ui))
         .child(
-            div()
-                .child(text(move || {
-                    if ui.all_picked() { "Select none" } else { "Select all" }
-                }))
-                .dyn_style(move |s| if small.get() { s.hidden() } else { s }),
+            words(|l| (l.all, l.full.0))
+                .child(
+                    div()
+                        .child(text(move || {
+                            if ui.all_picked() { "Select none" } else { "Select all" }
+                        }))
+                        .dyn_style(move |s| if small.get() { s.hidden() } else { s }),
+                )
+                .child(icon(icons::SELECT_ALL, GLYPH).dyn_style(move |s| {
+                    let s = s.opacity(if ui.all_picked() { 0.6 } else { 1.0_f32 });
+                    if small.get() { s } else { s.hidden() }
+                })),
         )
-        .child(icon(icons::SELECT_ALL, GLYPH).dyn_style(move |s| {
-            let s = s.opacity(if ui.all_picked() { 0.6 } else { 1.0_f32 });
-            if small.get() { s } else { s.hidden() }
-        }))
         .disabled(move || !ui.editing.get())
         .access(move |a| {
             a.role(Role::Button)
@@ -309,25 +348,26 @@ pub fn bar(ui: Ui) -> Div {
 
     let nothing = memo(move || ui.picked.get().is_empty());
     let delete = control(hands[4], inks[4], move || at.get().delete)
-        .dyn_style(move |s| parts(s, ui))
-        .gap(5.0_f32)
         .child(
-            icon(icons::DELETE, 18.0)
-                .dyn_style(move |s| dim(s, nothing.get())),
-        )
-        .child(
-            div()
-                .child(text(move || match ui.picked.get().len() {
-                    0 => "Delete".to_string(),
-                    n => format!("Delete {n}"),
-                }))
-            .dyn_style(move |s| {
-                if small.get() {
-                    s.hidden()
-                } else {
-                    dim(s, nothing.get())
-                }
-            }),
+            words(|l| (l.delete, l.full.1))
+                .child(
+                    icon(icons::DELETE, 18.0)
+                        .dyn_style(move |s| dim(s, nothing.get())),
+                )
+                .child(
+                    div()
+                        .child(text(move || match ui.picked.get().len() {
+                            0 => "Delete".to_string(),
+                            n => format!("Delete {n}"),
+                        }))
+                        .dyn_style(move |s| {
+                            if small.get() {
+                                s.hidden()
+                            } else {
+                                dim(s, nothing.get())
+                            }
+                        }),
+                ),
         )
         .disabled(move || !ui.editing.get() || nothing.get())
         .access(move |a| {
@@ -371,10 +411,6 @@ fn shown(d: Div, ui: Ui) -> Div {
             s.pointer_events_none()
         }
     })
-}
-
-fn parts(s: Style, ui: Ui) -> Style {
-    s.opacity(step(0.35, 0.85, ui.split.get()))
 }
 
 fn dim(s: Style, on: bool) -> Style {
@@ -671,15 +707,29 @@ mod tests {
     }
 
     #[test]
-    fn edit_holds_all_three_parts() {
+    fn the_parts_come_out_of_edit_without_changing_it() {
         for width in [360.0, 900.0] {
             let l = layout(width, INSET, 0.0, 0.0);
-            for part in [l.all, l.delete] {
-                assert!(part.0 >= l.end.0 && part.0 + part.1 <= l.end.0 + l.end.1);
+            let right = l.end.0 + l.end.1;
+            for n in 0..=20 {
+                let l2 = layout(width, INSET, n as f32 / 20.0, 0.0);
+                assert_eq!(l2.end, l.end);
+                for (part, full) in [(l2.all, l2.full.0), (l2.delete, l2.full.1)] {
+                    // What is out is whole, and what isn't out yet doesn't look out on the right.
+                    assert!(part.0 <= l.end.0 && part.0 + part.1 <= right + 0.01);
+                    assert!(part.1 <= full && (part.1 == full || part.0 + full >= right - 0.01));
+                }
             }
-            // And ends where it started.
-            let open = layout(width, INSET, 1.0, 0.0);
-            assert_eq!(open.end.0 + open.end.1, l.end.0 + l.end.1);
+        }
+    }
+
+    #[test]
+    fn the_parts_let_go_of_each_other() {
+        for width in [360.0, 900.0] {
+            let gap = layout(width, INSET, 1.0, 0.0).gap;
+            assert_eq!(neck(-HEIGHT, gap, 24.0), 0.0);
+            assert!(neck(0.0, gap, 24.0) > 20.0);
+            assert_eq!(neck(gap, gap, 24.0), 0.0);
         }
     }
 }
