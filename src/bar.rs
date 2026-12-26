@@ -24,6 +24,9 @@ const SEARCH: f32 = 320.0;
 /// A search bar narrower than this is only its icon, until it is used.
 const WRITABLE: f32 = 150.0;
 
+/// Between controls that would not fit otherwise.
+const CLOSE: f32 = 8.0;
+
 /// The left edge and the width of a control. One without a width isn't there.
 type Span = (f32, f32);
 
@@ -43,14 +46,19 @@ fn mix(a: f32, b: f32, t: f32) -> f32 {
 }
 
 /// Where the globe is while the sidebar is `away`: after the window buttons and the button of the
-/// sidebar, when those are in the main section.
-fn globe_at(away: f32) -> f32 {
-    mix(INSET, AFTER_LIGHTS + CONTROL + GAP, away)
+/// sidebar, when those are in the main section. That button isn't there when the sidebar is `low`,
+/// at the bottom of the window.
+fn globe_at(away: f32, low: f32) -> f32 {
+    mix(INSET, AFTER_LIGHTS + (CONTROL + GAP) * (1.0 - low), away)
+}
+
+fn first(ui: Ui) -> f32 {
+    globe_at(ui.away(), ui.low.get().clamp(0.0, 1.0))
 }
 
 /// Where the globe button is, and the world view starts: left, top, right, bottom.
 pub fn globe(ui: Ui) -> [f32; 4] {
-    let x = globe_at(ui.away());
+    let x = first(ui);
     [x, TOP, x + HEIGHT, TOP + HEIGHT]
 }
 
@@ -59,7 +67,6 @@ pub fn globe(ui: Ui) -> [f32; 4] {
 /// too narrow for both.
 fn layout(width: f32, left: f32, split: f32, seek: f32) -> Layout {
     let right = width - INSET;
-    let globe = (left, HEIGHT);
     let from = left + HEIGHT + GAP;
     let edit = (right - EDIT, EDIT);
     // End stays where Edit was, so the same place starts and ends it.
@@ -67,11 +74,20 @@ fn layout(width: f32, left: f32, split: f32, seek: f32) -> Layout {
     // The words of Select all and Delete go first where there is little room, then the search.
     let small = end.0 - ALL - DELETE - 3.0 * GAP - HEIGHT < from;
     let (all, delete) = if small { (HEIGHT, HEIGHT) } else { (ALL, DELETE) };
-    let gap = if small { 8.0 } else { GAP };
+    let gap = if small { CLOSE } else { GAP };
     let delete = (end.0 - gap - delete, delete);
     let all = (delete.0 - gap - all, all);
+    // In the narrowest windows the globe makes room for the parts of Edit.
+    let stays = if all.0 < left + HEIGHT + 4.0 { 1.0 - split.clamp(0.0, 1.0) } else { 1.0 };
+    let globe = (left, HEIGHT * stays);
     let search = |left_of: f32| {
-        let room = left_of - GAP - from;
+        let mut from = from;
+        let mut room = left_of - GAP - from;
+        if room < HEIGHT {
+            // Closer to the others it may still fit.
+            from = left + HEIGHT + CLOSE;
+            room = left_of - CLOSE - from;
+        }
         if room < HEIGHT {
             return (from, 0.0);
         }
@@ -146,7 +162,7 @@ fn step(from: f32, to: f32, t: f32) -> f32 {
 pub fn bar(ui: Ui) -> Div {
     // In a narrow window the search bar takes the place of the others while it is used.
     let cramped = memo(move || {
-        let l = layout(ui.main_goal().0, globe_at(ui.away()), 0.0, 0.0);
+        let l = layout(ui.main_goal().0, first(ui), 0.0, 0.0);
         l.search.1 < WRITABLE
     });
     let seek = follow(
@@ -158,7 +174,7 @@ pub fn bar(ui: Ui) -> Div {
     );
     let at = memo(move || {
         let seek = seek.get().clamp(0.0, 1.0);
-        layout(ui.main().0, globe_at(ui.away()), ui.split.get(), seek)
+        layout(ui.main().0, first(ui), ui.split.get(), seek)
     });
     // The ones it takes the place of.
     let rest = move || 1.0 - step(0.0, 0.5, seek.get());
@@ -419,7 +435,9 @@ fn search(ui: Ui, ink: Animated<f32>, at: impl Fn() -> Span + Copy + 'static) ->
                         s.opacity(0.8_f32)
                     }
                 })
-                .child("Search for a city"),
+                .child(text(move || {
+                    if at().1 < WRITABLE { "Search" } else { "Search for a city" }
+                })),
         )
         .child(
             text_input()
@@ -586,13 +604,13 @@ pub fn results(ui: Ui) -> Show {
                 .on_pointer_down(|e| e.stop_propagation())
                 .dyn_style(move |s| {
                     let (w, h) = ui.main();
-                    let at = layout(w, globe_at(ui.away()), ui.split.get(), 0.0).search;
+                    let at = layout(w, first(ui), ui.split.get(), 0.0).search;
                     // Never narrower than its names need.
                     let wide = at.1.max(300.0).min((w - 2.0 * INSET).max(80.0));
                     let x = at.0 + (at.1 - wide) * 0.5;
                     s.left(x.min(w - INSET - wide).max(INSET))
                         .w(wide)
-                        .max_h((h - TOOLBAR - INSET).max(60.0))
+                        .max_h((h - TOOLBAR - INSET - ui.floor()).max(60.0))
                         .bg(ui.pal.get().card)
                 })
                 .child(rows)
@@ -625,16 +643,16 @@ mod tests {
 
     #[test]
     fn controls_never_overlap_when_still() {
-        for width in [300, 320, 360, 420, 480, 560, 640, 760, 900, 1120, 1600] {
-            // Without the sidebar, and with it where there is room for that.
-            for away in [1.0, 0.0] {
-                let (w, left) = (width as f32, globe_at(away));
+        for width in [250, 300, 320, 360, 420, 480, 560, 640, 760, 900, 1120, 1600] {
+            // Without the sidebar, with it, and with it at the bottom.
+            for (away, low) in [(1.0, 0.0), (0.0, 0.0), (1.0, 1.0)] {
+                let (w, left) = (width as f32, globe_at(away, low));
                 let l = layout(w, left, 0.0, 0.0);
                 assert!(clear(l.globe, l.search) && clear(l.search, l.end), "{w} {l:?}");
                 let l = layout(w, left, 1.0, 0.0);
                 assert!(clear(l.globe, l.search) && clear(l.search, l.all), "{w} {l:?}");
                 assert!(clear(l.all, l.delete) && clear(l.delete, l.end), "{w} {l:?}");
-                assert!(width < 340 || clear(l.globe, l.all), "{w} {l:?}");
+                assert!(clear(l.globe, l.all), "{w} {l:?}");
             }
         }
     }
@@ -647,7 +665,7 @@ mod tests {
 
     #[test]
     fn a_used_search_bar_takes_all_of_a_narrow_window() {
-        let l = layout(360.0, globe_at(1.0), 0.0, 1.0);
+        let l = layout(360.0, globe_at(1.0, 1.0), 0.0, 1.0);
         assert_eq!(l.search, (l.globe.0, 360.0 - INSET - l.globe.0));
         assert!(l.search.1 >= WRITABLE);
     }

@@ -84,12 +84,13 @@ pub fn cards(ui: Ui) -> Div {
         .overflow_y_scroll()
         // The main section's own corners don't reach what scrolls in here.
         .scrollbar_color(Color::TRANSPARENT)
-        .dyn_style(move |s| rounded(s, corners(ui)).w(ui.visible()))
+        .dyn_style(move |s| rounded(s, corners(ui)).w(ui.main().0))
         .child(
             div()
                 .relative()
                 .dyn_style(move |s| {
-                    s.w(ui.main().0).h(ABOVE + grid.get().tall(ui.cities.get().len()) + 24.0)
+                    let tall = grid.get().tall(ui.cities.get().len());
+                    s.w(ui.main().0).h(ABOVE + tall + 24.0 + ui.floor())
                 })
                 .child(
                     for_each(
@@ -155,6 +156,7 @@ pub fn cards(ui: Ui) -> Div {
                     .justify_center()
                     .gap(6.0_f32)
                     .px(24.0_f32)
+                    .dyn_style(move |s| s.pb(ui.floor()))
                     .pointer_events_none()
                     .child(
                         text("No cities yet")
@@ -404,7 +406,7 @@ pub fn undo(ui: Ui) -> Show {
                 .absolute()
                 .left(0.0)
                 .right(0.0)
-                .bottom(16.0)
+                .dyn_style(move |s| s.bottom(16.0 + ui.floor()))
                 .flex()
                 .justify_center()
                 .pointer_events_none()

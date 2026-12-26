@@ -2,7 +2,7 @@
 //! are points there.
 //!
 //! The corners of the window are those of macOS 27, where every window has the same. The rest was
-//! measured on macOS 26.6 by others: where from is in `notes.md` (S3). Corners are not in here: they
+//! measured on macOS 26.6 by others: where from is in `notes.md` (S3, S4). Corners are not in here: they
 //! come from the roundness in `assets/materials.txt`.
 
 /// How tall the bar at the top is. What is in it is in its middle.
@@ -32,5 +32,16 @@ pub const ROW_TEXT: f32 = 14.0;
 /// Between the rows and the sides of the sidebar.
 pub const ROW_INSET: f32 = 10.0;
 
-/// Below this the window has no room for the sidebar next to the main section.
+/// Below this the window has no room for the sidebar next to the main section, and it is a bar at
+/// the bottom instead.
 pub const NARROW: f32 = 640.0;
+
+/// That bar has the size of the tab bar on an iPhone. It is as far from the edges as the controls at
+/// the top.
+pub const TABS: f32 = 62.0;
+/// How wide a section in it is, where there is room.
+pub const TAB: f32 = 72.0;
+pub const TAB_TEXT: f32 = 11.0;
+pub const TAB_GLYPH: f32 = 24.0;
+/// Between the bar and the selected part in it.
+pub const TAB_INSET: f32 = 4.0;

@@ -5,7 +5,7 @@
 
 use crate::cities::City;
 use crate::material::{Flow, Hue, Materials};
-use crate::metrics::{NARROW, SIDEBAR, TEXT};
+use crate::metrics::{INSET, NARROW, SIDEBAR, TABS, TEXT};
 use crate::shoji::{Frost, News, Shoji};
 use crate::theme::{Palette, Scheme, colour};
 use crate::world::Camera;
@@ -61,15 +61,15 @@ pub struct Ui {
 
     pub size: Signal<(f32, f32)>,
     pub section: Signal<Section>,
-    /// The sidebar is there, or on its way.
+    /// The sidebar is wanted: it is there where the window has room for it.
     pub shown: Signal<bool>,
     /// How wide the sidebar is now.
     pub side: Animated<f32>,
-    /// The window has no room for the sidebar next to the main section. There it goes away by
-    /// itself, and pushes the main section aside while it is shown.
+    /// The window has no room for the sidebar next to the main section. There it is a bar at the
+    /// bottom, which can't be put away.
     pub narrow: Memo<bool>,
-    /// How much it pushes instead of taking room, 0 to 1.
-    push: Animated<f32>,
+    /// How far that bar has come up, 0 to 1.
+    pub low: Animated<f32>,
 
     pub now: Signal<jiff::Timestamp>,
     /// Changes once a minute.
@@ -119,10 +119,6 @@ impl Ui {
         let size = signal((0.0, 0.0));
         // Not before the window has a size.
         let narrow = memo(move || (1.0..NARROW).contains(&size.get().0));
-        let push = follow(
-            move || if narrow.get() { 1.0 } else { 0.0 },
-            Flow::of(mats.get_untracked().water.flow).home(),
-        );
         Self {
             mats,
             scheme,
@@ -133,7 +129,7 @@ impl Ui {
             shown: signal(true),
             side: animated(SIDEBAR),
             narrow,
-            push,
+            low: animated(0.0),
             now,
             minute: memo(move || now.get().as_second().div_euclid(60)),
             second: animated(turn),
@@ -157,20 +153,18 @@ impl Ui {
     /// The size of the main section.
     pub fn main(&self) -> (f32, f32) {
         let (w, h) = self.size.get();
-        let taken = self.side.get() * (1.0 - self.push.get().clamp(0.0, 1.0));
-        ((w - taken).max(1.0), h)
+        ((w - self.side.get()).max(1.0), h)
     }
 
-    /// How much of the main section is in the window: less than all while it is pushed aside.
-    pub fn visible(&self) -> f32 {
-        (self.size.get().0 - self.side.get()).max(1.0)
+    /// How much of the height of the main section the bar at the bottom is over.
+    pub fn floor(&self) -> f32 {
+        (TABS + INSET) * self.low.get().clamp(0.0, 1.0)
     }
 
     /// The size the main section is going to have when nothing moves any more.
     pub fn main_goal(&self) -> (f32, f32) {
         let (w, h) = self.size.get();
-        let taken = self.shown.get() && !self.narrow.get();
-        ((w - if taken { SIDEBAR } else { 0.0 }).max(1.0), h)
+        ((w - if self.beside() { SIDEBAR } else { 0.0 }).max(1.0), h)
     }
 
     /// How far the sidebar has gone away, 0 to 1.
@@ -186,11 +180,16 @@ impl Ui {
         self.flow().home()
     }
 
-    pub fn show_sidebar(&self, on: bool) {
-        self.shown.set(on);
-        // Put away it stays away: nothing of it looks in again.
-        let way = Spring::from_ratio(420.0, 1.0);
-        self.side.spring_to(if on { SIDEBAR } else { 0.0 }, way);
+    /// Whether the sidebar is there, or on its way.
+    pub fn beside(&self) -> bool {
+        self.shown.get() && !self.narrow.get()
+    }
+
+    /// Shows the sidebar or puts it away. As a bar at the bottom it stays.
+    pub fn toggle_sidebar(&self) {
+        if !untrack(|| self.narrow.get()) {
+            self.shown.update(|s| *s = !*s);
+        }
     }
 
     pub fn add(&self, c: &'static City) {
@@ -358,11 +357,11 @@ fn frost(ui: Ui) {
     // two never have to meet in the same frame.
     let wide = signal(SIDEBAR);
     effect(move || {
-        if ui.shown.get() {
+        if ui.beside() {
             wide.set(SIDEBAR);
         } else {
             set_timeout(Duration::from_millis(700), move || {
-                if !ui.shown.get_untracked() {
+                if !untrack(|| ui.beside()) {
                     wide.set(0.0);
                 }
             });
@@ -418,7 +417,7 @@ fn main_section(ui: Ui) -> Div {
         .dyn_style(move |s| {
             rounded(s, corners(ui))
                 .left(ui.side.get())
-                .w(ui.visible())
+                .w(ui.main().0)
                 .bg(ui.pal.get().ground)
         })
         .child(show(
@@ -426,10 +425,7 @@ fn main_section(ui: Ui) -> Div {
             move || {
                 div()
                     .absolute()
-                    .left(0.0)
-                    .top(0.0)
-                    .bottom(0.0)
-                    .dyn_style(move |s| s.w(ui.main().0))
+                    .inset(0.0)
                     .child(cards::cards(ui))
                     .child(world::panel(ui))
                     .child(bar::bar(ui))
@@ -440,18 +436,6 @@ fn main_section(ui: Ui) -> Div {
         .child(show(
             move || ui.section.get() != Section::Timezones,
             move || not_yet(ui),
-        ))
-        // Pushed aside, a press on it brings it back.
-        .child(show(
-            move || ui.narrow.get() && ui.shown.get(),
-            move || {
-                div()
-                    .absolute()
-                    .inset(0.0)
-                    .bg(rgba(0x00000000))
-                    .on_pointer_down(|e| e.stop_propagation())
-                    .on_click(move |_| ui.show_sidebar(false))
-            },
         ))
 }
 
@@ -466,6 +450,7 @@ fn not_yet(ui: Ui) -> Div {
         .justify_center()
         .gap(6.0_f32)
         .px(24.0_f32)
+        .dyn_style(move |s| s.pb(ui.floor()))
         .on_pointer_down(sidebar::move_window)
         .child(
             text(move || ui.section.get().name())
@@ -492,19 +477,24 @@ pub fn root() -> Div {
             set_timeout(Duration::from_secs(8), move || ui.deleted.set(None));
         }
     });
-    // It goes away when the window gets too narrow for it, and comes back with the room if it was
-    // there before.
-    let was = std::cell::Cell::new(true);
-    let last = std::cell::Cell::new(false);
+    // The sidebar goes to the bottom when the window gets too narrow for it, and comes back with
+    // the room. A window that opens narrow has it there from the start.
+    let open = memo(move || ui.size.get().0 >= 1.0);
+    let settled = std::cell::Cell::new(false);
     effect(move || {
-        let narrow = ui.narrow.get();
-        if last.replace(narrow) != narrow {
-            if narrow {
-                was.set(ui.shown.get_untracked());
-                ui.show_sidebar(false);
-            } else if was.get() {
-                ui.show_sidebar(true);
-            }
+        let side = if ui.beside() { SIDEBAR } else { 0.0 };
+        let low = if ui.narrow.get() { 1.0 } else { 0.0 };
+        if !open.get() {
+            return;
+        }
+        if settled.replace(true) {
+            // Neither looks in again once it is away.
+            let way = Spring::from_ratio(420.0, 1.0);
+            ui.side.spring_to(side, way);
+            ui.low.spring_to(low, way);
+        } else {
+            ui.side.set(side);
+            ui.low.set(low);
         }
     });
     div()
@@ -527,7 +517,7 @@ pub fn root() -> Div {
                     }
                 }
                 Key::Character(c) if ctrl && c == "b" => {
-                    ui.show_sidebar(!ui.shown.get_untracked());
+                    ui.toggle_sidebar();
                 },
                 _ => return,
             }
@@ -549,6 +539,7 @@ pub fn root() -> Div {
         }))
         .child(sidebar::sidebar(ui))
         .child(main_section(ui))
+        .child(sidebar::tabs(ui))
         .child(sidebar::chrome(ui))
         .child(edge(ui))
 }

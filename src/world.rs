@@ -160,9 +160,11 @@ pub fn edges(from: [f32; 4], (w, h): (f32, f32), lead: f32, trail: f32) -> [f32;
 /// The flat map is at least this much of the height of the world view.
 const TALL: f32 = 0.76;
 
-/// The view for a world view of this size. `out` is how far the Earth has come out of the globe
-/// button, from 0 to 1.
-fn view((w, h): (f32, f32), button: [f32; 4], camera: &Camera, out: f32) -> View {
+/// The view for a world view of this size, of which the bar at the bottom covers `floor`. `out` is
+/// how far the Earth has come out of the globe button, from 0 to 1.
+fn view((w, h): (f32, f32), floor: f32, button: [f32; 4], camera: &Camera, out: f32) -> View {
+    // The Earth goes on under that bar, but what there is to see is above it.
+    let h = (h - floor).max(1.0);
     let k = camera.curl.get();
     let zoom = camera.zoom.get();
     // The ball is between the controls and the bottom edge. The map goes from side to side, so the
@@ -443,7 +445,7 @@ impl Scene {
         Self {
             size,
             out,
-            view: memo(move || view(size.get(), bar::globe(ui), &ui.camera, out.get())),
+            view: memo(move || view(size.get(), ui.floor(), bar::globe(ui), &ui.camera, out.get())),
             sun: memo(move || {
                 ui.minute.get();
                 sun(ui.now.get_untracked())
@@ -515,7 +517,7 @@ pub fn panel(ui: Ui) -> Show {
                     rounded(s, (go(a), go(b)))
                         .left(l)
                         .top(t)
-                        .w((r.min(ui.visible()) - l).max(1.0))
+                        .w((r - l).max(1.0))
                         .h((d - t).max(1.0))
                         .bg(ui.pal.get().ground)
                 })
@@ -545,7 +547,7 @@ fn switch(ui: Ui, scene: Scene) -> Div {
     let map = signal(camera.curl.get_untracked() < 0.5);
     let light = ink(ui, move || {
         let (_, h) = scene.size.get();
-        [INSET, h - INSET - H, 2.0 * W, H]
+        [INSET, h - ui.floor() - INSET - H, 2.0 * W, H]
     });
     let at = follow(move || if map.get() { 1.0 } else { 0.0 }, ui.home());
     let part = move |is_map: bool, symbol: &'static Symbol, name: &'static str| {
@@ -587,11 +589,13 @@ fn switch(ui: Ui, scene: Scene) -> Div {
     div()
         .absolute()
         .left(INSET - PAD)
-        .bottom(INSET - PAD)
         .w(2.0 * W + 2.0 * PAD)
         .h(H + 2.0 * PAD)
         .pointer_events_none()
-        .dyn_style(move |s| s.opacity(scene.out.get().powi(4)))
+        .dyn_style(move |s| {
+            s.bottom(ui.floor() + INSET - PAD)
+                .opacity(scene.out.get().powi(4))
+        })
         .child(
             water(ui, move || {
                 let mut pieces = [[0.0; 4]; PIECES];
@@ -654,7 +658,8 @@ fn world(ui: Ui, scene: Scene) -> Div {
     let pins = memo(move || {
         let list = shown.get();
         let with: Vec<(&City, f32)> = list.iter().copied().zip(widths.get()).collect();
-        pin(&at.get(), scene.size.get(), &with)
+        let (w, h) = scene.size.get();
+        pin(&at.get(), (w, h - ui.floor()), &with)
     });
 
     let earth = gpu_canvas::<Earth>(move || {

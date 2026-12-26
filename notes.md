@@ -7,7 +7,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | | Current |
 |---|---|
 | Look | L23: the materials of L22 (frosted sidebar, solid main section, water glass buttons and search bar) with Apple's corners and edges, and much less flow and merging. |
-| Layout | S3, built: Apple's sizes, a sidebar that goes away completely, and small windows |
+| Layout | S4, built: Apple's sizes (S3), a round sidebar button, and a bar at the bottom instead of the sidebar in narrow windows |
 | Features | F1 (Timezones), F7 (Edit) and F8 (World view over the whole main section) are built. F2 to F5 are in the sidebar and not built. |
 
 ## How to go back
@@ -555,7 +555,8 @@ L19 to L21 at rest with the values above, on the morning, night and app window b
 |---|---|---|
 | S1 | First window sketch | Replaced by S2 |
 | S2 | First built window | Built (pull request 5). Replaced by S3. |
-| S3 | Apple's sizes, and small windows | Current, built (pull request 6) |
+| S3 | Apple's sizes, and small windows | Built (pull request 6). The sizes are current. The sidebar's button and what narrow windows do are replaced by S4. |
+| S4 | Round sidebar button, and a bar at the bottom | Current, built (pull request 6) |
 
 ### S1: first window sketch (25 December 2026)
 
@@ -616,6 +617,29 @@ S2 with the sizes that Apple has on the Mac (pull request 6). They are in `src/m
 - The search bar gets narrower first and is only its icon where less than 96 is left. Used where it has less than 150, it takes the place of the globe and Edit until it is left.
 - Select all and Delete become icons of 36, 8 apart, where their words don't fit.
 - Tried down to 250 x 220, and while the size changes.
+
+### S4: round sidebar button, and a bar at the bottom (26 December 2026)
+
+S3 with two changes, both in pull request 6. Asked for: a sidebar button that is "bigger and rounder like all other buttons", and a sidebar that goes to the bottom in a narrow window and can't be hidden there. What isn't here is as in S3.
+
+![The round sidebar button in the dark theme](docs/app/2026-12-26-round-sidebar-button-dark.jpg)
+![The round sidebar button in the light theme](docs/app/2026-12-26-round-sidebar-button-light.jpg)
+
+**Sidebar button:** a round piece of water glass of 36 with an icon of 20, as the globe next to it. In S3 it was an icon without glass while the sidebar was there. On the frosted glass, which only ShojiWM sees, it can't bend anything. There it is a film of white, 12% in the dark theme and 50% in the light one, with the lines, light and shadow of the other buttons.
+
+**Narrow windows**
+
+![Windows of 420 and 250 by 560](docs/app/2026-12-26-bottom-bar.jpg)
+
+- Below 640 the sections are a bar at the bottom of the window, which is always there. The sidebar button is gone, and Ctrl+B does nothing. With the room the sidebar comes back, unless it was put away before.
+- In S3 the sidebar went away by itself below 640, and pushed the main section aside when it was opened.
+- **Size:** 62 high, 8 from the bottom, in the middle. Each section is 72 wide, less where the window is narrower than 384, with 4 around them. Icons 24, names 11. Below 314 the names don't fit and only the icons stay.
+- **Apple's numbers:** 62 is the height of the tab bar in iOS 26 ([Apple's developer forums](https://developer.apple.com/forums/thread/796986)) and 11 the size of its names ([Learn UI Design](https://learnui.design/blog/ios-design-guidelines-templates.html)). There it is 21 from the edges, which follows the corners of a phone. Here it is 8 from the bottom, as the controls at the top are from their edge.
+- **Material:** the frosted glass of the sidebar (L20 with L23), over the main section, which scrolls under it. The app draws it, so it needs nothing from ShojiWM. The selected section is a capsule of flat colour: `#353944` in the dark theme, as the main section's own shade would hardly show, and `#f6f6f7` in the light one.
+- **Movement:** the bar comes up while the sidebar leaves, both on 420 with ratio 1.0.
+- The Globe and Map switch, the Undo message and the search results stay above the bar. The globe and the names on the map do too, and the flat map goes on under it.
+- The search bar says "Search" where it is narrower than 150. In the narrowest windows (up to about 280) the globe makes room while Edit is split.
+- **Readability:** the names in the bar at 4.6:1 or better over the brightest part of the map in the dark theme, 15:1 in the light one, leaving out the worst 5% of the pixels. The icon of the sidebar button is at 3.5:1 or better in the dark theme over a white window (3 is enough for icons).
 
 ## Features
 
@@ -680,6 +704,7 @@ F6 with these changes. What isn't here is as in F6.
 Newest first.
 
 ### 26 December 2026
+- S4 (pull request 6): the sidebar button is a round piece of glass like the others, and in narrow windows the sidebar is a bar at the bottom that is always there.
 - After the first try on the real desktop (pull request 6): L23 takes most of the flow and merging out and brings Apple's corners and edges, S3 brings Apple's sizes, a sidebar that goes away completely and small windows that hold together, and F8 lets the world view cover the whole main section.
 - First version of the app (pull request 5): L22 puts each material in its place, S2 replaces S1, and F1, F6 and F7 are built. Asked for on the way: the globe button instead of a plus, two kinds of map, a solid main section with a frosted sidebar and water glass controls only, the world view that opens from its button, a close button in place of a bar at the bottom, and Edit in three parts.
 - L19 to L21 replace L16 to L18: three materials instead of one look, first shown with their start values and then tuned (pull request 4).
@@ -700,7 +725,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (L24, S4, F9).
+1. Give it the next free ID (L24, S5, F9).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.
