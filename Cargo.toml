@@ -1,0 +1,22 @@
+[package]
+name = "shojiwm-clock"
+version = "0.1.0"
+edition = "2024"
+description = "A clock app for ShojiWM, built on AntiWebUI"
+publish = false
+
+[dependencies]
+# The same fork and branch as shoji-bar-4. Cargo.lock pins the commit.
+anti-webui = { git = "https://github.com/roland-mgn/AntiWebUI.git", branch = "fix/persistent-notification-expiry" }
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[profile.release]
+lto = "thin"
+debug = "line-tables-only"
