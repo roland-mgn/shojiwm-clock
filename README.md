@@ -2,27 +2,22 @@
 
 A system clock app for [ShojiWM](https://github.com/roland-mgn/ShojiWM), and the place where a new look for the whole desktop gets tried out first. The name is provisional.
 
+![The clock in the dark theme](docs/app/2026-12-26-timezones-dark.jpg)
+
 ## Status
 
-No clock features yet. The project is at the setup and design stage.
+- **Timezones:** a scrolling grid of clocks, one per city, with a search for 6258 cities. Built.
+- **World view:** opens from the globe button. A globe and a flat map with the saved cities, their time, and day and night. Built.
+- **Edit:** pick cities, delete them, or drag them into another order. Built.
+- **Alarm, Stopwatch, Timer, Pomodoro:** in the sidebar, not built yet.
 
-## Planned
-
-From the [first window sketch](docs/sketches/s1-window.jpeg), a sidebar with five sections:
-
-- **Timezones:** a scrolling grid of glass cards, one analog clock per city
-- **Alarm**
-- **Stopwatch**
-- **Timer**
-- **Pomodoro**
-
-The sketch also has a search field and an Edit button. Apple Clock is the main inspiration, reimagined rather than copied.
+Apple Clock is the main inspiration, reimagined rather than copied.
 
 ## Look
 
-Not settled. The aim is a daily-driving style that replaces or evolves Crystal Ice, follows the readability and UX of Apple's Liquid Glass, and matches the liquid feel of the Live Activities on the `feat/live-activities` branch of [shoji-bar-4](https://github.com/roland-mgn/shoji-bar-4). The starting point is dark glass with white text. Three directions have been previewed: Thaw, Night and Lens.
+Three materials, each in its place: a sidebar of frosted glass, a solid main section, and buttons and a search bar of water glass. `notes.md` has them as L22, with all the values. Once a look works well here, it moves to the rest of the desktop.
 
-Once a look works well here, it moves to the rest of the desktop.
+To try other values, open [the materials page](docs/looks/2026-12-26-glass-materials.html), press "Copy values" and paste them into `~/.config/shojiwm-clock/materials.txt`. The open window follows the file. Without it the app uses `assets/materials.txt`.
 
 ## History
 
@@ -37,4 +32,18 @@ sudo apt install libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig
 cargo run
 ```
 
-For now this opens an empty window.
+The frosted glass of the sidebar is drawn by ShojiWM, with `src/clock-glass.tsx` of the configuration in [roland-mgn/Linux](https://github.com/roland-mgn/Linux). Without it the sidebar has a colour of its own. The window needs a Wayland compositor.
+
+| Variable | For testing |
+|---|---|
+| `SHOJIWM_CLOCK_NOW=2026-12-26T16:42:10Z` | Stops the clock at a moment |
+| `SHOJIWM_CLOCK_THEME=light` | Starts in the light theme, where ShojiWM doesn't say which it is |
+| `SHOJIWM_CLOCK_SOCKET=<path>` | The socket of another ShojiWM, such as that of `dev/preview.sh` |
+
+`cargo run --example shot -- out.png` draws the window into a picture without a compositor. It can click and type first: see the top of `examples/shot.rs`.
+
+## Credits
+
+- The lens of the glass is adapted from [ShojiWM](https://github.com/bea4dev/ShojiWM) (MIT License, Copyright (c) 2026 bea4dev).
+- Coasts and cities: [Natural Earth](https://www.naturalearthdata.com), public domain.
+- Font: [Roboto Flex](https://github.com/googlefonts/roboto-flex), SIL Open Font License (`assets/fonts/RobotoFlex-OFL.txt`).

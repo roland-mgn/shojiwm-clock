@@ -1,0 +1,4 @@
+Water glass: refraction 49, refraction width 9, colour split 25, frost 3, system colour 3, roundness 40, softness 20, highlight 7, flow 21, merge distance 40
+Frosted glass: refraction 12, refraction width 50, colour split 0, frost 35, grain 21, system colour 20, roundness 60, softness 42, highlight 8, flow 21, merge distance 40
+Flat colour: dark shade 30, light shade 10, roundness 60, softness 0, flow 21, merge distance 40
+System colour: violet
