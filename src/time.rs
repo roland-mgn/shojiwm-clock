@@ -85,10 +85,15 @@ impl Reading {
     }
 }
 
+/// Days since noon on 1 January 2000.
+fn days(at: Timestamp) -> f64 {
+    at.as_millisecond() as f64 / 86_400_000.0 + 2_440_587.5 - 2_451_545.0
+}
+
 /// Where the sun is straight overhead, in degrees north and east. Good to a few tenths of a
 /// degree (the low-precision formulas of the Astronomical Almanac).
 pub fn sun(at: Timestamp) -> (f32, f32) {
-    let days = at.as_millisecond() as f64 / 86_400_000.0 + 2_440_587.5 - 2_451_545.0;
+    let days = days(at);
     let rad = std::f64::consts::PI / 180.0;
     let mean_longitude = (280.460 + 0.985_647_4 * days).rem_euclid(360.0);
     let anomaly = (357.528 + 0.985_600_3 * days).rem_euclid(360.0) * rad;
@@ -108,9 +113,9 @@ pub fn sun_height(sun: (f32, f32), lat: f32, lon: f32) -> f32 {
     lat.sin() * d.sin() + lat.cos() * d.cos() * h.cos()
 }
 
-/// Whether the sun is up: its upper edge, seen through the air, is above the horizon.
-pub fn is_day(sun: (f32, f32), lat: f32, lon: f32) -> bool {
-    sun_height(sun, lat, lon) > (-0.833_f32).to_radians().sin()
+/// How far the Earth has turned under the stars at Greenwich, in degrees.
+pub fn sidereal(at: Timestamp) -> f32 {
+    (280.460_618_37 + 360.985_647_366_29 * days(at)).rem_euclid(360.0) as f32
 }
 
 #[cfg(test)]
@@ -162,6 +167,8 @@ mod tests {
 
     #[test]
     fn knows_day_from_night() {
+        // Its upper edge, seen through the air, is above the horizon.
+        let is_day = |s, lat, lon| sun_height(s, lat, lon) > (-0.833_f32).to_radians().sin();
         let s = sun(at("2026-12-26T16:30:00Z"));
         let rome = (41.9, 12.5);
         assert!(!is_day(s, rome.0, rome.1)); // the sun set there at 16:44, local time
