@@ -6,8 +6,8 @@ A system clock app for [ShojiWM](https://github.com/roland-mgn/ShojiWM), and the
 
 ## Status
 
-- **Timezones:** a scrolling grid of clocks, one per city, with a search for 6258 cities. In a narrow window they are wide, low cards with the clock on the left. Built.
-- **World view:** comes out of the globe button like a drop and fills the whole main section. A globe and a flat map with the saved cities, their time, and day and night. Built.
+- **Timezones:** a scrolling grid of clocks, one per city, with a search bar that opens into a list of 6258 cities to pin. In a narrow window they are wide, low cards with the clock on the left. Built.
+- **World view:** opens from the globe button over the whole main section, and every clock lands on its city. A globe and a flat map with the saved cities, their time, and day and night. Built.
 - **Edit:** pick cities, delete them, or drag them into another order. Built.
 - **Alarm, Stopwatch, Timer, Pomodoro:** in the sidebar, not built yet. In a narrow window the sidebar is a bar of icons at the bottom.
 

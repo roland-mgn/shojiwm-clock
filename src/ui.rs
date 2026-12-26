@@ -79,24 +79,33 @@ pub struct Ui {
     pub second_tail: Animated<f32>,
 
     pub cities: Signal<Cities>,
+    /// How far down the cards are scrolled.
+    pub scrolled: Signal<f32>,
     /// What was deleted last and where it was, until it can no longer be brought back.
     pub deleted: Signal<Option<Cities>>,
 
     pub query: Signal<String>,
+    /// The search bar has the focus.
     pub searching: Signal<bool>,
+    /// The search bar is open, with the list in it.
+    pub seeking: Signal<bool>,
     /// Which of the cities that were found Enter takes.
     pub pointed: Signal<usize>,
 
     pub editing: Signal<bool>,
     pub picked: Signal<Cities>,
-    /// How far Edit has split, 0 to 1.
+    /// How far the cards have changed for picking them, 0 to 1.
     pub split: Animated<f32>,
+    /// How long the other buttons have been dropping out of Edit, in milliseconds, up to
+    /// `bar::APART`.
+    pub apart: Animated<f32>,
 
     /// The world view is open.
     pub world: Signal<bool>,
-    /// How far it has come out of the globe button: its middle, and how far it has grown.
-    pub lead: Animated<f32>,
-    pub trail: Animated<f32>,
+    /// How long it has been opening, in milliseconds, up to `world::LAND`.
+    pub coming: Animated<f32>,
+    /// How visible it is: it fades when it closes.
+    pub there: Animated<f32>,
     pub camera: Camera,
     /// A city that was looked up while the world view is open.
     pub visiting: Signal<Option<&'static City>>,
@@ -134,16 +143,19 @@ impl Ui {
             second: animated(turn),
             second_tail: animated(turn),
             cities: signal(cities),
+            scrolled: signal(0.0),
             deleted: signal(None),
             query: signal(String::new()),
             searching: signal(false),
+            seeking: signal(false),
             pointed: signal(0),
             editing: signal(false),
             picked: signal(Vec::new()),
             split: animated(0.0),
+            apart: animated(0.0),
             world: signal(false),
-            lead: animated(0.0),
-            trail: animated(0.0),
+            coming: animated(0.0),
+            there: animated(0.0),
             camera: Camera::new(look_at),
             visiting: signal(None),
         }
@@ -198,6 +210,33 @@ impl Ui {
         }
     }
 
+    /// Takes a city off the list, which can be undone for a while.
+    pub fn unpin(&self, c: &'static City) {
+        let now = self.cities.get_untracked();
+        // Several in a row come back together.
+        let mut before = self.deleted.get_untracked().unwrap_or_else(|| now.clone());
+        for c in now {
+            if !has(&before, c) {
+                before.push(c);
+            }
+        }
+        self.cities.update(|l| l.retain(|l| !std::ptr::eq(*l, c)));
+        self.picked.update(|l| l.retain(|l| !std::ptr::eq(*l, c)));
+        self.keep();
+        self.deleted.set(Some(before));
+        if self.cities.get_untracked().is_empty() {
+            self.edit(false);
+        }
+    }
+
+    /// Opens the search bar or closes it.
+    pub fn seek(&self, on: bool) {
+        self.seeking.set_if_changed(on);
+        if !on && !self.query.with_untracked(String::is_empty) {
+            self.query.set(String::new());
+        }
+    }
+
     pub fn keep(&self) {
         store::save(&self.cities.get_untracked());
     }
@@ -210,6 +249,9 @@ impl Ui {
         self.editing.set(on);
         self.split
             .to(if on { 1.0 } else { 0.0 }, self.flow().split());
+        let to = if on { bar::APART } else { 0.0 };
+        let way = (to - self.apart.get_untracked()).abs() / if on { 1.0 } else { bar::BACK };
+        self.apart.to(to, Transition::ms(way as u64).linear());
         // Cities are picked in the list, which the world view is over.
         if on {
             self.open_world(false);
@@ -273,16 +315,21 @@ impl Ui {
             return;
         }
         self.world.set(open);
-        if open {
-            self.edit(false);
-            self.lead.spring_to(1.0, self.flow().lead());
-            self.trail.spring_to(1.0, self.flow().trail());
-        } else {
-            // It draws together first, and then goes back into the button.
-            self.lead.spring_to(0.0, Spring::from_ratio(230.0, 1.0));
-            self.trail.spring_to(0.0, Spring::from_ratio(460.0, 1.0));
-            self.visiting.set(None);
+        if !open {
+            self.there.to(0.0, world::FADE);
+            return;
         }
+        self.edit(false);
+        if self.there.get_untracked() > 0.0 {
+            // It was still fading, and comes back as it is.
+            self.there.to(1.0, Transition::ms(160).ease_out());
+            return;
+        }
+        self.visiting.set(None);
+        self.coming.set(0.0);
+        self.there.set(1.0);
+        self.coming
+            .to(world::LAND, Transition::ms(world::LAND as u64).linear());
     }
 
     /// What a city that was found is for: a look at it on the open map, or a new clock.
@@ -293,7 +340,6 @@ impl Ui {
         } else {
             self.add(c);
         }
-        self.query.set(String::new());
     }
 }
 
@@ -428,7 +474,6 @@ fn main_section(ui: Ui) -> Div {
                     .child(cards::cards(ui))
                     .child(world::panel(ui))
                     .child(bar::bar(ui))
-                    .child(bar::results(ui))
                     .child(cards::undo(ui))
             },
         ))

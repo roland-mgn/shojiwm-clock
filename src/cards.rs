@@ -10,6 +10,7 @@ use crate::time::{Reading, read};
 use crate::metrics::{CONTROL, SIDEBAR, TEXT, TOOLBAR};
 use crate::sidebar::move_window;
 use crate::ui::{FONT, Ui, corners, has, rounded};
+use crate::world::LAND;
 use anti_webui::core::svg::measure_text;
 use anti_webui::prelude::*;
 use anti_webui_symbols_outlined as icons;
@@ -155,6 +156,45 @@ impl Grids {
     }
 }
 
+/// Where the clock is in a card this wide: its left edge, its top and its size. `t` is how low the
+/// card is.
+fn disc_in(g: &Grids, width: f32, t: f32) -> (f32, f32, f32) {
+    let size = g.mixed(|g| g.disc, t);
+    (mix((width - size) * 0.5, PAD, t), mix(22.0, PAD, t), size)
+}
+
+/// A clock as it is in its card, in the main section.
+#[derive(Clone, Copy)]
+pub struct Disc {
+    pub city: &'static City,
+    pub middle: (f32, f32),
+    pub size: f32,
+}
+
+/// Where the clocks are now, those first that are in view.
+pub fn discs(ui: Ui) -> Vec<Disc> {
+    untrack(|| {
+        let (g, t) = (Grids::of(ui), ui.low.get());
+        let (scrolled, h) = (ui.scrolled.get(), ui.main().1);
+        let (x, y, size) = disc_in(&g, g.mixed(|g| g.width, t), t);
+        let mut all: Vec<Disc> = (ui.cities.get().into_iter().enumerate())
+            .map(|(n, city)| {
+                let at = g.at(n, t);
+                let top = at.1 + ABOVE - scrolled + y;
+                // Those out of view come from just outside.
+                let middle = (top + size * 0.5).clamp(-size, h + size);
+                Disc {
+                    city,
+                    middle: (at.0 + x + size * 0.5, middle),
+                    size,
+                }
+            })
+            .collect();
+        all.sort_by_key(|d| d.middle.1 < 0.0 || d.middle.1 > h);
+        all
+    })
+}
+
 #[derive(ShaderParams, Clone, Copy)]
 struct VeilParams {
     color: Color,
@@ -173,6 +213,7 @@ pub fn cards(ui: Ui) -> Div {
         .top(0.0)
         .bottom(0.0)
         .overflow_y_scroll()
+        .on_scrolled(move |at| ui.scrolled.set_if_changed(at.y))
         // The main section's own corners don't reach what scrolls in here.
         .scrollbar_color(Color::TRANSPARENT)
         .dyn_style(move |s| rounded(s, corners(ui)).w(ui.main().0))
@@ -217,7 +258,8 @@ pub fn cards(ui: Ui) -> Div {
         .inset(0.0)
         // Under the open world view there is nothing to see or to reach.
         .dyn_style(move |s| {
-            if ui.world.get() && ui.lead.get().min(ui.trail.get()) > 0.999 {
+            // The world view covers them as soon as its ground is there.
+            if ui.world.get() && ui.there.get() >= 1.0 && ui.coming.get() > 200.0 {
                 s.hidden()
             } else {
                 s
@@ -404,9 +446,7 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
     let words = memo(move || Words::new(c, &reading.get(), &grid.get()));
     // Where the clock is: its left edge, its top and its size.
     let disc = move || {
-        let (g, t) = (grid.get(), ui.low.get());
-        let size = g.mixed(|g| g.disc, t);
-        (mix((width.get() - size) * 0.5, PAD, t), mix(22.0, PAD, t), size)
+        disc_in(&grid.get(), width.get(), ui.low.get())
     };
     // The words stay with it, below or beside it. They change places while they can't be seen, as
     // they would cross the clock and each other otherwise.
@@ -459,7 +499,10 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
                 .absolute()
                 .dyn_style(move |s| {
                     let (x, y, size) = disc();
-                    s.size(size).left(x).top(y)
+                    // It is on its way to its city.
+                    let away = ui.world.get() && ui.coming.get() < LAND;
+                    let s = s.size(size).left(x).top(y);
+                    if away { s.hidden() } else { s }
                 }),
         )
         .child(
@@ -669,8 +712,8 @@ pub fn undo(ui: Ui) -> Show {
                         })
                         .dyn_style(move |s| s.bg(ui.pal.get().raised))
                         .child(text(move || match count() {
-                            1 => "1 city deleted".to_string(),
-                            n => format!("{n} cities deleted"),
+                            1 => "1 city removed".to_string(),
+                            n => format!("{n} cities removed"),
                         }))
                         .child(press(ui, b)),
                 )

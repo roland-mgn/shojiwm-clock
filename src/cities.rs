@@ -59,6 +59,15 @@ pub fn of_zone(zone: &str) -> Option<&'static City> {
         .or_else(|| all().iter().find(|c| c.zone == zone))
 }
 
+/// All cities, the biggest first, or those that match when something was typed.
+pub fn list(query: &str) -> Vec<&'static City> {
+    if query.trim().is_empty() {
+        all().iter().collect()
+    } else {
+        search(query, usize::MAX)
+    }
+}
+
 /// The cities that match what was typed, the best first: names that start with it, then names with
 /// a word that does, then countries, and in each the biggest first.
 pub fn search(query: &str, limit: usize) -> Vec<&'static City> {

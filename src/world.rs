@@ -1,9 +1,10 @@
 //! The global view: the Earth as a ball to spin and as a flat map, one unrolling into the other,
 //! with day and night as they are now and the cities with their time.
 
-use crate::bar;
+use crate::cards::{self, Disc};
 use crate::cities::City;
 use crate::controls::{Drops, icon, press, water};
+use crate::face::face;
 use crate::material::{mix, step};
 use crate::metrics::{CONTROL, INSET, TEXT, TOOLBAR};
 use crate::theme::{self, ink_on};
@@ -150,81 +151,90 @@ impl Camera {
     }
 }
 
-/// The world view on its way out of the globe button and back into it: a drop. Its middle leads and
-/// it grows after that, so it leaves the button first and then spreads out.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Drop {
-    /// As in `drop.wgsl`.
-    body: [f32; 4],
-    button: [f32; 4],
-    room: [f32; 4],
-    /// How much it still is one: 0 when it is open and there is only what is in it.
-    wet: f32,
+/// How long the world view takes to open, in milliseconds. `Ui::coming` counts them.
+pub const LAND: f32 = 1080.0;
+/// It closes by fading, and nothing in it moves.
+pub const FADE: Transition = Transition::ms(320).cubic_bezier(0.3, 0.0, 0.4, 1.0);
+/// The switch between the globe and the map comes last.
+fn settled(t: f32) -> f32 {
+    step(LAND - 300.0, LAND - 30.0, t)
+}
+/// The dot and the name of a city, whose clock left `late` milliseconds after the first one: they
+/// come as it lands.
+fn named(t: f32, late: f32) -> f32 {
+    step(620.0, 860.0, t - late)
+}
+/// How far the Earth has come up from behind the clocks, and how big it is by then.
+fn risen(t: f32) -> f32 {
+    step(60.0, 360.0, t)
+}
+fn grown(t: f32) -> f32 {
+    let left = 1.0 - ((t - 40.0) / 760.0).clamp(0.0, 1.0);
+    mix(0.93, 1.0, 1.0 - left.powi(3))
 }
 
-impl Drop {
-    /// `at` is how far its middle is on its way, `size` how far it has grown, and `merge` the merge
-    /// distance.
-    fn new([l, t, r, b]: [f32; 4], (w, h): (f32, f32), at: f32, size: f32, merge: f32) -> Self {
-        let button = ((l + r) * 0.5, (t + b) * 0.5, (b - t) * 0.5);
-        // It ends up larger than the main section, so that its round corners are outside of it.
-        let past = w.min(h) * 0.5 * 0.3;
-        let grown = size.max(0.0);
-        let half = |room: f32| mix(button.2, room * 0.5 + past, grown);
-        let (x, y) = (half(w), half(h));
+/// The size of the dot of a city, which its clock ends up as.
+const DOT: f32 = 11.0;
+
+/// A clock on its way from its card to its city.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Flight {
+    /// The middle of the clock in its card, and its size there.
+    from: (f32, f32),
+    size: f32,
+    /// How much later than the first one it goes, in milliseconds.
+    late: f32,
+}
+
+/// How much later than the first one the clock at `n` goes: one after another, but many together
+/// take no longer than six.
+fn late(n: usize, count: usize) -> f32 {
+    n as f32 * (170.0 / count.saturating_sub(1).max(1) as f32).min(34.0)
+}
+
+impl Flight {
+    fn new(d: &Disc, n: usize, count: usize) -> Self {
         Self {
-            body: [mix(button.0, w * 0.5, at), mix(button.1, h * 0.5, at), x, y],
-            button: [
-                button.0,
-                button.1,
-                button.2,
-                (40.0 + 4.0 * merge) * step(0.0, 0.12, at) * (1.0 - step(0.6, 1.0, size)),
-            ],
-            room: [
-                w,
-                h,
-                (60.0 + 6.0 * merge) * step(0.04, 0.4, size),
-                x.min(y) * mix(1.0, 0.6, step(0.5, 1.0, size)),
-            ],
-            wet: 1.0 - step(0.9, 0.995, at.min(size)),
+            from: d.middle,
+            size: d.size,
+            late: late(n, count),
         }
     }
 
-    #[cfg(test)]
-    fn covers(&self, (x, y): (f32, f32)) -> bool {
-        let r = self.room[3];
-        let q = |p: f32, n: usize| (p - self.body[n]).abs() - self.body[n + 2] + r;
-        let (a, b) = (q(x, 0), q(y, 1));
-        a.max(b).min(0.0) + a.max(0.0).hypot(b.max(0.0)) - r <= 0.0
+    /// Its middle, its size and how visible it is after `t` milliseconds, on its way to a city at
+    /// `to`. One that doesn't show there, `lost`, gets smaller until it is gone.
+    fn at(&self, t: f32, to: (f32, f32), lost: bool) -> (f32, f32, f32, f32) {
+        const GO: Easing = Easing::CubicBezier(0.55, 0.0, 0.2, 1.0);
+        const SHRINK: Easing = Easing::CubicBezier(0.3, 0.0, 0.25, 1.0);
+        // It gets smaller before it gets there, so that the clocks don't cover each other when
+        // they cross.
+        let go = GO.apply((t - 60.0 - self.late) / 680.0);
+        let shrunk = SHRINK.apply((t - 10.0 - self.late) / 600.0);
+        let (dx, dy) = (to.0 - self.from.0, to.1 - self.from.1);
+        // A little off the straight line.
+        let bow = (go * PI).sin() * 0.1;
+        // Clocks that were under the controls at the top were hardly visible there.
+        let under = step(0.0, TOOLBAR, self.from.1 + self.size * 0.5);
+        (
+            self.from.0 + dx * go - dy * bow,
+            self.from.1 + dy * go + dx * bow,
+            mix(self.size, if lost { 2.0 } else { DOT }, shrunk),
+            mix(under, 1.0, step(0.0, 150.0, t))
+                * if lost {
+                    1.0 - step(0.6, 0.98, go)
+                } else {
+                    1.0 - step(700.0, 860.0, t - self.late)
+                },
+        )
     }
 }
-
-#[derive(ShaderParams, Clone, Copy)]
-struct PourParams {
-    body: [f32; 4],
-    button: [f32; 4],
-    room: [f32; 4],
-    color: Color,
-    wet: f32,
-}
-
-static POUR: Shader<PourParams> = Shader::new(
-    "pour",
-    concat!(include_str!("shaders/drop.wgsl"), include_str!("shaders/pour.wgsl")),
-);
 
 /// The flat map is at least this much of the height of the world view.
 const TALL: f32 = 0.76;
 
-/// The view for a world view of this size, of which the bar at the bottom covers `floor`. `out` is
-/// how far the Earth has come out of the globe button, from 0 to 1, and how far it has grown.
-fn view(
-    (w, h): (f32, f32),
-    floor: f32,
-    button: [f32; 4],
-    camera: &Camera,
-    (out, grown): (f32, f32),
-) -> View {
+/// The view for a world view of this size, of which the bar at the bottom covers `floor`. `grown`
+/// is how big the Earth is while it opens, as a part of its own size.
+fn view((w, h): (f32, f32), floor: f32, camera: &Camera, grown: f32) -> View {
     // The Earth goes on under that bar, but what there is to see is above it.
     let h = (h - floor).max(1.0);
     let k = camera.curl.get();
@@ -245,16 +255,9 @@ fn view(
     // Of what is still left over, more goes to the sea in the north, which is behind the controls.
     let spare = (h - PI * scale).max(0.0);
     let middle = (h * 0.5 + spare * 0.2 + shift) * (1.0 - k) + (top + room * 0.5) * k;
-    let from = (
-        (button[0] + button[2]) * 0.5,
-        (button[1] + button[3]) * 0.5,
-    );
     View {
-        centre: (
-            from.0 + (w * 0.5 - from.0) * out,
-            from.1 + (middle - from.1) * out,
-        ),
-        scale: 12.0 + (scale - 12.0) * grown,
+        centre: (w * 0.5, middle),
+        scale: scale * grown,
         k: k.max(0.004),
         lon: camera.lon.get(),
         tilt: lat * k,
@@ -270,11 +273,9 @@ struct Look {
     spill: f32,
     opacity: f32,
     colours: [Color; 4],
-    drop: Drop,
-    glint: f32,
 }
 
-const EARTH: &str = concat!(include_str!("shaders/drop.wgsl"), include_str!("shaders/earth.wgsl"));
+const EARTH: &str = include_str!("shaders/earth.wgsl");
 
 struct Earth {
     pipeline: wgpu::RenderPipeline,
@@ -294,7 +295,7 @@ fn land() -> (u32, u32, Vec<u8>) {
     (info.width, info.height, data)
 }
 
-const UNIFORMS: usize = 44;
+const UNIFORMS: usize = 28;
 
 impl GpuPaint for Earth {
     type Props = Look;
@@ -408,9 +409,6 @@ impl GpuPaint for Earth {
         for c in look.colours {
             data.extend(c.premultiplied());
         }
-        let d = look.drop;
-        data.extend(d.body.into_iter().chain(d.button).chain(d.room));
-        data.extend([d.wet, px, look.glint, 0.0]);
         debug_assert_eq!(data.len(), UNIFORMS);
         let bytes: Vec<u8> = data.iter().flat_map(|v| v.to_ne_bytes()).collect();
         frame.queue.write_buffer(&self.uniforms, 0, &bytes);
@@ -504,27 +502,15 @@ struct Scene {
     size: Memo<(f32, f32)>,
     view: Memo<View>,
     sun: Memo<(f32, f32)>,
-    out: Memo<f32>,
-    drop: Memo<Drop>,
 }
 
 impl Scene {
     fn new(ui: Ui) -> Self {
         let size = memo(move || ui.main());
-        // What is on it comes when it is nearly there.
-        let out = memo(move || ui.lead.get().min(ui.trail.get()).clamp(0.0, 1.0));
-        let drop = memo(move || {
-            let merge = ui.mats.get().water.merge_distance;
-            Drop::new(bar::globe(ui), size.get(), ui.lead.get(), ui.trail.get(), merge)
-        });
         Self {
             size,
-            out,
-            drop,
             view: memo(move || {
-                let t = |a: Animated<f32>| a.get().max(0.0);
-                let out = (t(ui.lead), t(ui.trail));
-                view(size.get(), ui.floor(), bar::globe(ui), &ui.camera, out)
+                view(size.get(), ui.floor(), &ui.camera, grown(ui.coming.get()))
             }),
             sun: memo(move || {
                 ui.minute.get();
@@ -556,15 +542,13 @@ impl Scene {
 /// goes up to there.
 pub fn beside(ui: Ui, y: f32) -> Memo<Color> {
     let scene = Scene::new(ui);
-    let open = follow(
-        move || {
-            let map = ui.world.get() && ui.section.get() == Section::Timezones;
-            if map { 1.0 } else { 0.0 }
-        },
+    let here = follow(
+        move || if ui.section.get() == Section::Timezones { 1.0 } else { 0.0 },
         Transition::ms(240).ease_in_out(),
     );
     memo(move || {
-        let (p, t) = (ui.pal.get(), open.get());
+        let p = ui.pal.get();
+        let t = here.get() * ui.there.get() * risen(ui.coming.get());
         let flat = (1.0 - ui.camera.curl.get() / 0.25).clamp(0.0, 1.0);
         if t * flat <= 0.0 {
             return p.ground;
@@ -601,32 +585,26 @@ pub fn ink(ui: Ui, at: impl Fn() -> [f32; 4] + 'static) -> Animated<f32> {
     )
 }
 
-/// The world view: a drop that comes out of the globe button and fills the main section.
+/// The world view, over the whole main section. The clocks leave their cards and land on their
+/// cities, while the cards make way for the Earth. It closes by fading, over the cards.
 pub fn panel(ui: Ui) -> Show {
     show(
-        move || ui.world.get() || ui.lead.get().max(ui.trail.get()) > 0.002,
+        move || ui.world.get() || ui.there.get() > 0.0,
         move || {
             let scene = Scene::new(ui);
-            let ground = shader(move || {
-                let d = scene.drop.get();
-                POUR.params(PourParams {
-                    body: d.body,
-                    button: d.button,
-                    room: d.room,
-                    color: ui.pal.get().ground,
-                    wet: d.wet,
-                })
-            })
-            .absolute()
-            .inset(0.0);
             div()
                 .absolute()
                 .inset(0.0)
                 .overflow_hidden()
                 .on_pointer_down(|e| e.stop_propagation())
-                .dyn_style(move |s| rounded(s, corners(ui)))
-                // What is in it stays where it is going to be, and is uncovered.
-                .child(ground)
+                .dyn_style(move |s| {
+                    let s = rounded(s, corners(ui)).opacity(ui.there.get());
+                    if ui.world.get() { s } else { s.pointer_events_none() }
+                })
+                .child(div().absolute().inset(0.0).dyn_style(move |s| {
+                    s.bg(ui.pal.get().ground)
+                        .opacity(step(0.0, 200.0, ui.coming.get()))
+                }))
                 .child(world(ui, scene))
                 .child(switch(ui, scene))
         },
@@ -691,7 +669,7 @@ fn switch(ui: Ui, scene: Scene) -> Div {
         .pointer_events_none()
         .dyn_style(move |s| {
             s.bottom(ui.floor() + INSET - PAD)
-                .opacity(step(0.82, 0.98, scene.out.get()))
+                .opacity(settled(ui.coming.get()))
         })
         .child(
             water(ui, move || {
@@ -726,7 +704,7 @@ fn switch(ui: Ui, scene: Scene) -> Div {
 
 fn world(ui: Ui, scene: Scene) -> Div {
     let camera = ui.camera;
-    let (at, out) = (scene.view, scene.out);
+    let at = scene.view;
 
     // The kept cities, and the one that was looked up if it isn't one of them.
     let shown = memo(move || {
@@ -764,10 +742,8 @@ fn world(ui: Ui, scene: Scene) -> Div {
             view: v,
             sun: scene.sun.get(),
             spill: 2000.0 * (1.0 - v.k / 0.25).clamp(0.0, 1.0).powi(3),
-            opacity: (ui.lead.get() * 5.0).clamp(0.0, 1.0),
+            opacity: risen(ui.coming.get()),
             colours: [p.day_sea, p.day_land, p.night_sea, p.night_land],
-            drop: scene.drop.get(),
-            glint: 0.75 - 0.35 * p.dark,
         }
     })
     .absolute()
@@ -826,11 +802,15 @@ fn world(ui: Ui, scene: Scene) -> Div {
             e.stop_propagation();
         });
 
+    let discs = cards::discs(ui);
+    let order: Vec<&'static City> = discs.iter().map(|d| d.city).collect();
     let here = crate::time::here();
     let names = for_each(
         move || shown.get(),
         |c| (c.name, c.zone, c.lat.to_bits()),
         move |c| {
+            let n = order.iter().position(|o| std::ptr::eq(*o, c));
+            let after = late(n.unwrap_or(0), order.len());
             let index = memo(move || shown.get().iter().position(|l| std::ptr::eq(*l, c)));
             let mine = memo(move || index.get().and_then(|i| pins.get().get(i).copied()));
             let width = memo(move || index.get().and_then(|i| widths.get().get(i).copied()));
@@ -843,17 +823,17 @@ fn world(ui: Ui, scene: Scene) -> Div {
             let hover = Interaction::new();
             let dot = div()
                 .absolute()
-                .size(11.0)
-                .rounded(5.5_f32)
+                .size(DOT)
+                .rounded(DOT * 0.5)
                 .border(2.0_f32)
                 .dyn_style(move |s| {
                     let p = ui.pal.get();
                     let Some(m) = mine.get().filter(|m| m.dot > 0.0) else {
                         return s.hidden();
                     };
-                    s.left(m.x - 5.5)
-                        .top(m.y - 5.5)
-                        .opacity(m.dot * step(0.75, 0.96, out.get()))
+                    s.left(m.x - DOT * 0.5)
+                        .top(m.y - DOT * 0.5)
+                        .opacity(m.dot * named(ui.coming.get(), after))
                         .bg(p.accent)
                         .border_color(p.ground)
                 });
@@ -870,8 +850,8 @@ fn world(ui: Ui, scene: Scene) -> Div {
                             let p = ui.pal.get();
                             s.bg(p.accent).text_color(p.ground)
                         })
-                        .child(icon(icons::ADD, 16.0))
-                        .access(move |a| a.role(Role::Button).label(format!("Add {}", c.name)))
+                        .child(icon(icons::KEEP, 16.0))
+                        .access(move |a| a.role(Role::Button).label(format!("Pin {}", c.name)))
                         .on_click(move |e| {
                             e.stop_propagation();
                             ui.add(c);
@@ -907,7 +887,7 @@ fn world(ui: Ui, scene: Scene) -> Div {
                     s.left(m.at.0)
                         .top(m.at.1)
                         .w(width.get().unwrap_or(80.0))
-                        .opacity(m.name * step(0.75, 0.96, out.get()))
+                        .opacity(m.name * named(ui.coming.get(), after))
                         .bg(if hover.hovered() { p.raised } else { p.card })
                         .text_color(p.ink)
                 })
@@ -923,6 +903,51 @@ fn world(ui: Ui, scene: Scene) -> Div {
         },
     );
 
+    // Where each clock lands: on the dot of its city, or behind the rim of the ball for one that is
+    // on the far side.
+    let spot = move |c: &'static City| {
+        let v = at.get();
+        let (x, y, _) = v.place(c.lat, c.lon);
+        let n = shown.get().iter().position(|l| std::ptr::eq(*l, c));
+        let there = n.and_then(|n| pins.get().get(n).copied());
+        if there.is_some_and(|p| p.dot > 0.0) {
+            return ((x, y), false);
+        }
+        if v.k < 0.5 {
+            return ((x, y), true);
+        }
+        let (dx, dy) = (x - v.centre.0, y - v.centre.1);
+        let out = v.scale / v.k / dx.hypot(dy).max(1.0);
+        ((v.centre.0 + dx * out, v.centre.1 + dy * out), true)
+    };
+    let landing = memo(move || ui.coming.get() < LAND);
+    let clocks = show(
+        move || landing.get(),
+        move || {
+            let count = discs.len();
+            fragment(discs.iter().enumerate().map(|(n, d)| {
+                let (flight, c) = (Flight::new(d, n, count), d.city);
+                let zone = jiff::tz::TimeZone::get(c.zone).unwrap_or(jiff::tz::TimeZone::UTC);
+                let here = crate::time::here();
+                let reading = move || {
+                    ui.minute.get();
+                    read(ui.now.get_untracked(), &zone, &here)
+                };
+                face(ui, reading, (c.lat, c.lon))
+                    .absolute()
+                    .pointer_events_none()
+                    .dyn_style(move |s| {
+                        let (to, lost) = spot(c);
+                        let (x, y, size, seen) = flight.at(ui.coming.get(), to, lost);
+                        s.left(x - size * 0.5)
+                            .top(y - size * 0.5)
+                            .size(size)
+                            .opacity(seen)
+                    })
+            }))
+        },
+    );
+
     div()
         .absolute()
         .inset(0.0)
@@ -931,6 +956,7 @@ fn world(ui: Ui, scene: Scene) -> Div {
         .child(earth)
         .child(touch)
         .child(names)
+        .child(clocks)
 }
 
 fn move_right(kept: bool) -> f32 {
@@ -952,27 +978,31 @@ mod tests {
     }
 
     #[test]
-    fn the_shaders_are_valid() {
-        anti_webui::wgpu::check_shader(&POUR).unwrap();
+    fn the_shader_is_valid() {
         wgpu::naga::front::wgsl::parse_str(EARTH).unwrap();
     }
 
     #[test]
-    fn the_drop_starts_as_the_button_and_ends_up_everywhere() {
-        let button = [8.0, 8.0, 44.0, 44.0];
-        for (w, h) in [(250.0, 600.0), (900.0, 800.0), (1500.0, 420.0)] {
-            let start = Drop::new(button, (w, h), 0.0, 0.0, 10.0);
-            assert_eq!(start.body, [26.0, 26.0, 18.0, 18.0]);
-            assert_eq!((start.button[3], start.room[2]), (0.0, 0.0));
-            // The springs may still be a little off when it is no longer drawn as a drop.
-            for t in [0.995, 1.0, 1.03] {
-                assert_eq!(Drop::new(button, (w, h), t, t, 10.0).wet, 0.0);
-                let end = Drop::new(button, (w, h), t, t, 10.0);
-                for corner in [(0.0, 0.0), (w, 0.0), (0.0, h), (w, h)] {
-                    assert!(end.covers(corner), "{w} {h} {t} {corner:?}");
-                }
+    fn clocks_leave_their_cards_and_land_on_their_cities() {
+        for count in [1, 6, 40] {
+            for n in [0, count / 2, count - 1] {
+                let disc = Disc {
+                    city: crate::cities::find("Rome", "Europe/Rome").unwrap(),
+                    middle: (120.0, 170.0),
+                    size: 176.0,
+                };
+                let f = Flight::new(&disc, n, count);
+                assert_eq!(f.at(0.0, (700.0, 500.0), false), (120.0, 170.0, 176.0, 1.0));
+                // They are there before their dots take over, and gone when it is over.
+                let (x, y, size, seen) = f.at(f.late + 700.0, (700.0, 500.0), false);
+                assert!((x - 700.0).abs() < 2.0 && (y - 500.0).abs() < 2.0, "{x} {y}");
+                assert!((size - DOT).abs() < 0.1 && seen > 0.9, "{size} {seen}");
+                assert_eq!(f.at(LAND, (700.0, 500.0), false).3, 0.0);
+                assert_eq!(f.at(LAND, (700.0, 500.0), true).3, 0.0);
+                assert_eq!(named(LAND, f.late), 1.0);
             }
         }
+        assert_eq!((risen(LAND), grown(LAND), settled(LAND)), (1.0, 1.0, 1.0));
     }
 
     #[test]
