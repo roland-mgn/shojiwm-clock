@@ -6,9 +6,9 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 
 | | Current |
 |---|---|
-| Look | L25: a solid window without a sidebar. The sections, the buttons and the search bar are water glass, the selected section a part of flat colour that slides, and frosted glass is only in the bar at the bottom of a narrow window. Materials of L22, with the corners, edges and little flow of L23. |
-| Layout | S8, built: the sections as tabs in the middle of the top bar and search as a round button. Below 680 the sections are a bar of icons at the bottom (S6) and the cards wide and low (S7). |
-| Features | F1 (Timezones, with the search of F13, opened from the button of F14), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built. F2 to F5 are in the bar of sections and not built. |
+| Look | L26: a solid window without a sidebar. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and frosted glass is only in the bar at the bottom of a narrow window. Materials of L22, with the corners, edges and little flow of L23. |
+| Layout | S12, built: the droplet rail, and the search bar in the middle of the top. Below 640 the rail comes down as a bar of icons at the bottom (S6) and the cards are wide and low (S7). |
+| Features | F1 (Timezones, with the search of F13), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built. F2 to F5 are in the rail and not built. |
 
 ## How to go back
 
@@ -39,13 +39,14 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L16 | Lens, Clear, no border (from L13) | Previewed live, not picked. Replaced by L19 to L21. |
 | L17 | Lens, Satin, no border (from L14) | Tuned to refraction 35, refraction width 18, colour split 27, frost 0, tint 0, flow 21, which became the start of L19. Replaced by L19 to L21. |
 | L18 | Lens, Tinted, no border (from L15) | Previewed live, not picked. Replaced by L19 to L21. |
-| L19 | Water glass (from L17) | Current, for the buttons and the search bar. Flow, merge distance and shadow replaced by L23. |
-| L20 | Frosted glass | Current, for the bar at the bottom of a narrow window and the corners of the window. As the sidebar replaced by L25. Roundness, flow and merge distance replaced by L23. |
+| L19 | Water glass (from L17) | Current, for the rail, the buttons and the search bar. Flow, merge distance and shadow replaced by L23. |
+| L20 | Frosted glass | Current, for the bar at the bottom of a narrow window and the corners of the window. As the sidebar replaced by L25 and L26. Roundness, flow and merge distance replaced by L23. |
 | L21 | Flat colour | Current, for the main section and everything solid in it. Roundness, flow and merge distance replaced by L23. |
 | L22 | Materials by area | Built (pull request 5). The shades are current, and which material goes where except for the sidebar, which L25 replaces. Corners, edges, shadow, flow and merging replaced by L23. |
 | L23 | Apple's corners and edges, little flow | Current, built (pull request 6). The selected section as a row of its own is replaced by L24, the speed of Edit by F9 (now F12) and that of the world view by F10 (now F11). |
 | L24 | Selected section in one piece with the main section | Built (pull request 7). Replaced by L25. |
-| L25 | No sidebar, sections in water glass at the top | Current, built (pull request 9) |
+| L25 | No sidebar, sections in water glass at the top | Built (pull request 9). Replaced by L26. |
+| L26 | Droplet rail | Current, built (pull request 10) |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
 
@@ -560,6 +561,32 @@ Built in pull request 9, picked as "C. Tabs at the top" out of the four sketches
 - The window buttons and the globe are where they were with the sidebar put away: at 19 and at 93.
 - **To bring the sidebar back:** it is as it was at commit `807881c` (`src/sidebar.rs`, and what `src/ui.rs`, `src/bar.rs`, `src/cards.rs` and `src/world.rs` do for it), or revert pull request 9.
 
+### L26: droplet rail
+
+Built in pull request 10. Asked for after trying L25 on the desktop: "revert and make it in to a droplet rail menu". That is "B" of the sketches of S9 to S11, built as the layout S12. What isn't here is as in L23.
+
+![The rail at 1120 x 800](docs/app/2026-12-26-droplet-rail.jpg)
+![Shut, open, and open in the light theme](docs/app/2026-12-26-droplet-rail-open.jpg)
+![From Timezones to Pomodoro in 0 to 500 ms, and from a window 700 wide to 620 wide in 0 to 600 ms](docs/app/2026-12-26-droplet-rail-moving.jpg)
+
+| | Shut | Open |
+|---|---|---|
+| The rail | **52 x 228**, corners 26, 8 from the left, in the middle of the height (from 186 down in a window 600 high) | **168** wide |
+| Glass | water glass (L19 with L23) | the same, milky as the open search bar of F13: 88% solid over a blur of 14, with its wider shadow |
+| Icons | 20, 44 apart, 26 from the left edge of the rail, the selected one filled | the same |
+| Names | none | 14 px semibold (600), 48 from the left edge of the rail |
+| Selected | a round of flat system colour, **40**, 6 from the sides | the same as a capsule of **156 x 40** |
+| On it | `#1c1e24` in the dark theme, white in the light one | the same |
+
+- **It opens** while the pointer or the keyboard's focus is on it: 500 ms, `cubic-bezier(.2, 1.15, .3, 1)`, both ways. The names fade in 250 ms (ease out).
+- **Under the pointer** a section that isn't selected gets 8% of the colour of the words, 44 high with corners of 22.
+- **The filled part** slides with its front on the spring for going home (445, 0.98) and its back on the one for what is left behind (412, 1.0), within 1.5 sections and up to 35% thinner. An icon and its name take the other colour as it gets under them.
+- **Over the open map** the icons are light or dark by what is behind the rail.
+- **In a low window** the sections move together, down to 32 apart (a rail of 168, a filled part of 28), and the rail stays below the window buttons, from 56 down. Where it would reach the switch between Globe and Map, below a height of 276, the switch stands next to it.
+- **In a narrow window** (below 640) the rail comes down and lies along the bottom as the bar of S6, on a spring of 420 with ratio 1.0: the water glass fades out as the frosted glass fades in, and the icons and the filled part go along. The bar doesn't swell.
+
+Picked by Claude while building, not in the sketch: water glass in place of a plain blur of 14, the keyboard's focus opening it, the low windows, and the way it turns into the bar.
+
 ### Readability in the preview
 
 Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA asks for 4.5 on normal text and 3 on large text such as the time. Bold is below that.
@@ -588,15 +615,16 @@ L19 to L21 at rest with the values above, on the morning, night and app window b
 |---|---|---|
 | S1 | First window sketch | Replaced by S2 |
 | S2 | First built window | Built (pull request 5). Replaced by S3. |
-| S3 | Apple's sizes, and small windows | Built (pull request 6). The sizes are current. The rows of the sidebar are replaced by S5 and the sidebar by S8, and what narrow windows do by S4. |
-| S4 | Round sidebar button, and a bar at the bottom | Built (pull request 6). How the bar works and its material are current, its names and size are replaced by S6, and the width below which it shows by S8. The round button is replaced by S5, which has that of S3 again. |
+| S3 | Apple's sizes, and small windows | Built (pull request 6). The sizes are current. The rows of the sidebar are replaced by S5 and the sidebar by S8 and then S12, and what narrow windows do by S4. |
+| S4 | Round sidebar button, and a bar at the bottom | Built (pull request 6). How the bar works and its material are current, its names and size are replaced by S6, and the width below which it shows by S8 and then S12. The round button is replaced by S5, which has that of S3 again. |
 | S5 | Bigger, round sections in the sidebar | Built (pull request 6). Replaced by S8. |
 | S6 | Bar at the bottom without names | Current, built (pull request 6) |
-| S7 | Wide, low cards in narrow windows | Current, built (pull request 7). "Narrow" is below 680 since S8. |
-| S8 | Tabs at the top | Current, built (pull request 9) |
+| S7 | Wide, low cards in narrow windows | Current, built (pull request 7). "Narrow" was below 680 with S8 and is below 640 again with S12. |
+| S8 | Tabs at the top | Built (pull request 9). Replaced by S12. |
 | S9 | Floating inset panel | Sketched, not picked |
-| S10 | Droplet rail | Sketched, not picked |
+| S10 | Droplet rail | Sketched with S8, picked later and built as S12 |
 | S11 | Bottom dock at every size | Sketched, not picked |
+| S12 | Droplet rail | Current, built (pull request 10) |
 
 ### S1: first window sketch (25 December 2026)
 
@@ -803,6 +831,25 @@ Sketched with S8 in a browser imitation of the glass and not built. All three wo
 - Cards over the whole width. Globe at 93, search bar 260 at 210.
 - For: mostly built already, one look at every size. Against: covers the bottom, and feels more like an iPhone than a Mac.
 
+### S12: droplet rail (26 December 2026)
+
+Built in pull request 10. S10 as sketched, in place of the tabs of S8. Its values are in L26. What isn't here is as in S3, S6 and S7.
+
+![The sketch](docs/sketches/s10-droplet-rail.jpg)
+![Windows of 640 and 639 wide](docs/app/2026-12-26-droplet-rail-bar.jpg)
+
+| | S8 | S12 |
+|---|---|---|
+| Sections | in the middle of the top bar | **a rail at the left**, 52 wide |
+| Cards | over the whole width, the first row at 60 | **from 72** to 20 before the right edge, the first row at 60 |
+| Search | round button before Edit | **the bar of F13**, 320, in the middle |
+| Globe | 36, at 93 | the same |
+| Bar at the bottom | below 680 | **below 640** |
+| Switch between Globe and Map | 8 from the left and the bottom | the same, at 72 from the left in a window lower than 276 |
+
+- The sketch had the search bar 260 wide at 210. The app's own of F13 was kept.
+- **To bring the tabs at the top back:** they are as they were at commit `eb0e2a3` (`src/tabs.rs`, and what `src/ui.rs`, `src/bar.rs` and `src/metrics.rs` do for them), or revert pull request 10.
+
 ## Features
 
 | ID | Feature | State |
@@ -819,8 +866,8 @@ Sketched with S8 in a browser imitation of the glass and not built. All three wo
 | F10 | World view that opens like a drop | Built (pull request 7). Replaced by F11. |
 | F11 | World view: every clock lands on its city | Current, built (pull request 8) |
 | F12 | Edit: Delete drops out first, then Select all | Current, built (pull request 8) |
-| F13 | Search bar that opens into the list, with pins | Current, built (pull request 8). Shut, it is now the button of F14. |
-| F14 | Search as a round button | Current, built (pull request 9) |
+| F13 | Search bar that opens into the list, with pins | Current, built (pull request 8). Shut to the button of F14 in pull request 9, and a bar again since pull request 10. |
+| F14 | Search as a round button | Built (pull request 9). Replaced by the bar of F13 again (pull request 10). |
 
 ### F1: Timezones
 
@@ -993,6 +1040,7 @@ Built in pull request 9, with S8. Shut, the search bar of F13 is a round button 
 Newest first.
 
 ### 26 December 2026
+- Pull request 10: L26 and S12 put the droplet rail of S10 in place of the tabs at the top, and search is the bar of F13 again instead of F14.
 - Pull request 9: L25 and S8 take the sidebar away and put the sections in the top bar, and F14 makes search a round button. Picked from four sketches, of which S9 to S11 weren't.
 - Pull request 8: F11 opens the world view with every clock landing on its city, and closes it with a fade. F12 lets Delete drop out of Edit first and Select all out of Delete. F13 makes the search bar itself open into the list of cities, with pins.
 - Pull request 7: L24 joins the selected section of the sidebar with the main section, S7 makes the cards wide and low in narrow windows, F9 lets the parts of Edit come through it without anything getting thicker, and F10 opens and closes the world view like a drop.
@@ -1019,7 +1067,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (L25, S8, F14).
+1. Give it the next free ID (after L26, S12, F14).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.

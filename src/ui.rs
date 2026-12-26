@@ -1,8 +1,8 @@
 //! What the window knows, and how its parts are put together.
 //!
-//! The window is solid. The sections are a bar of water glass at the top, or of frosted glass at
-//! the bottom of a narrow window. That, the buttons and the search bar bend what is behind them in
-//! the window.
+//! The window is solid. The sections are a rail of water glass at the left edge, or a bar of
+//! frosted glass at the bottom of a narrow window. That, the buttons and the search bar bend what is
+//! behind them in the window.
 
 use crate::cities::City;
 use crate::material::{Flow, Hue, Materials};
@@ -10,7 +10,7 @@ use crate::metrics::{INSET, NARROW, TABS, TEXT, TOOLBAR};
 use crate::shoji::{Frost, News, Shoji};
 use crate::theme::{Palette, Scheme};
 use crate::world::Camera;
-use crate::{bar, cards, store, tabs, time, world};
+use crate::{bar, cards, rail, store, time, world};
 use anti_webui::prelude::*;
 use std::time::Duration;
 
@@ -60,7 +60,7 @@ pub struct Ui {
 
     pub size: Signal<(f32, f32)>,
     pub section: Signal<Section>,
-    /// The window has no room for the sections in the bar at the top. There they are a bar at the
+    /// The window has no room for the rail next to the cards. There the sections are a bar at the
     /// bottom.
     pub narrow: Memo<bool>,
     /// How far that bar has come up, 0 to 1.
@@ -411,10 +411,10 @@ fn main_section(ui: Ui) -> Div {
                 .right(0.0)
                 .top(0.0)
                 .h(TOOLBAR)
-                .on_pointer_down(tabs::move_window),
+                .on_pointer_down(rail::move_window),
         )
         // Under the other controls, so that the open search bar is over it.
-        .child(tabs::top(ui))
+        .child(rail::rail(ui))
         .child(show(timezones, move || bar::bar(ui)))
         .child(show(timezones, move || cards::undo(ui)))
 }
@@ -431,7 +431,7 @@ fn not_yet(ui: Ui) -> Div {
         .gap(6.0_f32)
         .px(24.0_f32)
         .dyn_style(move |s| s.pb(ui.floor()))
-        .on_pointer_down(tabs::move_window)
+        .on_pointer_down(rail::move_window)
         .child(
             text(move || ui.section.get().name())
                 .text_size(22.0_f32)
@@ -457,8 +457,8 @@ pub fn root() -> Div {
             set_timeout(Duration::from_secs(8), move || ui.deleted.set(None));
         }
     });
-    // The sections go to the bottom when the window gets too narrow for them, and come back with
-    // the room. A window that opens narrow has them there from the start.
+    // The rail goes to the bottom when the window gets too narrow for it, and comes back with the
+    // room. A window that opens narrow has it there from the start.
     let open = memo(move || ui.size.get().0 >= 1.0);
     let settled = std::cell::Cell::new(false);
     effect(move || {
@@ -494,8 +494,7 @@ pub fn root() -> Div {
             e.prevent_default();
         })
         .child(main_section(ui))
-        .child(tabs::bottom(ui))
-        .child(tabs::window_buttons(ui))
+        .child(rail::window_buttons(ui))
         .child(edge(ui))
 }
 

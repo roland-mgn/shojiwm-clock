@@ -25,16 +25,25 @@ pub const LIGHTS: f32 = LIGHT_INSET + 3.0 * LIGHT + 2.0 * LIGHT_GAP;
 /// The first control after them.
 pub const AFTER_LIGHTS: f32 = LIGHTS + 14.0;
 
-/// The sections in the bar at the top, in its middle: how wide each is there, and the bar with all of
-/// them, which has `TAB_INSET` around them.
-pub const SEGMENTS: [f32; 5] = [90.0, 60.0, 90.0, 60.0, 90.0];
-pub const SECTIONS: f32 = 390.0 + 2.0 * TAB_INSET;
-/// The least left of them: after the globe, which is after the window buttons.
-pub const FIRST_AFTER_GLOBE: f32 = AFTER_LIGHTS + CONTROL + GAP;
+/// The sections are a droplet rail at the left edge: a capsule of their icons in the middle of the
+/// height, which swells to show their names.
+pub const RAIL: f32 = 52.0;
+pub const RAIL_OPEN: f32 = 168.0;
+/// From one section to the next in it, where the window is high enough, and the least it goes down to.
+pub const RAIL_PITCH: f32 = 44.0;
+pub const RAIL_LEAST: f32 = 32.0;
+/// Above the first section and below the last, and left and right of what is pressed.
+pub const RAIL_PAD: f32 = 4.0;
+/// Left and right of the filled part behind the selected one.
+pub const RAIL_IN: f32 = 6.0;
+/// The names in the open rail.
+pub const RAIL_TEXT: f32 = 14.0;
+/// What the cards leave free for it, from the edge of the window.
+pub const BESIDE_RAIL: f32 = INSET + RAIL + GAP;
 
-/// Below this the window has no room for the sections in the middle of the bar at the top, and they
-/// are a bar at the bottom instead.
-pub const NARROW: f32 = 2.0 * FIRST_AFTER_GLOBE + SECTIONS;
+/// Below this the window has no room for the rail next to the cards, and the sections are a bar at
+/// the bottom instead.
+pub const NARROW: f32 = 640.0;
 
 /// That bar only has icons. It is as high as the bar at the top and as far from the edges as the
 /// controls in that. What can be pressed in it is 44 high, which is the least Apple asks for on an
