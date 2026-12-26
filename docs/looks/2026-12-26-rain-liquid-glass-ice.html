@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rain glass, liquid glass, liquid ice</title>
+<meta name="claude:search" content="Five live glass looks for a clock app, drawn with real refraction: three versions of rain on dark glass (slow drops on black water, fine rain on clear glass, drops running down a fogged window), an Apple-style liquid glass with a draggable lens tab bar, and a smooth liquid ice whose frost melts under the pointer. Drag the cards, tap the glass, and switch the background. Also called a rain effect demo or a Liquid Glass study.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one wide live stage per combination, stacked, with the background switch pinned on top. */
+:root {
+  --paper: #e9edf0; --ink: #14202b; --soft: #51616f; --line: #cbd4db; --accent: #0b6a8f; --bar: rgba(233,237,240,.94);
+  --face: "Hanken Grotesk", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --paper: #10171d; --ink: #e8eef3; --soft: #9db0be; --line: #2a3742; --accent: #7cc7e6; --bar: rgba(16,23,29,.94); color-scheme: dark; }
+}
+:root[data-theme="dark"] { --paper: #10171d; --ink: #e8eef3; --soft: #9db0be; --line: #2a3742; --accent: #7cc7e6; --bar: rgba(16,23,29,.94); color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--face); }
+main { max-width: 1120px; margin: 0 auto; padding: 36px 20px 72px; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.1; letter-spacing: -.02em; margin: 0 0 10px; text-wrap: balance; }
+h2 { font-size: 1.45rem; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 6px; text-wrap: balance; }
+p { margin: 0; max-width: 68ch; }
+.lede { color: var(--soft); }
+.controls { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 12px 0; margin: 18px 0 0; background: var(--bar); border-bottom: 1px solid var(--line); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button, .plain { font: 600 14px/1 var(--face); color: var(--soft); background: transparent; border: 0; padding: 10px 14px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.plain { border: 1px solid var(--line); border-radius: 10px; color: var(--ink); }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.combo { padding-top: 44px; }
+.head { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 24px; align-items: end; margin-bottom: 14px; }
+.head p { color: var(--soft); }
+.opt { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: var(--soft); }
+.opt input { width: 170px; accent-color: var(--accent); }
+.opt output { font-variant-numeric: tabular-nums; min-width: 3.2em; }
+.stage { position: relative; height: 460px; border-radius: 18px; overflow: hidden; background: #8fb6cd; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.foot { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px 28px; margin-top: 12px; font-size: 15px; color: var(--soft); }
+.foot b { color: var(--ink); }
+.nogl { position: absolute; inset: auto 16px 16px; color: #fff; background: #14202b; padding: 10px 14px; border-radius: 10px; z-index: 5; }
+.stage[data-style="3"] { height: 540px; }
+@media (max-width: 700px) { .head, .foot { grid-template-columns: 1fr; } .stage { height: 500px; } .stage[data-style="3"] { height: 580px; } }
+
+/* The words on the glass. Position comes from the springs, colour from the glass. */
+.stage { --g: #0f1a24; --g2: rgba(15,26,36,.82); }
+.stage.light-ink, .piece.light-ink { --g: #fff; --g2: rgba(255,255,255,.88); }
+.piece.dark-ink { --g: #0b141c; --g2: rgba(11,20,28,.84); }
+.stage[data-style="3"] .piece, .stage[data-style="4"] .piece { transition: color .25s; }
+.piece { position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: center; color: var(--g); font: 600 16px/1.2 var(--face); background: none; border: 0; padding: 0; margin: 0; cursor: grab; touch-action: none; will-change: transform; }
+.piece:active { cursor: grabbing; }
+.stage .piece:focus-visible { outline: 3px solid var(--g); outline-offset: 4px; border-radius: 30px; }
+.card { flex-direction: column; gap: 7px; }
+.card svg { width: 88px; height: 88px; margin-bottom: 5px; }
+.card .city { font-size: 15px; }
+.card .time { font-size: 38px; line-height: 1; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.card .cap { font-size: 14px; font-weight: 500; color: var(--g2); }
+.barp { gap: 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.barp span { color: var(--g2); font-weight: 500; }
+.alarm { justify-content: space-between; padding: 0 10px 0 22px; }
+.alarm span span { color: var(--g2); font-weight: 500; margin-left: 8px; font-variant-numeric: tabular-nums; }
+.tog { width: 56px; height: 32px; border-radius: 16px; background: color-mix(in srgb, var(--g) 26%, transparent); position: relative; transition: background .25s; flex: none; }
+.tog i { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 12px; background: #fff; transition: transform .42s cubic-bezier(.3,1.5,.5,1), width .25s; }
+.alarm[aria-pressed="true"] .tog { background: #2c8fd6; }
+.alarm[aria-pressed="true"] .tog i { transform: translateX(24px); }
+.alarm:active .tog i { width: 30px; }
+.alarm[aria-pressed="true"]:active .tog i { transform: translateX(18px); }
+.add svg { width: 22px; height: 22px; }
+/* The tab labels are drawn into the glass so the lens can bend them. These buttons carry focus and names. */
+.tabs button { flex: 1; align-self: stretch; background: none; border: 0; color: transparent; font-size: 1px; border-radius: 24px; cursor: pointer; }
+.tabs button:focus-visible { outline: 3px solid var(--g); outline-offset: -4px; }
+@media (max-width: 700px) { .card svg { width: 66px; height: 66px; } .card .time { font-size: 32px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rain glass, liquid glass and liquid ice</h1>
+  <p class="lede">Three new versions of A, then an Apple-style glass, then ice. Everything is live. Drag any piece, throw it into another so they merge, or tap the glass.</p>
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Background">
+      <button type="button" id="bg-day" data-bg="day" aria-pressed="true">Day</button>
+      <button type="button" id="bg-night" data-bg="night" aria-pressed="false">Night</button>
+      <button type="button" id="bg-window" data-bg="window" aria-pressed="false">Over a window</button>
+    </div>
+    <button type="button" class="plain" id="pause" aria-pressed="false">Pause motion</button>
+    <div class="opt"><label for="rainamt">Rain</label><input type="range" id="rainamt" min="0" max="100" value="50"></div>
+  </div>
+
+  <section class="combo" id="slow">
+    <div class="head"><div><h2>A1. Slow drops on black water</h2>
+      <p>Few, heavy drops. Each one opens a wide, clean ring that catches the colour of the sky as it spreads, on glass that is almost black.</p></div></div>
+    <div class="stage" data-style="0"></div>
+    <div class="foot"><p><b>Try:</b> tap once in the middle of a card and let the ring reach the edges.</p><p><b>At rest:</b> mostly dark and quiet. It redraws only while a ring is alive.</p></div>
+  </section>
+
+  <section class="combo" id="fine">
+    <div class="head"><div><h2>A2. Fine rain on clear glass</h2>
+      <p>Light, constant rain on much thinner glass. You see the desktop through it, and the rings bend it. The glass only gets darker where the background is bright.</p></div></div>
+    <div class="stage" data-style="1"></div>
+    <div class="foot"><p><b>Try:</b> switch to the app window and watch the code bend.</p><p><b>At rest:</b> it redraws for as long as it rains.</p></div>
+  </section>
+
+  <section class="combo" id="pane">
+    <div class="head"><div><h2>A3. Drops on a fogged window</h2>
+      <p>The glass is misted, and every drop is a small lens that shows the desktop sharp and upside down. Drops join, get heavy and run down, leaving a trail.</p></div></div>
+    <div class="stage" data-style="2"></div>
+    <div class="foot"><p><b>Try:</b> shake a card and the drops slide the other way.</p><p><b>At rest:</b> the drops can stay frozen on the glass when the rain stops.</p></div>
+  </section>
+
+  <section class="combo" id="apple">
+    <div class="head"><div><h2>E. Liquid glass, Apple style</h2>
+      <p>Clear, thick glass with a rounded bevel that squeezes the background at the edge. Each piece picks light or dark on its own from what is behind it. The only highlight is a hairline on the two corners that face the light, and it turns as the piece moves.</p></div></div>
+    <div class="stage" data-style="3"></div>
+    <div class="foot"><p><b>Try:</b> drag along the bar at the bottom. The selection lifts into a lens over the labels. Press and hold a card too.</p><p><b>At rest:</b> completely still.</p></div>
+  </section>
+
+  <section class="combo" id="ice">
+    <div class="head"><div><h2>F. Liquid ice</h2>
+      <p>Ice that is always just melting: wet, smooth and cold blue inside, with soft uneven edges, a few trapped air bubbles and a breath of frost. There are no cracks and no facets.</p></div></div>
+    <div class="stage" data-style="4"></div>
+    <div class="foot"><p><b>Try:</b> run the pointer over a card. The frost melts to clear ice behind it, then slowly freezes back.</p><p><b>At rest:</b> completely still.</p></div>
+  </section>
+</main>
+
+<script>
+'use strict';
+/* ---------- Shaders ---------- */
+const N = 7;
+const VS = `#version 300 es
+in vec2 a; void main(){ gl_Position = vec4(a,0.,1.); }`;
+const COMMON = `#version 300 es
+precision highp float; precision highp int;
+uniform vec2 uRes; uniform vec4 uBox[${N}]; uniform float uRad[${N}]; uniform vec2 uVel[${N}]; uniform float uTime; uniform int uStyle;
+float box(vec2 p, vec4 b, float r){ vec2 q = abs(p-b.xy)-b.zw+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
+float sdf(vec2 p){ // pieces stick together like drops
+  float d = 1e4; const float k = 30.;
+  for(int i=0;i<${N};i++){ float e = box(p,uBox[i],uRad[i]); float h = max(k-abs(d-e),0.)/k; d = min(d,e)-h*h*k*.25; }
+  return d; }
+vec2 gradient(vec2 p){ const vec2 e = vec2(.75,0.);
+  vec2 g = vec2(sdf(p+e.xy)-sdf(p-e.xy), sdf(p+e.yx)-sdf(p-e.yx)); return g/max(length(g),1e-4); }
+float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*f*(f*(f*6.-15.)+10.); vec2 r=fract(p); vec4 a=6.28318*vec4(hash(i),hash(i+vec2(1.,0.)),hash(i+vec2(0.,1.)),hash(i+1.)); // gradient noise, so no grid shows
+  vec4 v=vec4(dot(vec2(cos(a.x),sin(a.x)),r),dot(vec2(cos(a.y),sin(a.y)),r-vec2(1.,0.)),dot(vec2(cos(a.z),sin(a.z)),r-vec2(0.,1.)),dot(vec2(cos(a.w),sin(a.w)),r-1.));
+  return clamp(.5+.85*mix(mix(v.x,v.y,f.x),mix(v.z,v.w,f.x),f.y),0.,1.); }
+vec2 local(vec2 p){ vec2 m=vec2(0.); float w=1e-5; for(int i=0;i<${N};i++){ float a=exp(-max(box(p,uBox[i],uRad[i]),0.)/9.); m+=uBox[i].xy*a; w+=a; } return p-m/w; }
+void near(vec2 p, out vec2 vel, out vec2 mid){ vel=vec2(0.); mid=vec2(0.); float w=1e-5, best=1e5;
+  for(int i=0;i<${N};i++){ float e=box(p,uBox[i],uRad[i]); float a=exp(-max(e,0.)/8.); vel+=uVel[i]*a; w+=a; if(e<best){best=e; mid=uBox[i].xy;} } vel/=w; }
+`;
+// A wave equation on the glass surface. x: height now, y: height one step ago.
+const SIM = COMMON + `
+uniform sampler2D uPrev; uniform vec2 uSimRes; uniform float uDt, uDamp, uC; uniform vec4 uDrop[8], uHeat;
+out vec4 o;
+void main(){
+  vec2 cell = uRes/uSimRes, p = gl_FragCoord.xy*cell; float d = sdf(p);
+  if(d>3.){ o=vec4(0.); return; }
+  vec2 vel, mid; near(p,vel,mid);
+  vec2 uv = (p-vel*uDt)/uRes, t = 1./uSimRes; // the water travels with its glass
+  vec3 c = texture(uPrev,uv).xyz; vec2 hq = p-uHeat.xy; float heat = min(c.z*.9968+uHeat.w*exp(-dot(hq,hq)/(uHeat.z*uHeat.z)),1.);
+  float s = texture(uPrev,uv+vec2(t.x,0.)).x+texture(uPrev,uv-vec2(t.x,0.)).x+texture(uPrev,uv+vec2(0.,t.y)).x+texture(uPrev,uv-vec2(0.,t.y)).x;
+  float h = (2.*c.x-c.y+uC*(s-4.*c.x));
+  h *= uDamp;
+  for(int i=0;i<8;i++){ if(uDrop[i].w!=0.){ vec2 q=(p-uDrop[i].xy)/uDrop[i].z; h += uDrop[i].w*exp(-dot(q,q)); } }
+  h += clamp(dot(gradient(p),vel),-900.,900.)*exp(-abs(d)/7.)*.000045;
+  h *= smoothstep(1.5,-1.5,d);
+  o = vec4(clamp(h,-3.,3.), c.x*smoothstep(1.5,-1.5,d), heat, 1.);
+}`;
+const BLUR = `#version 300 es
+precision highp float; uniform sampler2D uTex; uniform vec2 uSize, uDir; out vec4 o;
+void main(){ vec2 uv=gl_FragCoord.xy/uSize; vec4 s=vec4(0.); float w=0.;
+  for(int i=-8;i<=8;i++){ float x=float(i)/8.*2.3; float g=exp(-.5*x*x); s+=texture(uTex,uv+uDir*x)*g; w+=g; } o=s/w; }`;
+const BEAD_VS = `#version 300 es
+in vec3 a; uniform vec2 uRes; uniform float uScale; void main(){ gl_Position = vec4(a.xy/uRes*2.-1.,0.,1.); gl_PointSize = a.z*3.2*uScale; }`;
+const BEAD_FS = `#version 300 es
+precision highp float; out vec4 o; void main(){ vec2 q = gl_PointCoord*2.-1.; float f = max(1.-dot(q,q),0.); o = vec4(f*f); }`;
+const DRAW = COMMON + `
+uniform sampler2D uBg, uSoft, uWave, uBeads, uLabel; uniform vec2 uSimRes; uniform float uDpr, uDark, uPd[${N}], uPress[${N}], uLift; uniform vec4 uTouch, uLens; out vec4 o;
+vec3 bgAt(vec2 p, float soft){ vec2 uv = clamp(p/uRes,.002,.998); return mix(texture(uBg,uv).rgb, texture(uSoft,uv).rgb, soft); }
+float luma(vec3 c){ return dot(c,vec3(.3,.59,.11)); }
+vec2 slope(vec2 p){ vec2 t=1./uSimRes, uv=p/uRes;
+  return vec2(texture(uWave,uv+vec2(t.x,0.)).x-texture(uWave,uv-vec2(t.x,0.)).x, texture(uWave,uv+vec2(0.,t.y)).x-texture(uWave,uv-vec2(0.,t.y)).x); }
+// Light entering a rounded bevel, bent by Snell's law for glass (1.5). t: 0 at the edge, 1 where it goes flat.
+float bevel(float t, float depth){ float u=1.-t, u4=u*u*u*u; float up=pow(max(1.-u4,1e-3),.25); float sl=u*u*u/pow(max(1.-u4,1e-3),.75);
+  float i=atan(sl), r=asin(sin(i)/1.5); return tan(i-r)*(up*.7+.3)*depth; }
+vec3 tabGlass(vec2 p, float dk, float lit){ // the tab bar's own glass with its labels
+  vec4 b=uBox[6]; float e=box(p,b,uRad[6]); vec3 c=bgAt(p,.9); vec3 body=mix(vec3(.97,.985,1.),vec3(.06,.08,.11),dk);
+  c = mix(bgAt(p,0.),mix(c,body,mix(.5,.56,dk)),smoothstep(.6,-.6,e)); vec2 uv=(p-b.xy)/(2.*b.zw)+.5;
+  if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.)))){ float a=texture(uLabel,uv).a; vec3 ink=mix(vec3(.04,.07,.1),vec3(1.),dk); vec3 on=mix(vec3(0.,.32,.72),vec3(.55,.82,1.),dk); c=mix(c,mix(ink,on,lit),a); }
+  return c; }
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, uRes.y*uDpr-gl_FragCoord.y)/uDpr;
+  float d = sdf(p); if(uStyle==4&&abs(d)<20.) d += (vn(local(p)/42.)-.5)*6.5; vec3 col = bgAt(p,0.);
+  if(d>-1.){ float e = sdf(p-vec2(0.,uStyle==3?9.:12.)); col *= 1.-(uStyle==3?.17:.27)*exp(-max(e+6.,0.)/(uStyle==3?14.:11.)); }
+  if(d<1.){
+    vec2 g = gradient(p), vel, mid; near(p,vel,mid); vec2 w = slope(p); vec3 c; float t; float lit = smoothstep(.45,1.,luma(bgAt(p,1.))); // how bright it is behind
+    if(uStyle==0){ // black water: rings mirror the sky
+      t = clamp(-d/16.,0.,1.); float deep = smoothstep(0.,1.,t); vec2 q = p-g*pow(1.-t,2.2)*42.+w*150.;
+      c = mix(bgAt(q,deep*.9), vec3(.016,.024,.038), mix(.5,.83+.08*lit,deep));
+      float m = length(w), fr = 1.-exp(-m*m*260.); vec2 n = w/max(m,1e-4); float up = .5-.5*n.y; // faces turned up see the sky
+      vec3 sky = bgAt(vec2(p.x+w.x*900., uRes.y*(.05+.22*(1.-up))),1.); sky = mix(sky,vec3(luma(sky)),.1)*mix(1.,1.9,uDark)+.04;
+      c += sky*fr*up*up*(.72-.3*lit); c *= 1.-fr*(1.-up)*.55; c *= mix(1.,min(1.,.36/max(luma(c),.001)),deep); // a ring never outshines the text
+    } else if(uStyle==1){ // clear glass: rings bend what is behind, split a little
+      t = clamp(-d/15.,0.,1.); float deep = smoothstep(0.,1.,t); vec2 q = p-g*pow(1.-t,2.2)*38.+w*300.;
+      c = vec3(bgAt(q+w*46.,deep*.5).r, bgAt(q,deep*.5).g, bgAt(q-w*46.,deep*.5).b); float bright = luma(bgAt(p,1.));
+      c = mix(c, vec3(.03,.05,.075), mix(.2,mix(.34,.77,smoothstep(.12,.8,bright)),deep));
+      float l = dot(w,normalize(vec2(-.5,-1.))); c += vec3(.8,.9,1.)*min(max(l,0.)*3.,.3); c *= 1.-clamp(-l*3.,0.,.42); c *= mix(1.,min(1.,.38/max(luma(c),.001)),deep);
+    } else if(uStyle==2){ // fogged pane: mist, and drops that see clearly
+      t = clamp(-d/14.,0.,1.); float deep = smoothstep(0.,1.,t); vec2 q = p-g*pow(1.-t,2.2)*34.+w*60.;
+      vec3 fog = bgAt(q,mix(.7,1.,deep)); fog = mix(fog, vec3(.055,.075,.1), mix(.42,.6,deep)+.18*lit*deep); c = fog;
+      vec2 s = 1.2/uRes, uv = p/uRes; float F = min(texture(uBeads,uv).x,1.);
+      vec2 gf = vec2(texture(uBeads,uv+vec2(s.x,0.)).x-texture(uBeads,uv-vec2(s.x,0.)).x, texture(uBeads,uv+vec2(0.,s.y)).x-texture(uBeads,uv-vec2(0.,s.y)).x);
+      float m = smoothstep(.31,.41,F)*smoothstep(0.,-3.,d);
+      float sh = smoothstep(.12,.34,texture(uBeads,uv-vec2(0.,2.2)/uRes).x)*(1.-m); c *= 1.-.3*sh*smoothstep(0.,-3.,d);
+      if(m>0.){ float r = clamp(sqrt(max(1.-sqrt(F),0.))*1.6,0.,1.); vec2 n = -gf/max(length(gf),1e-4)*r; // outward, 0 in the middle, 1 at the rim
+        vec3 b = bgAt(p-n*(20.+26.*r*r),0.); b = mix(b,vec3(.05,.07,.1),.3+.36*smoothstep(.35,.95,luma(b))); b *= 1.-.5*pow(r,5.);
+        b += smoothstep(.34,.12,length(n-vec2(-.38,-.46)))*(.5-.15*lit); c = mix(c,b,m); }
+      float l = dot(w,normalize(vec2(-.5,-1.))); c += min(max(l,0.)*1.6,.22);
+    } else if(uStyle==4){ // liquid ice: wet, smooth, cold inside; frost that melts under a touch
+      float dk=0., ws=1e-5; for(int i=0;i<${N};i++){ float a=exp(-max(box(p,uBox[i],uRad[i]),0.)/6.); dk+=uPd[i]*a; ws+=a; } dk/=ws;
+      vec2 lp = local(p), k = lp/58.+7.3; k.y += uTime*.012; float heat = texture(uWave,p/uRes).z, wet = smoothstep(.08,.6,heat); const float e2=.03;
+      float h0=vn(k)+.4*vn(k*2.1+3.), hx=vn(k+vec2(e2,0.))+.4*vn((k+vec2(e2,0.))*2.1+3.), hy=vn(k+vec2(0.,e2))+.4*vn((k+vec2(0.,e2))*2.1+3.); vec2 ng=vec2(hx-h0,hy-h0)/e2+w*3.;
+      t = clamp(-d/24.,0.,1.); float deep = smoothstep(0.,.8,t); vec2 q = p-g*bevel(t,34.)-ng*24.+w*90.;
+      c = vec3(bgAt(q-ng*1.1,.9*deep*(1.-.7*wet)).r, bgAt(q,.9*deep*(1.-.7*wet)).g, bgAt(q+ng*1.1,.9*deep*(1.-.7*wet)).b);
+      c *= mix(vec3(1.),vec3(.7,.9,1.),.35+.45*deep); c = mix(c,mix(vec3(.84,.945,1.),vec3(.07,.17,.25),dk),mix(.2,mix(.42,.6,dk),deep)*(1.-.12*wet)); // cold depth
+      float wisp = smoothstep(.62,1.15,vn(lp/vec2(38.,85.)+21.)+.5*vn(lp/vec2(17.,40.)+4.)); c = mix(c,mix(vec3(.95,.985,1.),vec3(.34,.5,.62),dk),wisp*.28*deep*(1.-wet));
+      vec2 bc = floor(lp/27.), bf = fract(lp/27.)-.5; float rn = hash(bc+11.); // trapped air
+      if(rn>.66){ vec2 bo=(vec2(hash(bc+3.),hash(bc+5.))-.5)*.55; float br=mix(1.1,2.9,hash(bc+8.)); vec2 bq=(bf-bo)*27./vec2(br,br*1.35); float bl=length(bq); float bm=smoothstep(1.15,.8,bl)*deep;
+        c = mix(c, c*mix(.74,1.12,smoothstep(.5,-.9,bq.y))+smoothstep(.45,.1,length(bq-vec2(-.3,-.4)))*.55, bm*.85); }
+      float frost = smoothstep(.5,.86,vn(lp/52.+31.)*.8+.34*vn(lp/14.)+.4*smoothstep(.2,1.,length(lp/vec2(135.,150.)))) * (1.-wet) * smoothstep(0.,.25,t);
+      float grain = hash(floor(lp*1.4)); c = mix(c, mix(bgAt(q,1.),mix(vec3(.93,.97,1.),vec3(.2,.34,.44),dk),mix(.66,.62,dk))+(grain-.5)*.035, frost*.88);
+      vec3 n3 = normalize(vec3(-ng*.8-g*(1.-t)*.5,1.)); float sp = pow(max(dot(n3,normalize(vec3(-.42,-.62,.66))),0.),26.); c += sp*mix(.34,.36,dk)*(1.-frost*.8)*(.75+heat*.6);
+      float l = dot(w,normalize(vec2(-.5,-1.))); c += min(max(l,0.)*2.,.3); c *= 1.-clamp(-l*2.,0.,.3);
+    } else { // Apple-style: thick clear glass, rounded bevel, own light or dark
+      float dk=0., pr=0., ws=1e-5; for(int i=0;i<${N};i++){ float a=exp(-max(box(p,uBox[i],uRad[i]),0.)/6.); dk+=uPd[i]*a; pr+=uPress[i]*a; ws+=a; } dk/=ws; pr/=ws;
+      float band = 19.; t = clamp(-d/band,0.,1.); float m = bevel(t,34.), ca = .07; float soft = smoothstep(.05,.7,t)*.86;
+      c = vec3(bgAt(p-g*m*(1.-ca)+w*70.,soft).r, bgAt(p-g*m+w*70.,soft).g, bgAt(p-g*m*(1.+ca)+w*70.,soft).b);
+      vec3 body = mix(vec3(.97,.985,1.),vec3(.06,.08,.11),dk); float lum=luma(bgAt(p,1.)); float need = dk>.5 ? smoothstep(.1,.6,lum) : smoothstep(.95,.4,lum);
+      c = mix(c,body,mix(.2,mix(.26,.56,need),smoothstep(0.,.5,t)));
+      if(box(p,uBox[6],uRad[6])<0.){ float inn=smoothstep(.45,.8,t); c = mix(c,tabGlass(p,dk,0.),inn); }
+      vec2 L = normalize(vec2(-.62,-.78)+vel*vec2(.0011,.0009)); float f = dot(g,L); // two facing corners only
+      float hair = smoothstep(-2.1,-1.2,d)*smoothstep(-.1,-.9,d); c += hair*(pow(max(f,0.),9.)*.62+pow(max(-f,0.),14.)*.34);
+      c += pr*uTouch.w*exp(-dot(p-uTouch.xy,p-uTouch.xy)/5200.)*.2; c += dot(w,vec2(-.6,-1.))*.6;
+    }
+    col = mix(col,c,smoothstep(.6,-.6,d));
+  }
+  if(uStyle==3){ // the selection: a quiet pill at rest, a lens while it is dragged
+    float r = min(uLens.z,uLens.w), e = box(p,uLens,r), dk = uPd[6];
+    if(e>0.) col *= 1.-.2*uLift*exp(-e/9.);
+    if(e<1.){ vec2 h=vec2(.75,0.); vec2 g2=vec2(box(p+h.xy,uLens,r)-box(p-h.xy,uLens,r),box(p+h.yx,uLens,r)-box(p-h.yx,uLens,r)); g2/=max(length(g2),1e-4);
+      float t=clamp(-e/(r*.62),0.,1.); vec2 q=mix(p,uLens.xy+(p-uLens.xy)*.84,uLift)-g2*bevel(t,9.)*uLift; vec2 a=g2*(1.-t)*2.6*uLift;
+      vec3 c=vec3(tabGlass(q+a,dk,1.).r,tabGlass(q,dk,1.).g,tabGlass(q-a,dk,1.).b); vec3 pill=mix(vec3(0.,.05,.1),vec3(1.),dk);
+      c=mix(c,pill,.1*(1.-uLift)); float al=texture(uLabel,clamp((p-uBox[6].xy)/(2.*uBox[6].zw)+.5,0.,1.)).a; if(uLift<.02) c=mix(c,mix(vec3(0.,.3,.68),vec3(.6,.85,1.),dk),al);
+      float f=dot(g2,normalize(vec2(-.62,-.78))); c += uLift*smoothstep(-2.,-1.1,e)*smoothstep(0.,-.8,e)*(pow(max(f,0.),7.)*.75+pow(max(-f,0.),10.)*.45);
+      col=mix(col,c,smoothstep(.6,-.6,e)); } }
+  o = vec4(col,1.);
+}`;
+
+/* ---------- Backgrounds: Roman hills, by day, by night, and behind an app window ---------- */
+function rng(s){ return () => ((s = Math.imul(s ^ s>>>15, 1|s) + 0x6D2B79F5 | 0, (s ^ s>>>14)>>>0) / 4294967296); }
+const bgCache = {};
+function background(kind, W, H, dpr) {
+  const key = [kind,W,H,dpr].join(); if (bgCache[key]) return bgCache[key];
+  const c = document.createElement('canvas'); c.width = Math.round(W*dpr); c.height = Math.round(H*dpr);
+  const x = c.getContext('2d'); x.scale(c.width/W, c.height/H);
+  const night = kind === 'night', r = rng(41);
+  const sky = x.createLinearGradient(0,0,0,H*.75);
+  (night ? ['#0a1430','#1c2f5c','#54618f'] : ['#4f9ccb','#a5d0e2','#f3dcb8']).forEach((k,i)=>sky.addColorStop(i/2,k));
+  x.fillStyle = sky; x.fillRect(0,0,W,H);
+  if (night) for (let i=0;i<170;i++){ x.fillStyle = `rgba(255,255,255,${.25+r()*.75})`; const s=.5+r()*1.3; x.beginPath(); x.arc(r()*W,r()*H*.6,s,0,7); x.fill(); }
+  else { x.fillStyle='rgba(255,255,255,.75)'; for (let i=0;i<7;i++){ const cx=r()*W, cy=H*(.08+r()*.26); for(let j=0;j<6;j++){ x.beginPath(); x.ellipse(cx+(j-3)*24,cy+Math.sin(j*2)*4,30,7+r()*8,0,0,7); x.fill(); } } }
+  const pal = night ? ['#33406b','#26335a','#1a2748','#111d36','#0a1426'] : ['#8fb0bd','#7c9f86','#a8a457','#6e8b45','#3f6236'];
+  for (let L=0;L<5;L++){
+    const base=H*(.44+L*.115), a=H*(.09-.008*L), f1=1.3+L*.5, ph=r()*6;
+    const y=t=>base-a*Math.sin(t*f1*3.1+ph)-a*.4*Math.sin(t*f1*7.7+ph*2);
+    x.fillStyle=pal[L]; x.beginPath(); x.moveTo(0,H); for(let i=0;i<=W;i+=4) x.lineTo(i,y(i/W)); x.lineTo(W,H); x.fill();
+    if (L>=2){ x.save(); x.clip(); x.strokeStyle = night?'rgba(150,175,230,.10)':'rgba(255,244,190,.3)'; x.lineWidth=1.6; // furrows
+      for(let i=-20;i<60;i++){ x.beginPath(); x.moveTo(W*(i/40),base-a); x.lineTo(W*(i/40)+(i-20)*14,H); x.stroke(); } x.restore(); }
+    if (L>=1&&L<4) for(let i=0;i<9+L*2;i++){ const t=r(), px=t*W, py=y(t), h=(16+r()*18)*(1+L*.35); // cypresses and houses
+      if (r()<.72){ x.fillStyle=night?'#081021':['','#4e7360','#48662f','#2f4f28'][L]; x.beginPath(); x.ellipse(px,py-h*.45,h*.13,h*.55,0,0,7); x.fill(); }
+      else { const w=h*1.1; x.fillStyle=night?'#1b2440':'#efe0c4'; x.fillRect(px,py-h*.45,w,h*.6); x.fillStyle=night?'#2a2038':'#c0623c'; x.beginPath(); x.moveTo(px-3,py-h*.45); x.lineTo(px+w/2,py-h*.75); x.lineTo(px+w+3,py-h*.45); x.fill();
+        x.fillStyle=night?'#ffd27a':'#6f4a36'; x.fillRect(px+w*.2,py-h*.3,w*.18,h*.2); x.fillRect(px+w*.62,py-h*.3,w*.18,h*.2); } }
+  }
+  if (kind==='window'){
+    const wx=W*.07, wy=H*.13, ww=W*.86, wh=H*.76; x.shadowColor='rgba(0,0,0,.35)'; x.shadowBlur=30; x.shadowOffsetY=12; x.fillStyle='#fbfcfd'; x.beginPath(); x.roundRect(wx,wy,ww,wh,12); x.fill(); x.shadowColor='transparent';
+    x.fillStyle='#e6ebef'; x.beginPath(); x.roundRect(wx,wy,ww,32,[12,12,0,0]); x.fill();
+    ['#e5695e','#e6b445','#5bb563'].forEach((k,i)=>{ x.fillStyle=k; x.beginPath(); x.arc(wx+20+i*18,wy+16,5.5,0,7); x.fill(); });
+    const code=['fn city_card(city: &City) -> Div {','    let now = local_time(Every::Second);','    let turn = now.hour as f32 / 12.0;','    div().flex().gap(8.0).children([','        clock_face(turn),','        text(city.name).size(15.0),','        rolling_text(now.format("%H:%M")),','        text(offset_from_home(city)),','    ])','}','','fn alarm_row(alarm: &Alarm) -> Div {','    row([text("Alarm"), toggle(alarm.on)])','}'];
+    const col=['#0b6a8f','#a13d63','#22303c','#3c7a3f']; x.font='600 14px ui-monospace, Menlo, monospace'; x.textBaseline='top'; x.save(); x.beginPath(); x.rect(wx,wy+32,ww,wh-40); x.clip();
+    code.forEach((l,i)=>{ for(let k=0;k<3;k++){ x.fillStyle=col[(i+k)%4]; x.fillText(l,wx+22+k*400,wy+46+i*21); } }); x.restore();
+  }
+  return bgCache[key] = c;
+}
+
+/* ---------- One stage ---------- */
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const state = { bg: 'day', paused: false, rain: .5 };
+// Drops a second at a middle rain setting, drop size, strength, wave speed and damping, for each rain look.
+const RAIN = [{ rate:3.4, size:[7,5], force:[.8,.5], c:.2, damp:.988 }, { rate:34, size:[2.8,1.6], force:[.42,.35], c:.3, damp:.966 }, { rate:46, size:[2.6,.8], force:[.1,.1], c:.3, damp:.95 }, { rate:0, c:.3, damp:.97 }, { rate:0, c:.24, damp:.985 }];
+const FACE = `<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="currentColor" stroke-linecap="round">${[...Array(12)].map((_,i)=>`<line x1="50" y1="${i%3?7:5}" x2="50" y2="${i%3?11:15}" stroke-width="${i%3?2:3.4}" transform="rotate(${i*30} 50 50)"/>`).join('')}<line class="h" x1="50" y1="50" x2="50" y2="27" stroke-width="5"/><line class="m" x1="50" y1="50" x2="50" y2="15" stroke-width="3.4"/><line class="s" x1="50" y1="58" x2="50" y2="13" stroke-width="1.4"/></g><circle cx="50" cy="50" r="3.6" fill="currentColor"/></svg>`;
+const TABS = ['World','Alarms','Stopwatch','Timers'];
+const card = (city, cap) => `${FACE}<span class="city">${city}</span><span class="time"></span><span class="cap">${cap}</span>`;
+
+class Stage {
+  constructor(el) {
+    this.el = el; this.style = +el.dataset.style; this.visible = false; this.dirty = 3; this.t = 0; this.speed = 0; this.drops = []; this.touched = false; this.cycle = 0; this.acc = 0; this.rainDebt = 0;
+    this.cv = document.createElement('canvas'); el.append(this.cv);
+    const defs = [['div','barp','<b class="time2"></b><span>Rome</span>'],['div','card',card('Rome','Today'),'Europe/Rome'],['div','card',card('Tokyo','+8 hours'),'Asia/Tokyo'],['button','alarm','<span>Alarm<span>07:30</span></span><span class="tog"><i></i></span>'],['button','add','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'],['button','edit','Edit']];
+    if (this.style===3) defs.push(['div','tabs',TABS.map(t=>`<button type="button">${t}</button>`).join('')]);
+    this.beads = []; this.lens = { x:0, v:0, lift:0, i:0 };
+    this.pieces = defs.map(([tag,cls,html,tz],i) => {
+      const e = document.createElement(tag); e.className = 'piece '+cls; e.innerHTML = html; if (tag==='button') e.type='button';
+      if (cls==='alarm') e.setAttribute('aria-pressed','true'); if (cls==='add') e.setAttribute('aria-label','Add city');
+      el.append(e); if (cls==='tabs') { e.setAttribute('role','group'); e.setAttribute('aria-label','Clock sections'); } const o = { el:e, cls, tz, x:0,y:0,vx:0,vy:0,hx:0,hy:0,w:10,h:10,r:5,ox:0,oy:0,drag:null, p:0, dk:0 }; cls==='tabs' ? this.bindTabs(o) : this.bind(o); return o; });
+    if (this.style===4) el.addEventListener('pointermove', e => { const b=el.getBoundingClientRect(); this.touched=true; this.warm(e.clientX-b.left,e.clientY-b.top); });
+    this.gl = this.cv.getContext('webgl2', { antialias:false, alpha:false, powerPreference:'low-power' });
+    if (!this.gl) { const m = document.createElement('p'); m.className='nogl'; m.textContent='This browser has WebGL 2 turned off, so the glass cannot be drawn here.'; el.append(m); return; }
+    this.setup(); this.resize();
+    new ResizeObserver(() => this.resize()).observe(el);
+    new IntersectionObserver(es => { this.visible = es[0].isIntersecting; this.dirty = 3; }, { rootMargin:'60px' }).observe(el);
+  }
+  bind(o) {
+    const at = e => { const b = this.el.getBoundingClientRect(); return [e.clientX-b.left, e.clientY-b.top]; };
+    o.el.addEventListener('pointerdown', e => { if (e.button) return; const [x,y]=at(e); this.touched = true; o.drag = { dx:x-o.x, dy:y-o.y, x, y, moved:0 }; try { o.el.setPointerCapture(e.pointerId); } catch {} this.drop(x,y,9,.9); });
+    o.el.addEventListener('pointermove', e => { if (!o.drag) return; const [x,y]=at(e); o.drag.moved += Math.hypot(x-o.drag.x,y-o.drag.y); o.drag.x=x; o.drag.y=y; });
+    const end = () => { if (o.drag) o.swallow = o.drag.moved > 8; o.drag = null; };
+    o.el.addEventListener('pointerup', end); o.el.addEventListener('pointercancel', end);
+    o.el.addEventListener('click', e => { if (o.swallow && e.detail) { o.swallow=false; return; } if (!e.detail) this.drop(o.x,o.y,9,.9);
+      if (o.cls==='alarm') o.el.setAttribute('aria-pressed', o.el.getAttribute('aria-pressed')!=='true'); });
+  }
+  warm(x,y) { this.heat=[x,y]; this.cold=9; this.dirty=240; }
+  bindTabs(o) { // press and slide the lens; it lands on the nearest tab
+    const L = this.lens, bs = [...o.el.children]; bs[0].setAttribute('aria-pressed','true');
+    const pick = i => { L.i=i; bs.forEach((b,k)=>b.setAttribute('aria-pressed',k===i)); this.dirty=240; };
+    const x = e => e.clientX-this.el.getBoundingClientRect().left-(o.x-o.w/2), i = e => Math.max(0,Math.min(bs.length-1,Math.floor(x(e)/o.w*bs.length)));
+    o.el.addEventListener('pointerdown', e => { if (e.button) return; this.touched=true; L.held=x(e); try { o.el.setPointerCapture(e.pointerId); } catch {} });
+    o.el.addEventListener('pointermove', e => { if (L.held!=null) L.held=x(e); });
+    o.el.addEventListener('pointerup', e => { if (L.held!=null) pick(i(e)); L.held=null; }); o.el.addEventListener('pointercancel', () => L.held=null);
+    bs.forEach((b,k)=>b.addEventListener('click', e => { if (!e.detail) pick(k); }));
+  }
+  rainOn(dt) { // drops fall evenly by area
+    const R = RAIN[this.style], amt = state.rain*2; if (!R.rate || !amt) return; this.rainDebt += dt*(reduce?.3:1)*amt*amt*R.rate;
+    const areas=this.pieces.map(o=>o.w*o.h), sum=areas.reduce((a,b)=>a+b);
+    while (this.rainDebt>1) { this.rainDebt--; let k=Math.random()*sum, i=0; while (i<areas.length-1&&(k-=areas[i])>0) i++; const o=this.pieces[i], big=Math.random()**2, lx=(Math.random()-.5)*(o.w-10), ly=(Math.random()-.5)*(o.h-10);
+      if (this.drops.length<40) this.drops.push([o.x+lx,o.y+ly,R.size[0]+big*R.size[1],-(R.force[0]+big*R.force[1])]); this.dirty=Math.max(this.dirty,240);
+      if (this.style===2 && this.beads.length<520) this.join({ o, x:lx, y:ly, r:1.5+Math.random()**3*4.2, vx:0, vy:0, trail:0 }); }
+  }
+  join(b) { // a new drop melts into one it touches
+    for (const q of this.beads) if (q.o===b.o && q!==b) { const dx=q.x-b.x, dy=q.y-b.y, s=(q.r+b.r)*.8; if (dx*dx+dy*dy<s*s) { const A=q.r*q.r, B=b.r*b.r; q.x=(q.x*A+b.x*B)/(A+B); q.y=(q.y*A+b.y*B)/(A+B); q.r=Math.min(Math.sqrt(A+B),11); return; } } this.beads.push(b); }
+  flow(dt) { // heavy drops run down, eat what they meet and leave a trail
+    const add=[]; for (const o of this.pieces) { o.ax=(o.vx-(o.px??0)); o.ay=(o.vy-(o.py??0)); o.px=o.vx; o.py=o.vy; }
+    for (const b of this.beads) { if (b.dead) continue; const heavy=Math.max(b.r-5.4,0), o=b.o; const loose=Math.min(b.r/7,1);
+      b.vx+=-o.ax*loose*.5; b.vy+=-o.ay*loose*.5; b.vy+=heavy*150*dt; const f=Math.exp(-dt*(heavy?2.6:7)); b.vx*=f; b.vy*=f; const sp=Math.hypot(b.vx,b.vy); if (!heavy && sp<9) { b.vx=b.vy=0; }
+      b.x+=b.vx*dt+(heavy?Math.sin(b.y*.11+b.r*9)*sp*.16*dt:0); b.y+=b.vy*dt; b.r-=dt*(state.rain>0?.05:0);
+      if (sp>8) { b.trail+=sp*dt; if (b.trail>8+Math.random()*9) { b.trail=0; const r=1+Math.random()*1.3; b.r=Math.sqrt(Math.max(b.r*b.r-r*r*.8,1)); add.push({ o, x:b.x-b.vx/sp*b.r*1.5+(Math.random()-.5)*2, y:b.y-b.vy/sp*b.r*1.5, r, vx:0, vy:0, trail:0, age:0 }); }
+        for (const q of this.beads) if (q!==b && !q.dead && q.o===o) { const dx=q.x-b.x, dy=q.y-b.y, s=(q.r+b.r)*.82; if (dx*dx+dy*dy<s*s && q.r<=b.r) { b.r=Math.min(Math.sqrt(b.r*b.r+q.r*q.r),10.5); q.dead=true; } } this.dirty=Math.max(this.dirty,60); }
+      if (b.r<.8 || Math.abs(b.x)>o.w/2+8 || Math.abs(b.y)>o.h/2+8) b.dead=true; }
+    this.beads=this.beads.filter(b=>!b.dead); if (this.beads.length<520) this.beads.push(...add);
+  }
+  adapt(dt) { // each piece reads the brightness behind it
+    const m=this.map; if (!m) return; for (const o of this.pieces) { let s=0,n=0; for (let y=Math.max(0,(o.y-o.h/2)/m.k|0);y<=Math.min(m.h-1,(o.y+o.h/2)/m.k);y++) for (let x=Math.max(0,(o.x-o.w/2)/m.k|0);x<=Math.min(m.w-1,(o.x+o.w/2)/m.k);x++) { s+=m.d[y*m.w+x]; n++; }
+      if (n) { const l=s/n; if (o.want==null) { o.want=l<.5?1:0; o.dk=o.want; } else if (l<.46) o.want=1; else if (l>.54) o.want=0; } if (Math.abs(o.dk-o.want)>.004) { o.dk+=(o.want-o.dk)*(1-Math.exp(-dt*11)); this.dirty=Math.max(this.dirty,10); } else o.dk=o.want;
+      o.el.classList.toggle('light-ink',o.want===1); o.el.classList.toggle('dark-ink',o.want===0); }
+  }
+  drop(x,y,size,force) { if (this.drops.length < 40) this.drops.push([x,y,size,-force]); this.dirty = 240; }
+  setup() {
+    const gl = this.gl; gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'); gl.getExtension('OES_texture_float_linear');
+    const prog = (fs,vs=VS) => { const p = gl.createProgram(); for (const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]) { const h = gl.createShader(t); gl.shaderSource(h,s); gl.compileShader(h); if (!gl.getShaderParameter(h,gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(h)); gl.attachShader(p,h); }
+      gl.bindAttribLocation(p,0,'a'); gl.linkProgram(p); const u = {}; for (let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){ const k=gl.getActiveUniform(p,i).name.replace('[0]',''); u[k]=gl.getUniformLocation(p,k); } return {p,u}; };
+    this.sim = prog(SIM); this.blur = prog(BLUR); this.draw = prog(DRAW); if (this.style===2) this.bead = prog(BEAD_FS,BEAD_VS);
+    const vao = n => { const v=gl.createVertexArray(), b=gl.createBuffer(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,n,gl.FLOAT,false,0,0); return {v,b}; };
+    this.points = vao(3); this.tri = vao(2); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW); this.none = this.tex(1,1,false);
+  }
+  tex(w,h,half,data) { const gl=this.gl, t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t);
+    if (data) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,data);
+    else if (half) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,w,h,0,gl.RGBA,gl.HALF_FLOAT,null); else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    for (const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v); return t; }
+  fbo(w,h,half) { const gl=this.gl, t=this.tex(w,h,half), f=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,f); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); return {t,f,w,h}; }
+  free(...xs) { for (const x of xs) if (x) { if (x.f) { this.gl.deleteFramebuffer(x.f); this.gl.deleteTexture(x.t); } else this.gl.deleteTexture(x); } }
+  resize() {
+    const W = this.el.clientWidth, H = this.el.clientHeight, dpr = Math.min(devicePixelRatio||1,2); if (!W || (W===this.W && H===this.H && dpr===this.dpr)) return;
+    Object.assign(this,{W,H,dpr}); this.cv.width=Math.round(W*dpr); this.cv.height=Math.round(H*dpr); this.layout();
+    this.free(this.a,this.b); this.sw=Math.round(W/2); this.sh=Math.round(H/2); this.a=this.fbo(this.sw,this.sh,true); this.b=this.fbo(this.sw,this.sh,true);
+    if (this.style===2) { this.free(this.bt); this.bt=this.fbo(Math.round(W*1.5),Math.round(H*1.5),true); if (!this.beads.length) { for (let i=0;i<420;i++) { this.rainOn(1/60); this.flow(1/60); } this.drops.length=0; } }
+    this.setBg(); this.labels();
+  }
+  layout() {
+    const {W} = this, H = this.style===3 ? this.H-70 : this.H, wide = W>=640, P = [];
+    if (wide) { const cw=Math.min(212,W*.25), gap=34, col=236, total=cw*2+gap*2+col, x0=(W-total)/2, cy=H*.55, cx=x0+cw*2+gap*2;
+      P.push([W/2,40,164,38,19],[x0+cw/2,cy,cw,256,38],[x0+cw*1.5+gap,cy,cw,256,38],[cx+col/2,cy-48,col,54,27],[cx+27,cy+36,54,54,27],[cx+27+27+34+48,cy+36,96,54,27]); }
+    else { const cw=(W-32-26)/2, cy=196; P.push([W/2,36,150,36,18],[16+cw/2,cy,cw,206,32],[W-16-cw/2,cy,cw,206,32],[W/2,352,Math.min(250,W-40),54,27],[W/2-66,436,54,54,27],[W/2+44,436,96,54,27]); }
+    P.push([W/2,this.H-46,Math.min(420,W-28),60,30]); this.pieces.forEach((o,i)=>{ const [x,y,w,h,r]=P[i]; Object.assign(o,{hx:x,hy:y,w,h,r,x,y,vx:0,vy:0}); o.el.style.width=w+'px'; o.el.style.height=h+'px'; });
+  }
+  labels() { // tab icons and words, as a picture the glass can bend
+    if (this.style!==3 || !this.gl) return; const o=this.pieces[6], c=document.createElement('canvas'), k=Math.max(this.dpr,2)*1.5; c.width=o.w*k; c.height=o.h*k; const x=c.getContext('2d'); x.scale(k,k); x.lineWidth=1.8; x.lineCap='round'; x.textAlign='center'; x.font='600 12px "Hanken Grotesk", system-ui, sans-serif';
+    const tw=o.w/TABS.length; TABS.forEach((t,i)=>{ const cx=tw*(i+.5), cy=20, arc=(r,a=0,b=7)=>{ x.beginPath(); x.arc(cx,cy+(i?1:0),r,a,b); x.stroke(); }, ln=(...p)=>{ x.beginPath(); for (let j=0;j<p.length;j+=2) x[j?'lineTo':'moveTo'](cx+p[j],cy+p[j+1]); x.stroke(); };
+      if (i===0) { arc(8.5); x.beginPath(); x.ellipse(cx,cy,3.7,8.5,0,0,7); x.stroke(); ln(-8.5,0,8.5,0); } if (i===1) { arc(7); ln(0,-3,0,1,3,3); ln(-9,-5,-5.5,-8.5); ln(9,-5,5.5,-8.5); } if (i===2) { arc(7.5); ln(0,1,3.5,-2.5); ln(-2.5,-9.5,2.5,-9.5); } if (i===3) { arc(8,-1.57,3.6); ln(0,1,-3.6,-2.6); }
+      x.fillText(t,cx,46); }); this.gl.activeTexture(this.gl.TEXTURE0); this.free(this.lab); this.lab=this.tex(0,0,false,c); this.dirty=Math.max(this.dirty,3); }
+  setBg() {
+    if (!this.gl || !this.W) return; const gl=this.gl, {W,H}=this, src=background(state.bg,W,H,this.dpr); this.free(this.bg,this.soft); this.bg=this.tex(0,0,false,src);
+    const w=Math.round(W/2), h=Math.round(H/2), px=[7,3,11,8,6][this.style], tmp=this.fbo(w,h,false); this.soft=this.fbo(w,h,false);
+    gl.useProgram(this.blur.p); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(this.blur.u.uTex,0); gl.uniform2f(this.blur.u.uSize,w,h); gl.viewport(0,0,w,h);
+    let from=this.bg; for (let i=0;i<2;i++) for (const [to,dx,dy] of [[tmp,px/W,0],[this.soft,0,px/H]]) { gl.bindTexture(gl.TEXTURE_2D,from); gl.bindFramebuffer(gl.FRAMEBUFFER,to.f); gl.uniform2f(this.blur.u.uDir,dx,dy); gl.drawArrays(gl.TRIANGLES,0,3); from=to.t; }
+    this.free(tmp); this.dirty=3; this.el.classList.toggle('light-ink', this.style<3);
+    if (this.style>2) { const k=10, c=document.createElement('canvas'); c.width=Math.ceil(W/k); c.height=Math.ceil(H/k); const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(src,0,0,c.width,c.height); const a=x.getImageData(0,0,c.width,c.height).data, d=new Float32Array(c.width*c.height); for (let i=0;i<d.length;i++) d[i]=(a[i*4]*.3+a[i*4+1]*.59+a[i*4+2]*.11)/255; this.map={d,w:c.width,h:c.height,k}; }
+  }
+  move(dt) { // springs, and a small show until someone takes over
+    const auto = !this.touched && !reduce; this.cycle += dt; const c = this.cycle % 5.2, up = auto && c>.7 && c<1.9;
+    
+    let fastest = 0, moving = false;
+    this.pieces.forEach((o,i) => {
+      let tx=o.hx, ty=o.hy, k=170, z=.52;
+      if (o.drag) { tx=o.drag.x-o.drag.dx; ty=o.drag.y-o.drag.dy; k=620; z=.8; }
+      else if (up) { if (i===4) tx+=26; if (i===2) { tx-=20; ty-=14; }  }
+      const m=28; tx=Math.max(m,Math.min(this.W-m,tx)); ty=Math.max(m,Math.min(this.H-m,ty));
+      for (let s=0;s<4;s++) { const h=dt/4; o.vx+=(k*(tx-o.x)-2*z*Math.sqrt(k)*o.vx)*h; o.vy+=(k*(ty-o.y)-2*z*Math.sqrt(k)*o.vy)*h; o.x+=o.vx*h; o.y+=o.vy*h; }
+      const v=Math.hypot(o.vx,o.vy); fastest=Math.max(fastest,v); if (v>.5||Math.hypot(tx-o.x,ty-o.y)>.1) moving=true;
+      if (this.style===3) { const w=o.drag?1:0; o.p+=(w-o.p)*(1-Math.exp(-dt*(w?16:7))); if (Math.abs(w-o.p)>.01) moving=true; }
+      o.el.style.transform=`translate(${(o.x-o.w/2).toFixed(2)}px,${(o.y-o.h/2).toFixed(2)}px) scale(${(1+o.p*.045).toFixed(4)})`;
+    });
+    if (this.style===2) this.flow(dt); if (this.style>2) this.adapt(dt);
+    if (this.style===4) { if (auto && c>2.2 && c<4) { const o=this.pieces[1], f=(c-2.2)/1.8; this.warm(o.x+(f-.5)*o.w*1.05,o.y+Math.sin(f*7)*34-20); } this.cold=Math.max((this.cold??0)-dt,0); if (this.cold>0) moving=true; }
+    if (this.style===3) { const o=this.pieces[6], L=this.lens, tw=(o.w-10)/TABS.length; if (auto) L.i=Math.floor(this.cycle/2.6)%TABS.length;
+      const tx=L.held!=null?Math.max(tw/2+5,Math.min(o.w-tw/2-5,L.held)):5+tw*(L.i+.5); if (!L.x) L.x=tx; for (let n=Math.ceil(dt/.006), h=dt/n; n--;) { L.v+=((L.held!=null?520:230)*(tx-L.x)-(L.held!=null?34:20)*L.v)*h; L.x+=L.v*h; } const far=Math.abs(tx-L.x)>3||Math.abs(L.v)>30, up=L.held!=null||far?1:0; L.lift+=(up-L.lift)*(1-Math.exp(-dt*(up?18:9))); if (up||L.lift>.01) moving=true; else L.lift=0; }
+    if (moving) this.dirty=240; return moving;
+  }
+  common(P,w,h) { const gl=this.gl,u=P.u; gl.useProgram(P.p); gl.viewport(0,0,w,h); gl.uniform2f(u.uRes,this.W,this.H); gl.uniform1i(u.uStyle,this.style); gl.uniform1f(u.uTime,this.t);
+    const box=[],rad=[],vel=[]; for (const o of this.pieces) { const sx=Math.min(Math.abs(o.vx)/5200,.13), sy=Math.min(Math.abs(o.vy)/5200,.13); const z=1+o.p*.045, hw=o.w/2*(1+sx-sy*.6)*z, hh=o.h/2*(1+sy-sx*.6)*z; box.push(o.x,o.y,hw,hh); rad.push(Math.min(o.r*(1+(sx+sy)*1.6),hw,hh)); vel.push(o.vx,o.vy); } if (this.pieces.length<N) { box.push(-9999,-9999,1,1); rad.push(1); vel.push(0,0); }
+    gl.uniform4fv(u.uBox,box); gl.uniform1fv(u.uRad,rad); if (u.uVel) gl.uniform2fv(u.uVel,vel); }
+  frame(dt, force) {
+    if (!this.gl || !this.W || (!this.visible && !force)) return;
+    if (!state.paused || this.pieces.some(o=>o.drag)) this.move(dt); if (!state.paused) if (this.dirty>0) this.t += dt;
+    if (!state.paused) this.rainOn(dt);
+    if (this.dirty<=0 && !force) return; this.dirty--;
+    const gl=this.gl; gl.activeTexture(gl.TEXTURE0); this.acc=Math.min(this.acc+dt,.05); const step=1/120; // fixed step, so speed does not depend on the display
+    while (this.acc>=step) { this.acc-=step; const u=this.sim.u; this.common(this.sim,this.sw,this.sh); gl.bindFramebuffer(gl.FRAMEBUFFER,this.b.f); gl.bindTexture(gl.TEXTURE_2D,this.a.t); gl.uniform1i(u.uPrev,0); gl.uniform2f(u.uSimRes,this.sw,this.sh); gl.uniform1f(u.uDt,step); gl.uniform1f(u.uDamp,RAIN[this.style].damp); gl.uniform1f(u.uC,RAIN[this.style].c);
+      gl.uniform4f(u.uHeat,...(this.heat||[0,0]),30,this.heat?.06:0); const d=new Float32Array(32); this.drops.splice(0,8).forEach((q,i)=>d.set(q,i*4)); gl.uniform4fv(u.uDrop,d); gl.drawArrays(gl.TRIANGLES,0,3); [this.a,this.b]=[this.b,this.a]; }
+    if (this.style===2) { const a=new Float32Array(this.beads.length*3); this.beads.forEach((b,i)=>a.set([b.o.x+b.x,b.o.y+b.y,b.r],i*3)); gl.useProgram(this.bead.p); gl.bindFramebuffer(gl.FRAMEBUFFER,this.bt.f); gl.viewport(0,0,this.bt.w,this.bt.h); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindVertexArray(this.points.v); gl.bindBuffer(gl.ARRAY_BUFFER,this.points.b); gl.bufferData(gl.ARRAY_BUFFER,a,gl.DYNAMIC_DRAW); gl.uniform2f(this.bead.u.uRes,this.W,this.H); gl.uniform1f(this.bead.u.uScale,1.5); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.drawArrays(gl.POINTS,0,this.beads.length); gl.disable(gl.BLEND); gl.bindVertexArray(this.tri.v); }
+    this.heat=null; this.common(this.draw,this.cv.width,this.cv.height); const u=this.draw.u; gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    [[this.bg,'uBg'],[this.soft.t,'uSoft'],[this.a.t,'uWave'],[this.bt?this.bt.t:this.none,'uBeads'],[this.lab||this.none,'uLabel']].forEach(([t,n],i)=>{ gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D,t); gl.uniform1i(u[n],i); });
+    gl.uniform2f(u.uSimRes,this.sw,this.sh); gl.uniform1f(u.uDpr,this.cv.width/this.W); { const f=k=>{ const a=this.pieces.map(o=>o[k]); while (a.length<N) a.push(0); return a; }; gl.uniform1fv(u.uPd,f('dk')); gl.uniform1fv(u.uPress,f('p')); const h=this.pieces.find(o=>o.p>.02), L=this.lens, b=this.pieces[6]; if (h&&h.drag) this.at=[h.drag.x,h.drag.y]; gl.uniform4f(u.uTouch,...(this.at||[0,0]),0,h?1:0);
+      if (b) gl.uniform4f(u.uLens,b.x-b.w/2+L.x,b.y,(b.w-10)/TABS.length/2+L.lift*7+Math.min(Math.abs(L.v)*.012,9)*L.lift,25+L.lift*9-Math.min(Math.abs(L.v)*.006,5)*L.lift); gl.uniform1f(u.uLift,L.lift); }
+    gl.uniform1f(u.uDark,state.bg==='night'?1:0); gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+}
+const stages = [...document.querySelectorAll('.stage')].map(e => new Stage(e));
+
+/* ---------- Clocks ---------- */
+const fmt = {}; function parts(tz) { fmt[tz] ??= new Intl.DateTimeFormat('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}); const o={}; for (const p of fmt[tz].formatToParts(new Date())) o[p.type]=p.value; return o; }
+function hours(tz) { const n=new Date(), f=z=>new Date(n.toLocaleString('en-US',{timeZone:z})); return Math.round((f(tz)-f('Europe/Rome'))/36e5); }
+function tick() { for (const s of stages) for (const o of s.pieces) {
+  if (o.cls==='barp') { const p=parts('Europe/Rome'); o.el.firstChild.textContent=`${p.hour}:${p.minute}`; }
+  if (o.tz) { const p=parts(o.tz), q=c=>o.el.querySelector(c); q('.time').textContent=`${p.hour}:${p.minute}`; q('.s').setAttribute('transform',`rotate(${p.second*6} 50 50)`); q('.m').setAttribute('transform',`rotate(${p.minute*6+p.second/10} 50 50)`); q('.h').setAttribute('transform',`rotate(${p.hour%12*30+p.minute/2} 50 50)`); if (o.tz!=='Europe/Rome') q('.cap').textContent=`+${hours(o.tz)} hours`; } } }
+tick(); setInterval(tick,1000);
+
+/* ---------- Page controls ---------- */
+document.querySelectorAll('[data-bg]').forEach(b => b.addEventListener('click', () => { state.bg=b.dataset.bg; document.querySelectorAll('[data-bg]').forEach(x=>x.setAttribute('aria-pressed',x===b)); stages.forEach(s=>s.setBg()); }));
+const pause = document.getElementById('pause'); pause.addEventListener('click', () => { state.paused=!state.paused; pause.textContent=state.paused?'Resume motion':'Pause motion'; pause.setAttribute('aria-pressed',state.paused); });
+const rain = document.getElementById('rainamt');
+const setRain = () => { state.rain=rain.value/100; stages.forEach(s=>s.dirty=Math.max(s.dirty,300)); };
+rain.addEventListener('input',setRain); setRain(); document.fonts?.load('600 12px "Hanken Grotesk"').then(()=>stages[3].labels());
+let last = 0; function loop(t) { const dt=Math.min((t-last)/1000,.05); last=t; for (const s of stages) s.frame(dt); requestAnimationFrame(loop); } requestAnimationFrame(t=>{ last=t; loop(t); });
+</script>
+</body>
+</html>

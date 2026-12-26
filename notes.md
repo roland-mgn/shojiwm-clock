@@ -28,10 +28,17 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L5 | Meniscus with sundial | Previewed live, waiting for a pick |
 | L6 | Fluted with prism | Previewed live, waiting for a pick |
 | L7 | Still water with caustics | Previewed live, waiting for a pick |
+| L8 | Slow drops on black water (from L4) | Previewed live, waiting for a pick |
+| L9 | Fine rain on clear glass (from L4) | Previewed live, waiting for a pick |
+| L10 | Drops on a fogged window (from L4) | Previewed live, waiting for a pick |
+| L11 | Liquid glass, Apple style | Previewed live, waiting for a pick |
+| L12 | Liquid ice | Previewed live, waiting for a pick |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
 
 L4 to L7 are a live WebGL preview: [the combinations page](docs/looks/2026-12-26-liquid-combinations.html) (download it and open it in a browser). They replace painted highlights with real refraction, and none has a constant border glow.
+
+L8 to L12 are a second live preview: [the rain, liquid glass and ice page](docs/looks/2026-12-26-rain-liquid-glass-ice.html). The page calls them A1, A2, A3, E and F.
 
 ### L0: Crystal Ice
 
@@ -169,6 +176,68 @@ Upright ribs 13 px wide, each shifting the background by up to 27 px either way.
 
 Clear glass that is flat until tapped. In place of a shadow, light lands 20 px right and 44 px below as moving lines (pattern size 150 px, speed 0.55), and answers the ripples. The light keeps drifting at rest.
 
+### L8 to L12: what they share
+
+Values are from the `DRAW` and `SIM` shaders, the `RAIN` list and the `Stage` class in the second page. Merging, springs, stretch, ripple steps, tap and radius are the same as L4 to L7. Light ink is `#ffffff`, secondary at 0.88. Dark ink is `#0b141c`, secondary at 0.84. `lit` runs from 0 to 1 as the background behind goes from brightness 0.45 to 1.
+
+| Token | L8 | L9 | L10 | L11 | L12 |
+|---|---|---|---|---|---|
+| Edge band | 16 px | 15 px | 14 px | 19 px | 24 px |
+| Edge bend | 42 px inward, `(1-t)^2.2` | 38 px inward, `(1-t)^2.2` | 34 px inward, `(1-t)^2.2` | rounded bevel, Snell's law at index 1.5, depth 34 px | same bevel as L11 |
+| Bend by ripples | 150 | 300 | 60 | 70 | 90 |
+| Ripple factor / damping per step | 0.20 / 0.988 | 0.30 / 0.966 | 0.30 / 0.950 | 0.30 / 0.970 | 0.24 / 0.985 |
+| Blur radius setting | 7 | 3 | 11 | 8 | 6 |
+| Drops a second at the default (slider 0.5) | 3.4 | 34 | 46 | none | none |
+| Drop width | 7 to 12 px | 2.8 to 4.4 px | 2.6 to 3.4 px | none | none |
+| Drop strength | 0.80 to 1.30 | 0.42 to 0.77 | 0.10 to 0.20 | none | none |
+
+Drops a second go up with the square of the slider.
+
+### L8: Slow drops on black water
+
+![L8 on a day and a night background](docs/looks/l8-slow-drops-black-water.jpg)
+
+Body `rgb(4,6,10)` at 0.50 edge to 0.83 centre, up to 0.08 more where `lit`. The slopes of a ring that face up mirror the sky at 0.72, down to 0.42 where `lit`. Away from the edge, brightness is capped at 0.36 so a ring never outshines the text. White ink.
+
+### L9: Fine rain on clear glass
+
+![L9 on a day and a night background](docs/looks/l9-fine-rain-clear-glass.jpg)
+
+Body `rgb(8,13,19)` at 0.20 edge to 0.34 centre, rising to 0.77 as the background brightness goes from 0.12 to 0.80. Red and blue shift by 46 on the ripples. Brightness capped at 0.38. White ink.
+
+### L10: Drops on a fogged window
+
+![L10 on a day and a night background](docs/looks/l10-drops-fogged-window.jpg)
+
+- **Mist:** the background blurred 0.7 to 1.0, with `rgb(14,19,26)` at 0.42 edge to 0.60 centre, up to 0.18 more where `lit`.
+- **Drops:** radius 1.5 to 5.7 px, at most 520. Each shows the background sharp and upside down (20 to 46 px away), darkened 0.30 to 0.66 as that background gets brighter, with a small highlight of 0.50.
+- **Movement:** drops that touch join, up to 11 px. Above 5.4 px they run down and leave drops of 1 to 2.3 px. Shaking a card slides them the other way.
+- White ink. The drops stay on the glass when the rain stops.
+
+### L11: Liquid glass, Apple style
+
+![L11 with the lens held on the tab bar, on a day and a night background](docs/looks/l11-liquid-glass-apple.jpg)
+
+- **Body:** `rgb(247,251,255)` or `rgb(15,20,28)`, at 0.20 edge to between 0.26 and 0.56 centre, more when the background fights the text. Colours split by 7% in the bevel.
+- **Light or dark:** each piece decides on its own. It turns dark below a brightness of 0.46 behind it and light above 0.54.
+- **Highlight:** a 1 px hairline on the two corners facing the light (0.62 top left, 0.34 bottom right). It turns with movement. No glow along the rest of the edge.
+- **Hold:** a held card grows by 4.5% and lights up under the pointer (0.20).
+- **Tab bar:** new here, World, Alarms, Stopwatch, Timers, 420 by 60 px. The selection is a flat pill (0.10) that lifts into a lens while dragged: 1.19 times larger inside, bevel depth 9 px. Lens spring, stiffness / damping: 520 / 34 held, 230 / 20 released.
+- Still at rest.
+
+### L12: Liquid ice
+
+![L12 with the Rome card melted, on a day and a night background](docs/looks/l12-liquid-ice.jpg)
+
+Smooth, wet ice with no cracks and no facets.
+
+- **Surface:** smooth gradient noise, pattern size 58 px, bends the background by 24 px per unit of slope. The outline wobbles by about 3 px either way, pattern size 42 px.
+- **Cold:** light through it is multiplied by `rgb(179,230,255)` at 0.35 to 0.80. Body `rgb(214,241,255)` at 0.20 to 0.42 on bright backgrounds, `rgb(18,43,64)` at 0.20 to 0.60 on dark ones. Light or dark is picked as in L11.
+- **Bubbles:** 1.1 to 2.9 px, in about a third of the 27 px cells.
+- **Frost:** matte patches, stronger toward the corners, 0.88 at most.
+- **Melting:** the pointer heats a spot 30 px wide. Frost and wisps clear, the blur drops by 70% and the body by 12%. Heat fades by 0.9968 a step, so it freezes back in a few seconds.
+- Still at rest.
+
 ### Readability in the preview
 
 Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA asks for 4.5 on normal text and 3 on large text such as the time. Bold is below that.
@@ -182,6 +251,8 @@ Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA a
 L2's numbers assume light or dark mode matches the wallpaper. When they don't match, it drops to about 3:1.
 
 L4 to L7, measured the same way on the day, night and app window backgrounds, with rain falling on L4, ripples on L7, and L5 and L6 at rest. The lowest value of any text was 5.7 (L4), 6.7 (L5), 5.5 (L6) and 5.6 (L7).
+
+L8 to L12, on the same three backgrounds, with rain falling on L8 to L10 at the default amount: 5.3 or better on L8 and L9, 5.7 on L10, 7.6 on L11 and 5.8 on L12. Freshly melted ice drops to 4.5 on L12. Rain is random, so L8 to L10 move a little between runs. L11's tab labels were checked by eye only.
 
 ## Layouts
 
@@ -209,6 +280,7 @@ L4 to L7, measured the same way on the day, night and app window backgrounds, wi
 Newest first.
 
 ### 26 December 2026
+- L8 to L12 added as a second live preview (pull request 3): three more versions of L4, an Apple-style liquid glass, and a liquid ice. All five were asked for.
 - L4 to L7 added as a live preview: four combinations of refraction styles. Rain was asked for. A style with a visible waterline in each card was turned down.
 - L2 and L3 turned down as they were.
 - Repository set up as a Rust project on AntiWebUI, with an empty window and no features. A draft of a first version was started and dropped before it was pushed, so there is nothing of it to restore.
