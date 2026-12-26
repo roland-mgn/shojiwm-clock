@@ -6,6 +6,7 @@ mod cities;
 mod controls;
 mod face;
 mod material;
+mod metrics;
 mod shoji;
 mod sidebar;
 mod store;
@@ -24,13 +25,25 @@ pub fn root() -> Div {
     ui::root()
 }
 
+/// How big the window opens. `SHOJIWM_CLOCK_SIZE=420x560` tries another size.
+fn size() -> (i32, i32) {
+    std::env::var("SHOJIWM_CLOCK_SIZE")
+        .ok()
+        .and_then(|s| {
+            let (w, h) = s.split_once('x')?;
+            Some((w.parse().ok()?, h.parse().ok()?))
+        })
+        .unwrap_or((1120, 800))
+}
+
 /// Opens the window and stays until it is closed.
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
-    App::new().app_id(shoji::APP_ID).run_shell(|| {
+    let size = size();
+    App::new().app_id(shoji::APP_ID).run_shell(move || {
         open_window(
             WindowOptions::new()
                 .title("Clock")
-                .size(1120, 800)
+                .size(size.0, size.1)
                 .background(Color::TRANSPARENT)
                 .decorations(DecorationMode::Client)
                 .top_level(),

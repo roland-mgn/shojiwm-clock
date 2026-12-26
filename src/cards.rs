@@ -1,26 +1,25 @@
-//! The city clocks: solid cards in a grid that scrolls under the controls, and under the world
-//! view while that is open.
+//! The city clocks: solid cards in a grid that scrolls under the controls.
 
-use crate::bar;
 use crate::cities::City;
-use crate::controls::{icon, press};
+use crate::controls::{icon, press, ringed};
 use crate::face::face;
 use crate::material::Flow;
 use crate::theme::Palette;
 use crate::time::read;
-use crate::ui::{Ui, corner_of_main, has};
-use crate::world;
+use crate::metrics::{CONTROL, TEXT, TOOLBAR};
+use crate::sidebar::move_window;
+use crate::ui::{Ui, corners, has, rounded};
 use anti_webui::prelude::*;
 use anti_webui_symbols_outlined as icons;
 
-const MARGIN: f32 = 24.0;
 const GAP: f32 = 16.0;
 const NARROWEST: f32 = 232.0;
-/// How far the list goes on under the world view.
-const UNDER: f32 = 40.0;
+/// Where the first row starts.
+const ABOVE: f32 = TOOLBAR + 8.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Grid {
+    margin: f32,
     columns: usize,
     width: f32,
     disc: f32,
@@ -29,11 +28,13 @@ struct Grid {
 
 impl Grid {
     fn new(room: f32) -> Self {
-        let inner = (room - 2.0 * MARGIN).max(NARROWEST);
+        let margin = if room < 400.0 { 12.0 } else { 20.0 };
+        let inner = (room - 2.0 * margin).max(120.0);
         let columns = ((inner + GAP) / (NARROWEST + GAP)).floor().max(1.0);
         let width = (inner - GAP * (columns - 1.0)) / columns;
-        let disc = (width * 0.64).clamp(120.0, 176.0).round();
+        let disc = (width * 0.64).clamp(80.0, 176.0).round();
         Self {
+            margin,
             columns: columns as usize,
             width,
             disc,
@@ -44,14 +45,14 @@ impl Grid {
     fn at(&self, n: usize) -> (f32, f32) {
         let (column, row) = (n % self.columns, n / self.columns);
         (
-            MARGIN + column as f32 * (self.width + GAP),
+            self.margin + column as f32 * (self.width + GAP),
             row as f32 * (self.height + GAP),
         )
     }
 
     /// Which place the middle of a card at this corner is over.
     fn place(&self, (x, y): (f32, f32), count: usize) -> usize {
-        let column = ((x - MARGIN + self.width * 0.5) / (self.width + GAP)).floor();
+        let column = ((x - self.margin + self.width * 0.5) / (self.width + GAP)).floor();
         let row = ((y + self.height * 0.5) / (self.height + GAP)).floor();
         let column = column.clamp(0.0, (self.columns - 1) as f32) as usize;
         (row.max(0.0) as usize * self.columns + column).min(count.saturating_sub(1))
@@ -75,36 +76,27 @@ static VEIL: Shader<VeilParams> = Shader::new("veil", include_str!("shaders/veil
 
 pub fn cards(ui: Ui) -> Div {
     let grid = memo(move || Grid::new(ui.main_goal().0));
-    // Room for the controls above the first row, or for the edge of the world view.
-    let above = move || {
-        let open = ui.lead.get();
-        (bar::BOTTOM + 24.0) * (1.0 - open) + (UNDER + 16.0) * open
-    };
-    let top = move || {
-        let open = ui.lead.get();
-        (world::goal(ui.main())[3] - UNDER).max(0.0) * open
-    };
     let list = div()
         .absolute()
         .left(0.0)
-        .right(0.0)
+        .top(0.0)
         .bottom(0.0)
         .overflow_y_scroll()
         // The main section's own corners don't reach what scrolls in here.
         .scrollbar_color(Color::TRANSPARENT)
-        .dyn_style(move |s| s.top(top()).rounded_b(corner_of_main(ui)))
+        .dyn_style(move |s| rounded(s, corners(ui)).w(ui.main().0))
         .child(
             div()
                 .relative()
-                .w_full()
                 .dyn_style(move |s| {
-                    s.h(above() + grid.get().tall(ui.cities.get().len()) + 40.0)
+                    let tall = grid.get().tall(ui.cities.get().len());
+                    s.w(ui.main().0).h(ABOVE + tall + 24.0 + ui.floor())
                 })
                 .child(
                     for_each(
                         move || ui.cities.get(),
                         |c| std::ptr::from_ref(*c) as usize,
-                        move |c| card(ui, c, grid, above),
+                        move |c| card(ui, c, grid),
                     )
                     .enter(|s| s.opacity(0.0_f32).scale(0.86_f32))
                     .exit(|s| s.opacity(0.0_f32).scale(0.86_f32))
@@ -114,14 +106,11 @@ pub fn cards(ui: Ui) -> Div {
 
     let veil = move |up: bool, tall: f32| {
         shader(move || {
-            let strength = if up { 1.0 } else { 1.0 - ui.lead.get().min(1.0) };
-            (strength > 0.0).then(|| {
-                VEIL.params(VeilParams {
-                    color: ui.pal.get().ground,
-                    hold: if up { 0.1 } else { 0.42 },
-                    strength: if up { 0.94 } else { 0.9 * strength },
-                    up: if up { 1.0 } else { 0.0 },
-                })
+            VEIL.params(VeilParams {
+                color: ui.pal.get().ground,
+                hold: if up { 0.1 } else { 0.42 },
+                strength: if up { 0.94 } else { 0.9 },
+                up: if up { 1.0 } else { 0.0 },
             })
         })
         .absolute()
@@ -131,31 +120,20 @@ pub fn cards(ui: Ui) -> Div {
         .pointer_events_none()
     };
 
-    // The world view and the cards have the same colour: a gap stays between them.
-    let below = shader(move || {
-        (ui.lead.get() > 0.0).then(|| {
-            VEIL.params(VeilParams {
-                color: ui.pal.get().ground,
-                hold: (UNDER + 4.0) / (UNDER + 16.0),
-                strength: ui.lead.get().min(1.0),
-                up: 0.0,
-            })
-        })
-    })
-    .absolute()
-    .left(0.0)
-    .right(0.0)
-    .h(UNDER + 16.0)
-    .pointer_events_none()
-    .dyn_style(move |s| s.top(top()));
-
     div()
         .absolute()
         .inset(0.0)
+        // Under the open world view there is nothing to see or to reach.
+        .dyn_style(move |s| {
+            if ui.world.get() && ui.lead.get().min(ui.trail.get()) > 0.999 {
+                s.hidden()
+            } else {
+                s
+            }
+        })
         .child(list)
-        .child(veil(false, bar::BOTTOM + 22.0).top(0.0))
-        .child(below)
-        .child(veil(true, 72.0).bottom(0.0))
+        .child(veil(false, TOOLBAR + 18.0).top(0.0))
+        .child(veil(true, 56.0).bottom(0.0))
         // Over the cards, the window moves by its top edge.
         .child(
             div()
@@ -163,12 +141,8 @@ pub fn cards(ui: Ui) -> Div {
                 .left(0.0)
                 .right(0.0)
                 .top(0.0)
-                .h(bar::BOTTOM + 12.0)
-                .on_pointer_down(|e| match e.button {
-                    Some(PointerButton::Primary) if e.click_count == 2 => toggle_window_maximized(),
-                    Some(PointerButton::Primary) => start_window_move(),
-                    _ => {}
-                }),
+                .h(TOOLBAR)
+                .on_pointer_down(move_window),
         )
         .child(show(
             move || ui.cities.get().is_empty() && !ui.world.get(),
@@ -180,7 +154,9 @@ pub fn cards(ui: Ui) -> Div {
                     .flex_col()
                     .items_center()
                     .justify_center()
-                    .gap(8.0_f32)
+                    .gap(6.0_f32)
+                    .px(24.0_f32)
+                    .dyn_style(move |s| s.pb(ui.floor()))
                     .pointer_events_none()
                     .child(
                         text("No cities yet")
@@ -189,14 +165,15 @@ pub fn cards(ui: Ui) -> Div {
                     )
                     .child(
                         text("Search for one above, then press Enter to add it.")
-                            .text_size(15.0_f32)
+                            .text_size(TEXT)
+                            .text_align(TextAlign::Center)
                             .dyn_style(move |s| s.text_color(ui.pal.get().muted)),
                     )
             },
         ))
 }
 
-fn card(ui: Ui, c: &'static City, grid: Memo<Grid>, above: impl Fn() -> f32 + Copy + 'static) -> Div {
+fn card(ui: Ui, c: &'static City, grid: Memo<Grid>) -> Div {
     let index = memo(move || ui.cities.get().iter().position(|l| std::ptr::eq(*l, c)));
     let picked = memo(move || has(&ui.picked.get(), c));
     let held = signal(false);
@@ -240,8 +217,7 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grid>, above: impl Fn() -> f32 + Co
     let from = std::cell::Cell::new((0.0, 0.0));
 
     let look = move |p: &Palette| {
-        let busy = ui.editing.get() || ui.world.get();
-        if picked.get() || held.get() || (busy && i.hovered()) {
+        if picked.get() || held.get() || (ui.editing.get() && i.hovered()) {
             p.raised
         } else {
             p.card
@@ -258,7 +234,7 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grid>, above: impl Fn() -> f32 + Co
             let ((x, y), g, t) = (place.get(), grid.get(), lift.get());
             let p = ui.pal.get();
             s.left(x)
-                .top(y + above())
+                .top(y + ABOVE)
                 .w(width.get())
                 .h(g.height)
                 .pt(22.0_f32)
@@ -319,8 +295,6 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grid>, above: impl Fn() -> f32 + Co
         .on_click(move |_| {
             if ui.editing.get_untracked() {
                 ui.pick(c);
-            } else if ui.world.get_untracked() {
-                ui.camera.go(c);
             }
         })
         .on_grab(move |e| {
@@ -357,15 +331,13 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grid>, above: impl Fn() -> f32 + Co
     body.on_focus_visible(move |v| ring.set(v))
         .focusable()
         .dyn_style(move |s| {
-            let s = if ui.editing.get() || ui.world.get() {
+            let s = if ui.editing.get() {
                 s.cursor(CursorIcon::Pointer)
             } else {
                 s
             };
             if ring.get() {
-                s.outline(2.0_f32)
-                    .outline_offset(2.0_f32)
-                    .outline_color(ui.pal.get().accent)
+                ringed(s, ui)
             } else {
                 s
             }
@@ -380,10 +352,10 @@ fn mark(ui: Ui, picked: Memo<bool>) -> Div {
     );
     div()
         .absolute()
-        .top(18.0)
-        .right(18.0)
-        .size(28.0)
-        .rounded(14.0_f32)
+        .top(12.0)
+        .right(12.0)
+        .size(24.0)
+        .rounded(12.0_f32)
         .border(2.0_f32)
         .flex()
         .items_center()
@@ -401,7 +373,7 @@ fn mark(ui: Ui, picked: Memo<bool>) -> Div {
                 .border_color(p.muted.mix(p.accent, k))
                 .text_color(p.ground)
         })
-        .child(icon(icons::CHECK, 18.0).dyn_style(move |s| {
+        .child(icon(icons::CHECK, 16.0).dyn_style(move |s| {
             let k = on.get();
             s.opacity(k.clamp(0.0, 1.0)).scale(0.5 + 0.5 * k)
         }))
@@ -417,9 +389,9 @@ pub fn undo(ui: Ui) -> Show {
         move || ui.deleted.get().is_some(),
         move || {
             let b = div()
-                .h(32.0)
-                .px(14.0_f32)
-                .rounded(16.0_f32)
+                .h(28.0)
+                .px(12.0_f32)
+                .rounded(14.0_f32)
                 .flex()
                 .items_center()
                 .font_weight(FontWeight::SEMIBOLD)
@@ -434,20 +406,21 @@ pub fn undo(ui: Ui) -> Show {
                 .absolute()
                 .left(0.0)
                 .right(0.0)
-                .bottom(24.0)
+                .dyn_style(move |s| s.bottom(16.0 + ui.floor()))
                 .flex()
                 .justify_center()
                 .pointer_events_none()
                 .child(
                     div()
-                        .h(48.0)
-                        .pl(20.0_f32)
-                        .pr(8.0_f32)
-                        .rounded(24.0_f32)
+                        .h(CONTROL)
+                        .pl(16.0_f32)
+                        .pr(4.0_f32)
+                        .rounded(CONTROL * 0.5)
                         .flex()
                         .items_center()
-                        .gap(16.0_f32)
-                        .text_size(14.0_f32)
+                        .gap(12.0_f32)
+                        .whitespace_nowrap()
+                        .text_size(TEXT)
                         .font_weight(FontWeight::MEDIUM)
                         .pointer_events_auto()
                         .shadow(BoxShadow {
@@ -477,19 +450,20 @@ mod tests {
 
     #[test]
     fn fills_the_section() {
-        for room in [480, 640, 872, 1040, 1700] {
+        for room in [200, 280, 360, 480, 640, 900, 1120, 1700] {
             let g = Grid::new(room as f32);
             let right = g.at(g.columns - 1).0 + g.width;
-            assert!((right - (room as f32 - MARGIN)).abs() < 0.1, "{room} {g:?}");
-            assert!(g.width >= NARROWEST - 0.1);
+            assert!((right - (room as f32 - g.margin)).abs() < 0.1, "{room} {g:?}");
+            assert!(g.columns == 1 || g.width >= NARROWEST - 0.1);
+            assert!(g.disc <= g.width);
         }
         // The window opens with three, as in the sketch.
-        assert_eq!(Grid::new(872.0).columns, 3);
+        assert_eq!(Grid::new(900.0).columns, 3);
     }
 
     #[test]
     fn a_card_belongs_where_its_middle_is() {
-        let g = Grid::new(872.0);
+        let g = Grid::new(900.0);
         for n in 0..9 {
             let (x, y) = g.at(n);
             assert_eq!(g.place((x, y), 9), n);

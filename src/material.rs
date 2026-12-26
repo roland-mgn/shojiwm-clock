@@ -24,6 +24,8 @@ pub struct Glass {
     pub roundness: f32,
     pub softness: f32,
     pub highlight: f32,
+    /// The fine line along the edge. 100 is as Apple has it. The materials page doesn't have it.
+    pub border: f32,
     pub flow: f32,
     pub merge_distance: f32,
 }
@@ -132,10 +134,28 @@ impl Flow {
     pub fn held(self) -> Spring {
         Spring::from_ratio(lerp(1500.0, 700.0, self.0), 0.88)
     }
+    /// How loose it all is: 1 is a flow of 21, which these movements were first made for.
+    pub fn loose(self) -> f32 {
+        (self.0 / 0.21).min(1.5)
+    }
+    /// What is left behind when something moves on.
+    pub fn tail(self) -> Spring {
+        Spring::from_ratio(lerp(460.0, 260.0, self.loose()), 1.0)
+    }
+    /// How a piece leaves another: quickly, landing softly (the curve of bea4dev's island demo).
+    pub fn split(self) -> Transition {
+        let ms = lerp(420.0, 1000.0, self.loose());
+        Transition::ms(ms as u64).cubic_bezier(0.1, 0.9, 0.2, 1.0)
+    }
+    /// The world view opens: the edges that go away from the button, and those next to it. At a
+    /// flow of 21 it is the motion of the live activities in shoji-bar-4 (`feel` in `liquid.rs`).
+    pub fn lead(self) -> Spring {
+        Spring::from_ratio(lerp(420.0, 260.0, self.loose()), lerp(1.0, 0.80, self.loose()))
+    }
+    pub fn trail(self) -> Spring {
+        Spring::from_ratio(lerp(380.0, 170.0, self.loose()), lerp(1.0, 0.92, self.loose()))
+    }
 }
-
-/// How a piece leaves another: quickly, landing softly (the curve of bea4dev's island demo).
-pub const SPLIT: Transition = Transition::ms(1000).cubic_bezier(0.1, 0.9, 0.2, 1.0);
 
 impl Default for Materials {
     fn default() -> Self {
@@ -211,6 +231,7 @@ impl Glass {
             "roundness" => &mut self.roundness,
             "softness" => &mut self.softness,
             "highlight" => &mut self.highlight,
+            "border" => &mut self.border,
             "flow" => &mut self.flow,
             "merge distance" => &mut self.merge_distance,
             _ => return None,
@@ -288,7 +309,8 @@ mod tests {
         let m = Materials::default();
         assert_eq!(m.water.refraction, 49.0);
         assert_eq!(m.water.refraction_width, 9.0);
-        assert_eq!(m.water.merge_distance, 40.0);
+        assert_eq!(m.water.merge_distance, 10.0);
+        assert_eq!(m.water.border, 100.0);
         assert_eq!(m.frosted.grain, 21.0);
         assert_eq!(m.frosted.system_colour, 20.0);
         assert_eq!(m.flat.dark_shade, 30.0);
@@ -312,8 +334,10 @@ mod tests {
         let m = Materials::default();
         assert!((m.water.rim() - 12.32).abs() < 0.01);
         assert!((m.water.radius() - 32.0).abs() < 0.01);
+        // The corners of a window in macOS 27.
+        assert!((m.frosted.radius() - 20.0).abs() < 0.01);
         assert!((m.frosted.sigma() - 8.4).abs() < 0.01);
-        assert!((m.flat.radius() - 46.0).abs() < 0.01);
+        assert!((m.flat.radius() - 20.0).abs() < 0.01);
         let bytes = |c: [f32; 3]| c.map(|v| (v * 255.0).round() as u8);
         assert_eq!(bytes(dark(m.flat.dark_shade)), [0x1c, 0x1e, 0x24]);
         assert_eq!(bytes(light(m.flat.light_shade)), [0xf6, 0xf6, 0xf7]);

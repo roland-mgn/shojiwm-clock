@@ -4,7 +4,8 @@
 //! Its buttons and its search bar are water glass, which bends what is behind it in the window.
 
 use crate::cities::City;
-use crate::material::{Flow, Hue, Materials, SPLIT};
+use crate::material::{Flow, Hue, Materials};
+use crate::metrics::{INSET, NARROW, SIDEBAR, TABS, TEXT};
 use crate::shoji::{Frost, News, Shoji};
 use crate::theme::{Palette, Scheme, colour};
 use crate::world::Camera;
@@ -13,9 +14,6 @@ use anti_webui::prelude::*;
 use std::time::Duration;
 
 pub const FONT: &str = "Roboto Flex";
-pub const SIDE: f32 = 248.0;
-/// The sidebar when it is folded: room for the window buttons and an icon.
-pub const RAIL: f32 = 80.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Section {
@@ -63,9 +61,15 @@ pub struct Ui {
 
     pub size: Signal<(f32, f32)>,
     pub section: Signal<Section>,
-    pub folded: Signal<bool>,
+    /// The sidebar is wanted: it is there where the window has room for it.
+    pub shown: Signal<bool>,
     /// How wide the sidebar is now.
     pub side: Animated<f32>,
+    /// The window has no room for the sidebar next to the main section. There it is a bar at the
+    /// bottom, which can't be put away.
+    pub narrow: Memo<bool>,
+    /// How far that bar has come up, 0 to 1.
+    pub low: Animated<f32>,
 
     pub now: Signal<jiff::Timestamp>,
     /// Changes once a minute.
@@ -99,22 +103,6 @@ pub struct Ui {
     pub visiting: Signal<Option<&'static City>>,
 }
 
-/// The motion of the world view: that of the live activities in shoji-bar-4 (`feel` in its
-/// `liquid.rs`), so both open and close alike.
-mod feel {
-    use anti_webui::prelude::Spring;
-
-    pub fn lead() -> Spring {
-        Spring::from_ratio(260.0, 0.80)
-    }
-    pub fn trail() -> Spring {
-        Spring::from_ratio(170.0, 0.92)
-    }
-    pub fn home() -> Spring {
-        Spring::from_ratio(620.0, 1.0)
-    }
-}
-
 impl Ui {
     fn new() -> Self {
         let mats = signal(Materials::load());
@@ -128,15 +116,20 @@ impl Ui {
         let cities = store::load();
         let look_at = cities.first().map_or((30.0, 10.0), |c| (c.lat, c.lon));
         let turn = turn_of(now.get_untracked());
+        let size = signal((0.0, 0.0));
+        // Not before the window has a size.
+        let narrow = memo(move || (1.0..NARROW).contains(&size.get().0));
         Self {
             mats,
             scheme,
             pal,
             glass: signal(false),
-            size: signal((0.0, 0.0)),
+            size,
             section: signal(Section::Timezones),
-            folded: signal(false),
-            side: animated(SIDE),
+            shown: signal(true),
+            side: animated(SIDEBAR),
+            narrow,
+            low: animated(0.0),
             now,
             minute: memo(move || now.get().as_second().div_euclid(60)),
             second: animated(turn),
@@ -163,21 +156,40 @@ impl Ui {
         ((w - self.side.get()).max(1.0), h)
     }
 
+    /// How much of the height of the main section the bar at the bottom is over.
+    pub fn floor(&self) -> f32 {
+        (TABS + INSET) * self.low.get().clamp(0.0, 1.0)
+    }
+
     /// The size the main section is going to have when nothing moves any more.
     pub fn main_goal(&self) -> (f32, f32) {
         let (w, h) = self.size.get();
-        let side = if self.folded.get() { RAIL } else { SIDE };
-        ((w - side).max(1.0), h)
+        ((w - if self.beside() { SIDEBAR } else { 0.0 }).max(1.0), h)
+    }
+
+    /// How far the sidebar has gone away, 0 to 1.
+    pub fn away(&self) -> f32 {
+        (1.0 - self.side.get() / SIDEBAR).clamp(0.0, 1.0)
+    }
+
+    pub fn flow(&self) -> Flow {
+        Flow::of(self.mats.get_untracked().water.flow)
     }
 
     pub fn home(&self) -> Spring {
-        Flow::of(self.mats.get_untracked().water.flow).home()
+        self.flow().home()
     }
 
-    pub fn fold(&self, folded: bool) {
-        self.folded.set(folded);
-        let to = if folded { RAIL } else { SIDE };
-        self.side.spring_to(to, self.home());
+    /// Whether the sidebar is there, or on its way.
+    pub fn beside(&self) -> bool {
+        self.shown.get() && !self.narrow.get()
+    }
+
+    /// Shows the sidebar or puts it away. As a bar at the bottom it stays.
+    pub fn toggle_sidebar(&self) {
+        if !untrack(|| self.narrow.get()) {
+            self.shown.update(|s| *s = !*s);
+        }
     }
 
     pub fn add(&self, c: &'static City) {
@@ -197,8 +209,12 @@ impl Ui {
             return;
         }
         self.editing.set(on);
-        self.split.to(if on { 1.0 } else { 0.0 }, SPLIT);
-        if !on {
+        self.split
+            .to(if on { 1.0 } else { 0.0 }, self.flow().split());
+        // Cities are picked in the list, which the world view is over.
+        if on {
+            self.open_world(false);
+        } else {
             self.picked.set(Vec::new());
         }
     }
@@ -254,13 +270,18 @@ impl Ui {
     }
 
     pub fn open_world(&self, open: bool) {
+        if self.world.get_untracked() == open {
+            return;
+        }
         self.world.set(open);
         if open {
-            self.lead.spring_to(1.0, feel::lead());
-            self.trail.spring_to(1.0, feel::trail());
+            self.edit(false);
+            self.lead.spring_to(1.0, self.flow().lead());
+            self.trail.spring_to(1.0, self.flow().trail());
         } else {
-            self.lead.spring_to(0.0, feel::home());
-            self.trail.spring_to(0.0, feel::home());
+            let home = Spring::from_ratio(620.0, 1.0);
+            self.lead.spring_to(0.0, home);
+            self.trail.spring_to(0.0, home);
             self.visiting.set(None);
         }
     }
@@ -332,21 +353,26 @@ fn frost(ui: Ui) {
         News::Gone => ui.glass.set(false),
         News::Scheme(s) => ui.scheme.set(s),
     });
-    // It unfolds at once and folds once the sidebar has: the main section covers the rest, so the
+    // It is there at once and goes once the sidebar has: the main section covers the rest, so the
     // two never have to meet in the same frame.
-    let wide = signal(SIDE);
+    let wide = signal(SIDEBAR);
     effect(move || {
-        if ui.folded.get() {
-            set_timeout(Duration::from_millis(900), move || wide.set(RAIL));
+        if ui.beside() {
+            wide.set(SIDEBAR);
         } else {
-            wide.set(SIDE);
+            set_timeout(Duration::from_millis(700), move || {
+                if !untrack(|| ui.beside()) {
+                    wide.set(0.0);
+                }
+            });
         }
     });
     effect(move || {
         let m = ui.mats.get();
         let radius = corner(ui);
         shoji.show(&Frost {
-            width: wide.get() + radius.max(24.0) + 12.0,
+            // It goes on a little under the main section.
+            width: wide.get() + 24.0,
             radius,
             glass: m.frosted,
             hue: match m.hue {
@@ -367,57 +393,19 @@ pub fn corner(ui: Ui) -> f32 {
     }
 }
 
-#[derive(ShaderParams, Clone, Copy)]
-struct FlatParams {
-    sheet: [f32; 4],
-    head: [f32; 4],
-    tail: [f32; 4],
-    /// The corner of the sheet, the corner of the tab, how far they reach for each other, and how
-    /// far the tab reaches for its tail.
-    shape: [f32; 4],
-    feather: f32,
-    color: Color,
+/// The corners of the main section, on the left and on the right. The left ones are those of the
+/// window once the sidebar is gone.
+pub fn corners(ui: Ui) -> (f32, f32) {
+    let r = corner(ui);
+    ((r - ui.side.get()).max(0.0), r)
 }
 
-static FLAT: Shader<FlatParams> = Shader::new("flat", include_str!("shaders/flat.wgsl"));
-
-/// The left edge of the main section, run together with the selected part of the sidebar.
-fn sheet(ui: Ui, tab: sidebar::Tab) -> Div {
-    const PAST: f32 = 90.0;
-    shader(move || {
-        let (w, h) = ui.size.get();
-        let side = ui.side.get();
-        let flat = ui.mats.get().flat;
-        let (head, tail) = tab.pieces(side);
-        FLAT.params(FlatParams {
-            // It goes on to the right, under the main section.
-            sheet: [side + w, h * 0.5, w, h * 0.5],
-            head,
-            tail,
-            shape: [
-                corner_of_main(ui),
-                sidebar::ITEM * 0.5,
-                flat.merge_distance * 0.7,
-                18.0,
-            ],
-            feather: flat.feather(),
-            color: ui.pal.get().ground,
-        })
-    })
-    .absolute()
-    .left(0.0)
-    .top(0.0)
-    .h_full()
-    .pointer_events_none()
-    .dyn_style(move |s| s.w(ui.side.get() + PAST))
-}
-
-pub fn corner_of_main(ui: Ui) -> f32 {
-    if window_fullscreen() {
-        0.0
-    } else {
-        ui.mats.get().flat.radius()
-    }
+pub fn rounded(mut s: Style, (left, right): (f32, f32)) -> Style {
+    s.radius_top_left = Some(left);
+    s.radius_bottom_left = Some(left);
+    s.radius_top_right = Some(right);
+    s.radius_bottom_right = Some(right);
+    s
 }
 
 fn main_section(ui: Ui) -> Div {
@@ -425,11 +413,11 @@ fn main_section(ui: Ui) -> Div {
         .absolute()
         .top(0.0)
         .bottom(0.0)
-        .right(0.0)
         .overflow_hidden()
         .dyn_style(move |s| {
-            s.left(ui.side.get())
-                .rounded(corner_of_main(ui))
+            rounded(s, corners(ui))
+                .left(ui.side.get())
+                .w(ui.main().0)
                 .bg(ui.pal.get().ground)
         })
         .child(show(
@@ -460,21 +448,20 @@ fn not_yet(ui: Ui) -> Div {
         .flex_col()
         .items_center()
         .justify_center()
-        .gap(8.0_f32)
-        .on_pointer_down(|e| {
-            if e.button == Some(PointerButton::Primary) {
-                start_window_move();
-            }
-        })
+        .gap(6.0_f32)
+        .px(24.0_f32)
+        .dyn_style(move |s| s.pb(ui.floor()))
+        .on_pointer_down(sidebar::move_window)
         .child(
             text(move || ui.section.get().name())
-                .text_size(28.0_f32)
+                .text_size(22.0_f32)
                 .font_weight(FontWeight::SEMIBOLD)
                 .font_axis(b"wdth", 112.0),
         )
         .child(
             text("Not built yet. Timezones and the world view work.")
-                .text_size(15.0_f32)
+                .text_size(TEXT)
+                .text_align(TextAlign::Center)
                 .dyn_style(move |s| s.text_color(ui.pal.get().muted)),
         )
 }
@@ -490,7 +477,26 @@ pub fn root() -> Div {
             set_timeout(Duration::from_secs(8), move || ui.deleted.set(None));
         }
     });
-    let tab = sidebar::Tab::new(ui);
+    // The sidebar goes to the bottom when the window gets too narrow for it, and comes back with
+    // the room. A window that opens narrow has it there from the start.
+    let open = memo(move || ui.size.get().0 >= 1.0);
+    let settled = std::cell::Cell::new(false);
+    effect(move || {
+        let side = if ui.beside() { SIDEBAR } else { 0.0 };
+        let low = if ui.narrow.get() { 1.0 } else { 0.0 };
+        if !open.get() {
+            return;
+        }
+        if settled.replace(true) {
+            // Neither looks in again once it is away.
+            let way = Spring::from_ratio(420.0, 1.0);
+            ui.side.spring_to(side, way);
+            ui.low.spring_to(low, way);
+        } else {
+            ui.side.set(side);
+            ui.low.set(low);
+        }
+    });
     div()
         .relative()
         .size_full()
@@ -510,7 +516,9 @@ pub fn root() -> Div {
                         return;
                     }
                 }
-                Key::Character(c) if ctrl && c == "b" => ui.fold(!ui.folded.get_untracked()),
+                Key::Character(c) if ctrl && c == "b" => {
+                    ui.toggle_sidebar();
+                },
                 _ => return,
             }
             e.prevent_default();
@@ -518,18 +526,38 @@ pub fn root() -> Div {
         // Without ShojiWM's glass the sidebar is a plain tint.
         .child(div().absolute().top(0.0).bottom(0.0).left(0.0).dyn_style(move |s| {
             // On all of the screen there is nothing behind it to see.
-            if ui.glass.get() && !window_fullscreen() {
+            if (ui.glass.get() && !window_fullscreen()) || ui.side.get() < 0.5 {
                 return s.hidden();
             }
             let p = ui.pal.get();
             let tint = colour(p.pale, 1.0)
                 .mix(Color::WHITE, 0.62)
                 .mix(colour(p.deep, 1.0).mix(p.night, 0.78), p.dark);
-            s.w(ui.side.get() + 80.0)
+            s.w(SIDEBAR + 24.0)
                 .rounded(corner(ui))
                 .bg(tint.with_alpha(0.93))
         }))
-        .child(sheet(ui, tab))
-        .child(main_section(ui))
         .child(sidebar::sidebar(ui))
+        .child(main_section(ui))
+        .child(sidebar::tabs(ui))
+        .child(sidebar::chrome(ui))
+        .child(edge(ui))
+}
+
+/// The fine line inside the edge of the window.
+fn edge(ui: Ui) -> Div {
+    div()
+        .absolute()
+        .inset(0.0)
+        .border(0.5_f32)
+        .pointer_events_none()
+        .dyn_style(move |s| {
+            if window_fullscreen() {
+                return s.hidden();
+            }
+            let (p, much) = (ui.pal.get(), ui.mats.get().frosted.border / 100.0);
+            let line = rgba(0x0000001a).mix(rgba(0xffffff24), p.dark);
+            s.rounded(corner(ui))
+                .border_color(line.with_alpha(line.a * much))
+        })
 }

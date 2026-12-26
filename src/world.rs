@@ -4,10 +4,10 @@
 use crate::bar;
 use crate::cities::City;
 use crate::controls::{PIECES, icon, press, water};
-use crate::material::{Flow, SPLIT};
+use crate::metrics::{CONTROL, INSET, TEXT, TOOLBAR};
 use crate::theme::{self, ink_on};
 use crate::time::{read, sun, sun_height};
-use crate::ui::{Ui, corner_of_main, has};
+use crate::ui::{Ui, corners, has, rounded};
 use anti_webui::core::svg::measure_text;
 use anti_webui::gpu::{GpuFrame, GpuInit, GpuPaint, gpu_canvas, wgpu};
 use anti_webui::prelude::*;
@@ -60,7 +60,7 @@ impl View {
         if k >= 0.5 && p.0.hypot(p.1) > 1.0 / k {
             return None;
         }
-        let phi = (p.1 * k).clamp(-1.0, 1.0).asin() / k;
+        let phi = ((p.1 * k).clamp(-1.0, 1.0).asin() / k).clamp(-FRAC_PI_2, FRAC_PI_2);
         let lam = (p.0 * k / (phi * k).cos().max(1e-4)).clamp(-1.0, 1.0).asin() / k;
         let d = (phi.cos() * lam.sin(), phi.sin(), phi.cos() * lam.cos());
         let (s, c) = self.tilt.sin_cos();
@@ -72,6 +72,9 @@ impl View {
         ))
     }
 }
+
+/// How the Earth turns to something.
+const TURN: Transition = Transition::ms(1000).cubic_bezier(0.1, 0.9, 0.2, 1.0);
 
 /// What the globe is turned to and how close it is.
 #[derive(Clone, Copy)]
@@ -101,8 +104,8 @@ impl Camera {
         self.hold();
         let from = self.lon.get_untracked();
         let way = (c.lon.to_radians() - from + PI).rem_euclid(TAU) - PI;
-        self.lon.to(from + way, SPLIT);
-        self.lat.to(c.lat.to_radians().clamp(-1.2, 1.2), SPLIT);
+        self.lon.to(from + way, TURN);
+        self.lat.to(c.lat.to_radians().clamp(-1.2, 1.2), TURN);
     }
 
     fn hold(&self) -> u32 {
@@ -146,46 +149,43 @@ impl Camera {
     }
 }
 
-/// Where the world view belongs in a main section of this size: left, top, right, bottom. It
-/// leaves room for the clocks below it where the window is tall enough for both.
-pub fn goal((w, h): (f32, f32)) -> [f32; 4] {
-    const EDGE: f32 = 12.0;
-    let below = if h >= 640.0 {
-        (h * 0.3).max(220.0)
-    } else {
-        EDGE
-    };
-    [EDGE, EDGE, w - EDGE, h - below]
+/// Where the edges of the world view are now: left, top, right, bottom. It comes out of the globe
+/// button at `from` and ends up over all of a main section of this size: the edges that go away
+/// from the button lead and the ones next to it let go later, so it stretches first.
+pub fn edges(from: [f32; 4], (w, h): (f32, f32), lead: f32, trail: f32) -> [f32; 4] {
+    let go = |n: usize, to: f32, t: f32| from[n] + (to - from[n]) * t;
+    [go(0, 0.0, trail), go(1, 0.0, trail), go(2, w, lead), go(3, h, lead)]
 }
 
-/// Where its edges are now. It comes out of the globe button: the edges that go away from it lead
-/// and the ones next to it let go later, so it stretches first.
-pub fn edges(goal: [f32; 4], lead: f32, trail: f32) -> [f32; 4] {
-    let from = bar::GLOBE;
-    let go = |n: usize, t: f32| from[n] + (goal[n] - from[n]) * t;
-    [go(0, trail), go(1, trail), go(2, lead), go(3, lead)]
-}
+/// The flat map is at least this much of the height of the world view.
+const TALL: f32 = 0.76;
 
-/// The view for a world view of this size. `out` is how far the Earth has come out of the globe
-/// button, from 0 to 1.
-fn view((w, h): (f32, f32), camera: &Camera, out: f32) -> View {
+/// The view for a world view of this size, of which the bar at the bottom covers `floor`. `out` is
+/// how far the Earth has come out of the globe button, from 0 to 1.
+fn view((w, h): (f32, f32), floor: f32, button: [f32; 4], camera: &Camera, out: f32) -> View {
+    // The Earth goes on under that bar, but what there is to see is above it.
+    let h = (h - floor).max(1.0);
     let k = camera.curl.get();
     let zoom = camera.zoom.get();
-    // The ball is between the controls and the bottom edge. The map fills all of it from side to
-    // side, so the whole world is there at once.
-    let (top, bottom) = (bar::BOTTOM + 14.0 - 12.0, 24.0);
+    // The ball is between the controls and the bottom edge. The map goes from side to side, so the
+    // whole world is there at once.
+    let (top, bottom) = (TOOLBAR + 8.0, 16.0);
     let room = (h - top - bottom).max(60.0);
-    let ball = (w * 0.5 - 24.0).min(room * 0.5).max(30.0);
-    let flat = w / TAU;
+    let ball = (w * 0.5 - 16.0).min(room * 0.5).max(30.0);
+    // In a window too tall for that it is taller, and goes on past its sides instead: dragging it
+    // brings those in.
+    let flat = (w / TAU).max(h * TALL / PI);
     let scale = (flat + (ball - flat) * k) * zoom;
     let lat = camera.lat.get();
     // The flat map isn't turned but moved up and down, as far as it reaches past the edges.
     let past = ((PI * scale - h) * 0.5 / scale).max(0.0);
     let shift = lat.clamp(-past, past) * scale;
-    let middle = (h * 0.5 + shift) * (1.0 - k) + (top + room * 0.5) * k;
+    // Of what is still left over, more goes to the sea in the north, which is behind the controls.
+    let spare = (h - PI * scale).max(0.0);
+    let middle = (h * 0.5 + spare * 0.2 + shift) * (1.0 - k) + (top + room * 0.5) * k;
     let from = (
-        (bar::GLOBE[0] + bar::GLOBE[2]) * 0.5 - 12.0,
-        (bar::GLOBE[1] + bar::GLOBE[3]) * 0.5 - 12.0,
+        (button[0] + button[2]) * 0.5,
+        (button[1] + button[3]) * 0.5,
     );
     View {
         centre: (
@@ -365,8 +365,10 @@ struct Pin {
 }
 
 const CHIP: f32 = 28.0;
-/// Names stay below the controls, which end here in the world view.
-const CLEAR: f32 = bar::BOTTOM - 12.0 + 4.0;
+/// Names stay below the controls.
+const CLEAR: f32 = TOOLBAR;
+/// The switch between the globe and the map: how wide each part is.
+const PART: f32 = 78.0;
 
 /// Places the names so that none covers another or a dot. The first cities choose first, and a
 /// name with no room left stays away until there is some.
@@ -383,6 +385,9 @@ fn pin(view: &View, room: (f32, f32), cities: &[(&City, f32)]) -> Vec<Pin> {
         .filter(|s| s.2 > 0.1)
         .map(|s| (s.0 - 6.0, s.1 - 6.0, 12.0, 12.0))
         .collect();
+    // The switch in the corner is over the names.
+    let low = room.1 - INSET - CONTROL;
+    taken.push((INSET, low, 2.0 * PART, CONTROL));
     spots
         .iter()
         .zip(cities)
@@ -435,15 +440,12 @@ struct Scene {
 
 impl Scene {
     fn new(ui: Ui) -> Self {
-        let size = memo(move || {
-            let g = goal(ui.main());
-            (g[2] - g[0], g[3] - g[1])
-        });
+        let size = memo(move || ui.main());
         let out = memo(move || ui.lead.get().clamp(0.0, 1.0));
         Self {
             size,
             out,
-            view: memo(move || view(size.get(), &ui.camera, out.get())),
+            view: memo(move || view(size.get(), ui.floor(), bar::globe(ui), &ui.camera, out.get())),
             sun: memo(move || {
                 ui.minute.get();
                 sun(ui.now.get_untracked())
@@ -459,7 +461,7 @@ impl Scene {
             let (column, row) = ((i % 6) as f32, (i / 6) as f32);
             let at = (x + w * (column + 0.5) / 6.0, y + h * (row + 0.5) / 2.0);
             sum += match v.ground(at.0, at.1) {
-                None => ink_on(p.card),
+                None => ink_on(p.ground),
                 Some((lat, lon)) => {
                     let t = ((sun_height(s, lat, lon) + 0.1045) / 0.09).clamp(0.0, 1.0);
                     ink_on(p.night_sea.mix(p.day_sea, t))
@@ -478,8 +480,7 @@ pub fn ink(ui: Ui, at: impl Fn() -> [f32; 4] + 'static) -> Animated<f32> {
     follow(
         move || {
             let light = if ui.world.get() {
-                let [x, y, w, h] = at();
-                let l = scene.light(ui, [x - 12.0, y - 12.0, w, h]);
+                let l = scene.light(ui, at());
                 // It doesn't go back and forth while the terminator passes.
                 if l < 0.4 || (l < 0.54 && last.get()) { 1.0 } else { 0.0 }
             } else if ui.scheme.get().dark {
@@ -501,22 +502,24 @@ pub fn panel(ui: Ui) -> Show {
         move || {
             let scene = Scene::new(ui);
             let at = memo(move || {
-                edges(goal(ui.main()), ui.lead.get(), ui.trail.get())
+                edges(bar::globe(ui), ui.main(), ui.lead.get(), ui.trail.get())
             });
             div()
                 .absolute()
                 .overflow_hidden()
                 .on_pointer_down(|e| e.stop_propagation())
                 .dyn_style(move |s| {
-                    let [l, t, r, b] = at.get();
+                    let [l, t, r, d] = at.get();
                     let open = scene.out.get();
-                    let round = (corner_of_main(ui) - 12.0).max(18.0);
-                    s.left(l)
+                    // From the round button to the corners of the window.
+                    let ((a, b), from) = (corners(ui), CONTROL * 0.5);
+                    let go = |to: f32| from + (to - from) * open;
+                    rounded(s, (go(a), go(b)))
+                        .left(l)
                         .top(t)
                         .w((r - l).max(1.0))
-                        .h((b - t).max(1.0))
-                        .rounded(24.0 + (round - 24.0) * open)
-                        .bg(ui.pal.get().card)
+                        .h((d - t).max(1.0))
+                        .bg(ui.pal.get().ground)
                 })
                 // What is in it stays where it is going to be, and is uncovered.
                 .child(
@@ -524,7 +527,7 @@ pub fn panel(ui: Ui) -> Show {
                         .absolute()
                         .dyn_style(move |s| {
                             let ([l, t, _, _], (w, h)) = (at.get(), scene.size.get());
-                            s.left(12.0 - l).top(12.0 - t).w(w).h(h)
+                            s.left(-l).top(-t).w(w).h(h)
                         })
                         .child(world(ui, scene))
                         .child(switch(ui, scene)),
@@ -535,14 +538,16 @@ pub fn panel(ui: Ui) -> Show {
 
 /// Changes between the ball and the flat map.
 fn switch(ui: Ui, scene: Scene) -> Div {
-    const W: f32 = 92.0;
-    const H: f32 = 44.0;
+    const W: f32 = PART;
+    const H: f32 = CONTROL;
     const PAD: f32 = 28.0;
+    /// Between the glass and the solid part in it.
+    const IN: f32 = 3.0;
     let camera = ui.camera;
     let map = signal(camera.curl.get_untracked() < 0.5);
     let light = ink(ui, move || {
         let (_, h) = scene.size.get();
-        [12.0 + 14.0, 12.0 + h - 14.0 - H, 2.0 * W, H]
+        [INSET, h - ui.floor() - INSET - H, 2.0 * W, H]
     });
     let at = follow(move || if map.get() { 1.0 } else { 0.0 }, ui.home());
     let part = move |is_map: bool, symbol: &'static Symbol, name: &'static str| {
@@ -553,8 +558,8 @@ fn switch(ui: Ui, scene: Scene) -> Div {
             .flex()
             .items_center()
             .justify_center()
-            .gap(6.0_f32)
-            .text_size(14.0_f32)
+            .gap(5.0_f32)
+            .text_size(TEXT)
             .font_weight(FontWeight::SEMIBOLD)
             .dyn_style(move |s| {
                 // The solid part has the colour of what is written on the glass, so what is
@@ -563,7 +568,7 @@ fn switch(ui: Ui, scene: Scene) -> Div {
                 let (glass, solid) = (light.get(), 1.0 - light.get());
                 s.text_color(theme::ink(glass + (solid - glass) * t.clamp(0.0, 1.0)))
             })
-            .child(icon(symbol, 20.0))
+            .child(icon(symbol, 18.0))
             .child(name)
             .access(move |a| {
                 a.role(Role::Radio)
@@ -573,7 +578,7 @@ fn switch(ui: Ui, scene: Scene) -> Div {
             .on_click(move |_| {
                 map.set(is_map);
                 camera.hold();
-                camera.zoom.to(1.0, SPLIT);
+                camera.zoom.to(1.0, TURN);
                 camera.curl.to(
                     if is_map { 0.0 } else { 1.0 },
                     Transition::ms(1100).cubic_bezier(0.6, 0.0, 0.2, 1.0),
@@ -583,12 +588,14 @@ fn switch(ui: Ui, scene: Scene) -> Div {
     };
     div()
         .absolute()
-        .left(14.0 - PAD)
-        .bottom(14.0 - PAD)
+        .left(INSET - PAD)
         .w(2.0 * W + 2.0 * PAD)
         .h(H + 2.0 * PAD)
         .pointer_events_none()
-        .dyn_style(move |s| s.opacity(scene.out.get().powi(4)))
+        .dyn_style(move |s| {
+            s.bottom(ui.floor() + INSET - PAD)
+                .opacity(scene.out.get().powi(4))
+        })
         .child(
             water(ui, move || {
                 let mut pieces = [[0.0; 4]; PIECES];
@@ -601,12 +608,12 @@ fn switch(ui: Ui, scene: Scene) -> Div {
         .child(
             div()
                 .absolute()
-                .top(PAD + 4.0)
-                .w(W - 8.0)
-                .h(H - 8.0)
-                .rounded(H * 0.5 - 4.0)
+                .top(PAD + IN)
+                .w(W - 2.0 * IN)
+                .h(H - 2.0 * IN)
+                .rounded(H * 0.5 - IN)
                 .dyn_style(move |s| {
-                    s.left(PAD + 4.0 + W * at.get()).bg(theme::ink(light.get()))
+                    s.left(PAD + IN + W * at.get()).bg(theme::ink(light.get()))
                 }),
         )
         .child(
@@ -651,7 +658,8 @@ fn world(ui: Ui, scene: Scene) -> Div {
     let pins = memo(move || {
         let list = shown.get();
         let with: Vec<(&City, f32)> = list.iter().copied().zip(widths.get()).collect();
-        pin(&at.get(), scene.size.get(), &with)
+        let (w, h) = scene.size.get();
+        pin(&at.get(), (w, h - ui.floor()), &with)
     });
 
     let earth = gpu_canvas::<Earth>(move || {
@@ -701,7 +709,7 @@ fn world(ui: Ui, scene: Scene) -> Div {
             let by = |x: f32, y: f32| {
                 camera.hold();
                 let s = untrack(|| at.get()).scale;
-                let home = Flow::of(ui.mats.get_untracked().water.flow).home();
+                let home = ui.home();
                 camera.lon.spring_to(camera.lon.get_untracked() + x / s, home);
                 camera.lat.spring_to(
                     (camera.lat.get_untracked() + y / s).clamp(-1.35, 1.35),
@@ -803,7 +811,7 @@ fn world(ui: Ui, scene: Scene) -> Div {
                         .top(m.at.1)
                         .w(width.get().unwrap_or(80.0))
                         .opacity(m.name * out.get().powi(3))
-                        .bg(if hover.hovered() { p.card } else { p.ground })
+                        .bg(if hover.hovered() { p.raised } else { p.card })
                         .text_color(p.ink)
                 })
                 .child(text(c.name).font_weight(FontWeight::SEMIBOLD))

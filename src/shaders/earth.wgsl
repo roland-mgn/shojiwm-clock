@@ -46,7 +46,8 @@ fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
     let cover = clamp(inside + 0.5, 0.0, 1.0);
 
     // Back to the ground.
-    let phi = asin(row) / k;
+    // Past the poles the flat map goes on as it is there: sea in the north, ice in the south.
+    let phi = clamp(asin(row) / k, -PI * 0.5, PI * 0.5);
     let lam = asin(clamp(p.x * k / max(cos(phi * k), 1e-4), -1.0, 1.0)) / k;
     let v = vec3<f32>(cos(phi) * sin(lam), sin(phi), cos(phi) * cos(lam));
     let c = cos(u.tilt);
