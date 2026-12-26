@@ -6,9 +6,9 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 
 | | Current |
 |---|---|
-| Look | Three materials the app mixes: L19 (water glass), L20 (frosted glass) and L21 (flat colour). Values of 26 December, which may still change. |
-| Layout | S1, sketch only |
-| Features | None built |
+| Look | L22: frosted sidebar (L20), solid main section (L21), water glass buttons and search bar (L19). Values of 26 December, which may still change. |
+| Layout | S2, built |
+| Features | F1 (Timezones), F6 (World view) and F7 (Edit) are built. F2 to F5 are in the sidebar and not built. |
 
 ## How to go back
 
@@ -39,9 +39,10 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L16 | Lens, Clear, no border (from L13) | Previewed live, not picked. Replaced by L19 to L21. |
 | L17 | Lens, Satin, no border (from L14) | Tuned to refraction 35, refraction width 18, colour split 27, frost 0, tint 0, flow 21, which became the start of L19. Replaced by L19 to L21. |
 | L18 | Lens, Tinted, no border (from L15) | Previewed live, not picked. Replaced by L19 to L21. |
-| L19 | Water glass (from L17) | Current, for controls. Tuned live, not in the app yet. |
-| L20 | Frosted glass | Current, for panels. Tuned live, not in the app yet. |
-| L21 | Flat colour | Current, for the selected part. Tuned live, not in the app yet. |
+| L19 | Water glass (from L17) | Current, for the buttons and the search bar (L22) |
+| L20 | Frosted glass | Current, for the sidebar (L22) |
+| L21 | Flat colour | Current, for the main section and everything solid in it (L22) |
+| L22 | Materials by area | Current, built (pull request 5) |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
 
@@ -420,6 +421,56 @@ Each picture shows morning in dark mode, morning in light mode, night in dark mo
 
 ![L21 on four backgrounds](docs/looks/l21-flat-colour.jpg)
 
+### L22: materials by area
+
+Built in pull request 5, with the glass of the sidebar in [roland-mgn/Linux](https://github.com/roland-mgn/Linux) (`shojiwm/.config/shojiwm/src/clock-glass.tsx`). It replaces the mix of the materials page, where every panel was frosted glass.
+
+![The clock in the dark theme](docs/app/2026-12-26-timezones-dark.jpg)
+![The clock in the light theme](docs/app/2026-12-26-timezones-light.jpg)
+
+**Which material goes where**
+
+- The sidebar is frosted glass (L20). ShojiWM draws it behind the window, as only the compositor sees the desktop.
+- The main section, the city cards, the search results and the world view are solid (L21). The selected section in the sidebar is a piece of the main section that reaches into the glass.
+- The globe button, the search bar, Edit and its three parts, and the Globe and Map switch are water glass (L19). The app draws it over its own content.
+
+The values are those of L19 to L21, unchanged. They come with the app in `assets/materials.txt`, in the format that "Copy values" on the materials page gives. A file at `~/.config/shojiwm-clock/materials.txt` replaces them, and the open window follows it within two seconds.
+
+**Shades of the flat colour**, from its dark shade 30 and light shade 10
+
+| | Shade, dark | Dark | Shade, light | Light |
+|---|---|---|---|---|
+| Main section | 30 | `#1c1e24` | 10 | `#f6f6f7` |
+| Cards and world view | 30 + 15 | `#2a2d36` | 10 + 14 | `#e9e9ec` |
+| Hovered or picked card | 30 + 27 | `#353944` | 10 + 26 | `#dfdfe2` |
+| Words | | `#f4f4f7` | | `#15161a` |
+| Quieter words | | `#b0b2bb` | | `#5a5b63` |
+| Disc where it is day | | `#f6f6f7` | | `#ffffff` |
+| Disc where it is night | 30 x 0.42 | `#0c0d0f` | 30 | `#1c1e24` |
+| Sea, day and night | | `#d7d7dc`, `#0c0d0f` | | `#dddde1`, `#1c1e24` |
+| Land, day and night | | `#fbfbfc`, `#2d303a` | | `#ffffff`, `#343843` |
+
+The accent is the pale tone of the system colour in the dark theme and the deep one in the light theme (violet: `#d0bcff` and `#6750a4`). Corners: 46 px for the window, the main section and the cards.
+
+**What was adjusted for the app**
+
+- Water glass over a solid colour would not show, so it catches a little light: 8.5% towards white in the dark theme, 55% in the light one, less where the glass is already filled in.
+- It is filled in by up to 55% where the words need it (36% on the materials page), because the map behind it can be black and white at once.
+- Words on it are light or dark by what is behind each control, not by the theme. That matters over the map only.
+- Its shadow is 11% (light) to 26% (dark) black, 6 px down, gone after 22 px.
+- The search bar and Edit don't merge with each other. Edit's own parts do while they split.
+- The glass of the sidebar has no border and no focus ring. ShojiWM's shadow still shows the focus.
+
+**Readability**, words of the sidebar against the glass right next to them, inside ShojiWM, lowest of four places
+
+| Wallpaper | Dark | Light |
+|---|---|---|
+| Morning | 4.9:1 | 12.9:1 |
+| Night | 10.6:1 | 7.7:1 |
+| App window (white) | 5.0:1 | 12.0:1 |
+
+Not measured: speed on a real graphics card. All of this ran on a computer without one. While nothing moves the app draws nothing, apart from the drop that marks the seconds (0.26 s of movement each second).
+
 ### Readability in the preview
 
 Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA asks for 4.5 on normal text and 3 on large text such as the time. Bold is below that.
@@ -444,6 +495,11 @@ L19 to L21 at rest with the values above, on the morning, night and app window b
 
 ## Layouts
 
+| ID | Name | State |
+|---|---|---|
+| S1 | First window sketch | Replaced by S2 |
+| S2 | First built window | Current, built (pull request 5) |
+
 ### S1: first window sketch (25 December 2026)
 
 ![Hand-drawn window with a sidebar and a grid of glass clock cards](docs/sketches/s1-window.jpeg)
@@ -453,21 +509,68 @@ L19 to L21 at rest with the values above, on the morning, night and app window b
 - Top bar: a round button, a centred search field, Edit.
 - A scrolling grid, three columns wide, of glass cards with an analog clock and a city name, fading at the bottom edge.
 
+### S2: first built window (26 December 2026)
+
+S1 as an app (pull request 5). The pictures are under L22, F6 and F7. Lengths are logical pixels.
+
+- **Window:** opens at 1120 x 800. It has its own title bar: drag it by the sidebar or the top of the main section, double click to maximize.
+- **Sidebar:** 248 wide, folded 80 (the button next to the window buttons, or Ctrl+B). Rows of 44, 50 apart, the first at 96 (136 folded). Window buttons of 12.5 as in ShojiWM's frames, their middle at 44.
+- **Round button:** a globe, not a plus. It opens the world view (F6). S1 left open what it was, and the demo window of the materials page had a plus there by mistake.
+- **Top bar:** 48 high at 20 from the top, 24 from the sides. Globe button 48, search bar up to 400 in the middle, Edit 76.
+- **Cards:** at least 232 wide, as many columns as fit, 16 apart, 24 from the sides. Three columns at the size it opens with. The clock is 64% of the card's width, between 120 and 176. Under it the city (18 px, 600), its time and how far ahead or behind it is (14 px).
+- **Clocks:** a light disc where it is day and a dark one where it is night. No numerals. Hands that run into each other like drops, and a drop on the rim for the seconds.
+- **Font:** Roboto Flex, which comes with the app.
+
+Chosen by Claude and not confirmed yet: the light and dark discs, and the drop for the seconds.
+
 ## Features
 
 | ID | Feature | State |
 |---|---|---|
-| F1 | Timezones | Planned |
+| F1 | Timezones | Built (pull request 5) |
 | F2 | Alarm | Planned |
 | F3 | Stopwatch | Planned |
 | F4 | Timer | Planned |
 | F5 | Pomodoro | Planned |
+| F6 | World view | Built (pull request 5) |
+| F7 | Edit: End, Select all, Delete | Built (pull request 5) |
+
+### F1: Timezones
+
+- The city of this computer's time zone comes first, then New York, London, Tokyo, Sydney and São Paulo. The list is kept in `~/.local/state/shojiwm-clock/cities.json`.
+- Search finds 6258 cities by name, with or without accents, or by country. "paris, fr" narrows it down. Names that start with what was typed come first and the biggest cities first, but a city of exactly that name counts 20 times its size. Arrow keys and Enter pick one of the six that show.
+- Times follow the system's time zone data, including summer time.
+
+### F6: World view
+
+![The globe, open over the saved cities](docs/app/2026-12-26-world-globe-dark.jpg)
+![The flat map in the light theme](docs/app/2026-12-26-world-map-light.jpg)
+
+- It grows out of the globe button from the top down, 12 from the edges. The search bar and Edit stay on top of it. In a main section at least 640 high it leaves 30% (at least 220) at the bottom, where the saved cities still scroll. In a lower one it takes everything.
+- The globe button turns into the close button. Escape closes it too.
+- **Movement:** that of the Live Activities (`feel` in `src/liquid.rs` of shoji-bar-4, branch `feat/live-activities`). Right and bottom edges on a spring of 260 with ratio 0.80, left and top on 170 with 0.92, closing on 620 with 1.0.
+- **Globe and Map:** a switch in the bottom left corner. The ball unrolls into the flat map in 1.1 s, `cubic-bezier(.6, 0, .2, 1)`.
+- Drag to turn, with some momentum. Scroll or pinch to zoom, up to 8 times. A click on a saved city turns the map to it. A city that was searched for shows up on the map, with a plus to keep it.
+- Day and night are where they are at that moment, with twilight between the sun at 0.8 and 6 degrees below the horizon. Names never cover each other.
+- Coasts and cities come from Natural Earth (public domain), made with `tools/make_data.py`.
+
+**Asked for and dropped the same day, never built:** a bar at the bottom of the world view to close it, like the bar of the Live Activities. The close button replaced it.
+
+### F7: Edit
+
+![Edit split in three, with two cities picked](docs/app/2026-12-26-edit-dark.jpg)
+
+- Edit (76 wide) splits like a drop into Select all (120), Delete (112) and End (72), 12 apart, in 1 s with `cubic-bezier(.1, .9, .2, 1)`. End is where Edit was.
+- Clicking cards picks them, Delete removes them. Cards can be dragged into another order while editing.
+- Undo is there for 8 seconds after deleting. It wasn't asked for.
+- Later: picking cities on the map as well.
 
 ## Change log
 
 Newest first.
 
 ### 26 December 2026
+- First version of the app (pull request 5): L22 puts each material in its place, S2 replaces S1, and F1, F6 and F7 are built. Asked for on the way: the globe button instead of a plus, two kinds of map, a solid main section with a frosted sidebar and water glass controls only, the world view that opens from its button, a close button in place of a bar at the bottom, and Edit in three parts.
 - L19 to L21 replace L16 to L18: three materials instead of one look, first shown with their start values and then tuned (pull request 4).
 - L16 to L18 replace L13 to L15: no border, refraction as the layer behind, and an even frost on top across the whole piece (pull request 3).
 - L3 (Lens) picked as the direction, with less glow on the borders, a tidier look and more liquid movement without ripples. L13 to L15 added as three refinements (pull request 3). L4 to L12 not picked.
@@ -486,7 +589,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (L4, S2, F6).
+1. Give it the next free ID (L23, S3, F8).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.

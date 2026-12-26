@@ -1,0 +1,50 @@
+// A clock. The hours are drops on the rim, and the seconds are one more drop that hops from one
+// second to the next and runs into the hours it meets. Lengths are parts of the radius.
+
+const TAU: f32 = 6.2831853;
+
+fn blend(a: f32, b: f32, k: f32) -> f32 {
+    let h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
+}
+
+fn along(turn: f32) -> vec2<f32> {
+    let a = turn * TAU;
+    return vec2<f32>(sin(a), -cos(a));
+}
+
+fn capsule(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>, ra: f32, rb: f32) -> f32 {
+    let v = b - a;
+    let h = clamp(dot(p - a, v) / max(dot(v, v), 1e-6), 0.0, 1.0);
+    return length(p - a - v * h) - mix(ra, rb, h);
+}
+
+fn paint(f: Frag) -> vec4<f32> {
+    let r = f32(aw_box.size.x) * 0.5;
+    let p = (f.px - vec2<f32>(r)) / r;
+    let e = f.pixel / r;
+    let disc = clamp(0.5 - (length(p) - 1.0 + e * 0.5) / e, 0.0, 1.0);
+    if (disc <= 0.0) { return vec4<f32>(0.0); }
+
+    // The nearest hour, bigger for 12, 3, 6 and 9.
+    let hour = round(atan2(p.x, -p.y) / TAU * 12.0);
+    let quarter = abs(hour - 3.0 * round(hour / 3.0)) < 0.5;
+    let hours = length(p - along(hour / 12.0) * 0.83) - select(0.021, 0.036, quarter);
+
+    var hands = capsule(p, along(params.hour) * -0.02, along(params.hour) * 0.45, 0.058, 0.044);
+    hands = blend(hands, capsule(p, along(params.minute) * -0.02, along(params.minute) * 0.69, 0.044, 0.032), 0.07);
+    let ink = clamp(0.5 - min(hours, hands) / e, 0.0, 1.0);
+    var c = mix(params.face.rgb, params.ink.rgb, ink);
+
+    if (params.show_second > 0.5) {
+        let head = along(params.second) * 0.83;
+        let tail = along(params.second_tail) * 0.83;
+        let own = capsule(p, tail, head, 0.034, 0.05);
+        // Hours it touches join it, and take its colour as they do.
+        let drop = blend(own, hours, 0.075);
+        let share = smoothstep(0.075, -0.02, own);
+        let wet = clamp(0.5 - drop / e, 0.0, 1.0);
+        c = mix(c, params.accent.rgb, wet * max(share, clamp(0.5 - own / e, 0.0, 1.0)));
+    }
+    return vec4<f32>(c, 1.0) * disc;
+}
