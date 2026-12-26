@@ -6,7 +6,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 
 | | Current |
 |---|---|
-| Look | L3 (Lens) picked on 26 December, to be refined. L16, L17 and L18 are the current refinements, waiting for a pick. |
+| Look | Three materials the app mixes: L19 (water glass), L20 (frosted glass) and L21 (flat colour). Values of 26 December, which may still change. |
 | Layout | S1, sketch only |
 | Features | None built |
 
@@ -36,9 +36,12 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L13 | Lens, Clear (from L3) | Previewed live. The border was not liked. Replaced by L16. |
 | L14 | Lens, Satin (from L3) | Previewed live. The border was not liked. Replaced by L17. |
 | L15 | Lens, Tinted (from L3) | Previewed live. The border was not liked. Replaced by L18. |
-| L16 | Lens, Clear, no border (from L13) | Previewed live, waiting for a pick |
-| L17 | Lens, Satin, no border (from L14) | Previewed live, waiting for a pick |
-| L18 | Lens, Tinted, no border (from L15) | Previewed live, waiting for a pick |
+| L16 | Lens, Clear, no border (from L13) | Previewed live, not picked. Replaced by L19 to L21. |
+| L17 | Lens, Satin, no border (from L14) | Tuned to refraction 35, refraction width 18, colour split 27, frost 0, tint 0, flow 21, which became the start of L19. Replaced by L19 to L21. |
+| L18 | Lens, Tinted, no border (from L15) | Previewed live, not picked. Replaced by L19 to L21. |
+| L19 | Water glass (from L17) | Current, for controls. Tuned live, not in the app yet. |
+| L20 | Frosted glass | Current, for panels. Tuned live, not in the app yet. |
+| L21 | Flat colour | Current, for the selected part. Tuned live, not in the app yet. |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
 
@@ -49,6 +52,8 @@ L8 to L12 are a second live preview: [the rain, liquid glass and ice page](docs/
 L13 to L15 are a third live preview, with sliders to fine tune each one: [the Lens page](docs/looks/2026-12-26-lens-three-ways.html).
 
 L16 to L18 are the same page after the border was removed: [the borderless Lens page](docs/looks/2026-12-26-lens-borderless.html).
+
+L19 to L21 are a fourth live preview, with a tab of sliders per material: [the materials page](docs/looks/2026-12-26-glass-materials.html). It opens with the values below.
 
 ### L0: Crystal Ice
 
@@ -346,6 +351,75 @@ Drawn in three steps:
 
 ![L18 in the morning and at night](docs/looks/l18-lens-tinted-borderless.jpg)
 
+### L19 to L21: three materials
+
+Asked for: a water glass, a more frosted glass with some noise inside, and a liquid flat colour, which the UI mixes.
+
+- One material per piece, never one inside another. Frosted glass is for panels, water glass for controls, flat colour for the selected part.
+- The system colour shows most in frosted glass and only as a hint in water glass. Flat colour ignores it and has one dark and one light shade, by theme.
+- Water glass picks dark or light text from what is behind it. The other two follow the theme.
+- Nothing is redrawn while the pieces are still. If looks and smoothness conflict, smoothness wins.
+
+The lens is adapted from [ShojiWM](https://github.com/bea4dev/ShojiWM)'s `island-refract.frag` (MIT, copyright 2026 bea4dev). Its licence is in the page's source. Two things differ: the shapes are computed instead of read from a mask, and the bend may be longer than the edge is wide. ShojiWM caps it there, which would cut L19 from 47.9 to 12.3 px.
+
+Slider values from 0 to 100. "Start" is what the page first opened with, "now" is after tuning:
+
+| Slider | L19 start | L19 now | L20 start | L20 now | L21 start | L21 now |
+|---|---|---|---|---|---|---|
+| Refraction | 35 | **49** | 15 | **12** | | |
+| Refraction width | 18 | **9** | 40 | **50** | | |
+| Colour split | 27 | **25** | 0 | **0** | | |
+| Frost | 0 | **3** | 60 | **35** | | |
+| Grain | | | 25 | **21** | | |
+| System colour | 4 | **3** | 35 | **20** | | |
+| Dark shade | | | | | 15 | **30** |
+| Light shade | | | | | 10 | **10** |
+| Roundness | 60 | **40** | 60 | **60** | 60 | **60** |
+| Softness | 20 | **20** | 30 | **42** | 0 | **0** |
+| Highlight | 0 | **7** | 0 | **8** | | |
+| Flow | 21 | **21** | 21 | **21** | 21 | **21** |
+| Merge distance | 40 | **40** | 40 | **40** | 40 | **40** |
+
+The system colour is violet: `#6750a4` deep, `#d0bcff` pale.
+
+What a slider value `v` means, in CSS pixels:
+
+| Slider | Meaning | L19 now | L20 now | L21 now |
+|---|---|---|---|---|
+| Refraction | longest bend, `v/100 * 0.575 * min(170, 2.3 * half the short side)`, less on pieces thinner than the edge | 47.9 on a 232 by 248 card, 20.7 on a 64 px button | 11.7 on the card | |
+| Refraction width | `8 + 0.48 * v` | 12.3 | 32 | |
+| Colour split | red and blue moved `0.041 * v` each way | 1.0 | 0 | |
+| Frost | blur (standard deviation) `0.24 * v`, mixed in gradually below 5 | 0.7 | 8.4 | |
+| Grain | one grain is one screen pixel, fixed to the piece, mixed towards white or black by up to `v/100 * 0.24` in dark mode and `0.3` in light mode | | 0.05 and 0.06 | |
+| Roundness | corner radius `4 + 0.7 * v`, at most half the short side | 32 | 46 | 46 |
+| Softness | slope of the edge `0.1 * v` on glass, feather `0.24 * v` on flat colour | 2 | 4.2 | 0 |
+| Dark shade | `rgb(93, 100, 120) * v/100` | | | `#1c1e24` |
+| Light shade | from white towards `rgb(165, 165, 175)` by `v/100` | | | `#f6f6f7` |
+
+Movement:
+
+- Springs at flow 21, as stiffness and damping ratio: going home 395 and 0.91, under the finger 1332 and 0.88, the trailing end 1138 and 0.80.
+- A new piece grows out of another in 1 second with `cubic-bezier(.1, .9, .2, 1)`. The neck thins and snaps. This follows bea4dev's island demo, as an idea only, because that repository has no licence.
+- Pieces of the same material merge within the merge distance while something moves, and stay merged when dropped less than 14 px apart.
+
+One correction after tuning: frosted glass got a slightly stronger body on backgrounds that fight the text, `0.18 + 0.42 * need + 0.26 * system colour`. It was `0.36 * need`, and white text dropped to 4.3 to 1 over a white window in dark mode.
+
+Speed is not measured yet. The previews were made without a graphics card.
+
+Each picture shows morning in dark mode, morning in light mode, night in dark mode, and an app window in light mode.
+
+#### L19: Water glass
+
+![L19 on four backgrounds](docs/looks/l19-water-glass.jpg)
+
+#### L20: Frosted glass
+
+![L20 on four backgrounds](docs/looks/l20-frosted-glass.jpg)
+
+#### L21: Flat colour
+
+![L21 on four backgrounds](docs/looks/l21-flat-colour.jpg)
+
 ### Readability in the preview
 
 Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA asks for 4.5 on normal text and 3 on large text such as the time. Bold is below that.
@@ -365,6 +439,8 @@ L8 to L12, on the same three backgrounds, with rain falling on L8 to L10 at the 
 L13 to L15 at rest, on the morning, night and app window backgrounds, tab labels included: the lowest value was 5.2 (L13), 5.6 (L14) and 5.2 (L15), each time on the selected tab.
 
 L16 to L18, measured the same way: the lowest value was 4.6 (L16), 5.0 (L17) and 4.9 (L18).
+
+L19 to L21 at rest with the values above, on the morning, night and app window backgrounds, in both modes, with violet and green as the system colour. Leaving out the worst 5% of the pixels behind each text, the lowest value was 5.9 (L19), 5.2 (L20) and 16.7 (L21).
 
 ## Layouts
 
@@ -392,6 +468,7 @@ L16 to L18, measured the same way: the lowest value was 4.6 (L16), 5.0 (L17) and
 Newest first.
 
 ### 26 December 2026
+- L19 to L21 replace L16 to L18: three materials instead of one look, first shown with their start values and then tuned (pull request 4).
 - L16 to L18 replace L13 to L15: no border, refraction as the layer behind, and an even frost on top across the whole piece (pull request 3).
 - L3 (Lens) picked as the direction, with less glow on the borders, a tidier look and more liquid movement without ripples. L13 to L15 added as three refinements (pull request 3). L4 to L12 not picked.
 - L8 to L12 added as a second live preview (pull request 3): three more versions of L4, an Apple-style liquid glass, and a liquid ice. All five were asked for.

@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glass materials</title>
+<meta name="claude:search" content="A live tuning page for three interface materials: clear water glass that bends what is behind it, frosted glass with fine still grain, and a solid liquid flat colour. Each one is shown as a clock card, a pill and a round button that can be dragged, merged and split. A side panel has a tab of sliders per material, backgrounds, presets, copy values and a hold for before button. Also called a liquid glass playground.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600;700&family=Red+Hat+Text:wght@400;500;600&display=swap">
+<style>
+/* The page around the glass stays plain and neutral, so the only thing with a look is what is being tuned. */
+:root { --deep: #6750a4; --pale: #d0bcff; --page: #fbfbfb; --ink: #17181a; --soft: #5c5e64; --fill: #ebebec; --on: var(--deep); color-scheme: light; }
+:root[data-mode="dark"] { --page: #151618; --ink: #f2f2f3; --soft: #a4a6ac; --fill: #292a2d; --on: var(--pale); color-scheme: dark; }
+[hidden] { display: none !important; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body { margin: 0; display: grid; grid-template-columns: minmax(0,1fr) 372px; background: var(--page); color: var(--ink); font: 15px/1.4 "Red Hat Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2 { margin: 0; font-family: "Red Hat Display", system-ui, sans-serif; letter-spacing: -.01em; }
+h1 { font-size: 24px; line-height: 1.1; font-weight: 600; }
+h2 { font-size: 15px; font-weight: 600; margin: 14px 0 0; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--on); outline-offset: 2px; }
+
+main { position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; }
+main canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.nogl { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; }
+
+aside { height: 100%; overflow-y: auto; scrollbar-width: thin; padding: 22px 22px 0; display: flex; flex-direction: column; }
+.set { display: grid; grid-template-columns: 102px minmax(0,1fr); align-items: center; gap: 4px 8px; margin-top: 14px; }
+.set > span { color: var(--soft); }
+.seg { display: flex; flex-wrap: wrap; gap: 2px; }
+.seg button, .file { border: 0; background: none; min-height: 36px; padding: 0 10px; border-radius: 18px; font-weight: 500; display: inline-flex; align-items: center; cursor: pointer; }
+.seg button:hover:not([aria-pressed="true"]), .file:hover:not([data-on]), .quiet:hover { background: var(--fill); }
+.seg [aria-pressed="true"], .seg [aria-selected="true"], .file[data-on] { background: var(--ink); color: var(--page); }
+.file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file:focus-within { outline: 3px solid var(--on); outline-offset: 2px; }
+.hues { display: flex; gap: 2px; align-items: center; }
+.hues button, .own { width: 36px; height: 36px; border: 0; padding: 0; border-radius: 18px; background: none; display: grid; place-items: center; cursor: pointer; position: relative; }
+.hues i { width: 20px; height: 20px; border-radius: 10px; background: var(--c); }
+.hues [aria-pressed="true"] i, .own[data-on] i { box-shadow: 0 0 0 3px var(--page), 0 0 0 5px var(--ink); }
+.own i { background: conic-gradient(#e0554f,#d9a53a,#58ad5b,#3f94d6,#8a5fd0,#e0554f); }
+.own input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.own:focus-within { outline: 3px solid var(--on); outline-offset: 2px; }
+
+.tabs { display: grid; grid-template-columns: repeat(3,1fr); gap: 2px; margin-top: 20px; padding: 3px; border-radius: 22px; background: var(--fill); }
+.tabs button { min-height: 38px; padding: 0 4px; justify-content: center; border-radius: 19px; }
+.tabs button:hover:not([aria-pressed="true"]):not([aria-selected="true"]) { background: none; }
+.tabs button[aria-selected="true"]:hover { background: var(--ink); }
+.dials { flex: 1; }
+.dial { display: grid; grid-template-columns: 124px minmax(0,1fr) 30px; align-items: center; gap: 10px; min-height: 33px; }
+.dial output { text-align: right; font-variant-numeric: tabular-nums; color: var(--soft); }
+.dial input { appearance: none; -webkit-appearance: none; width: 100%; height: 33px; margin: 0; background: none; cursor: pointer; }
+.dial input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--on) var(--v), var(--fill) var(--v)); }
+.dial input::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--on) var(--v), var(--fill) var(--v)); }
+.dial input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7px; border: 0; border-radius: 9px; background: var(--on); }
+.dial input::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 9px; background: var(--on); }
+
+.foot { position: sticky; bottom: 0; margin: 14px -22px 0; padding: 12px 22px 18px; background: var(--page); }
+.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.acts button { min-height: 42px; border: 0; border-radius: 21px; background: var(--fill); font-weight: 600; }
+.acts button:active, .acts button[data-held] { background: var(--ink); color: var(--page); }
+.save { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; margin-top: 8px; }
+.save input { min-height: 42px; padding: 0 16px; border: 0; border-radius: 21px; background: var(--fill); }
+.save input::placeholder { color: var(--soft); opacity: 1; }
+.save button { min-height: 42px; padding: 0 16px; border: 0; border-radius: 21px; background: var(--ink); color: var(--page); font-weight: 600; }
+.kept { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.kept:empty { display: none; }
+.kept span { display: inline-flex; border-radius: 18px; background: var(--fill); max-width: 100%; }
+.kept button { border: 0; background: none; min-height: 36px; padding: 0 4px 0 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 18px; }
+.kept button + button { padding: 0 12px 0 6px; color: var(--soft); flex: none; }
+.quiet { border: 0; background: none; min-height: 36px; padding: 0 12px; border-radius: 18px; }
+.back { display: flex; flex-wrap: wrap; margin: 14px 0 0 -12px; }
+.say { min-height: 20px; margin: 10px 0 0; font-size: 13.5px; color: var(--soft); white-space: pre-line; overflow-wrap: anywhere; }
+
+/* The words on the pieces. Position comes from the springs, ink from the material or from what is behind. */
+.piece { position: absolute; left: 0; top: 0; border: 0; padding: 0; margin: 0; background: none; color: #fff; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: grab; will-change: transform; transition: color .25s; font-variant-numeric: tabular-nums; }
+.piece:active { cursor: grabbing; }
+.piece[data-dark="0"] { color: #111214; }
+.piece:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 24px; }
+.card { flex-direction: column; }
+.card svg { width: 88px; height: 88px; overflow: visible; }
+.card b { margin-top: 14px; font-size: 16px; line-height: 20px; font-weight: 600; }
+.card time { font: 600 42px/46px "Red Hat Display", system-ui, sans-serif; letter-spacing: -.02em; }
+.card small { font-size: 13.5px; line-height: 18px; font-weight: 500; }
+.pill { font-size: 16px; font-weight: 600; }
+.plus svg { width: 24px; height: 24px; transition: transform .6s cubic-bezier(.1,.9,.2,1); }
+.plus[aria-expanded="true"] svg { transform: rotate(45deg); }
+.child { gap: .35em; font-size: 16px; font-weight: 600; visibility: hidden; opacity: 0; }
+.child[data-in] { visibility: visible; opacity: 1; transition: opacity .25s .06s, color .25s; }
+
+@media (max-width: 1080px) {
+  html, body { height: auto; }
+  body { display: block; }
+  main { height: 560px; }
+  aside { height: auto; overflow: visible; max-width: 620px; margin: 0 auto; }
+  .foot { position: static; }
+}
+@media (max-height: 760px) { .foot { position: static; } }
+@media (max-width: 480px) { aside { padding: 20px 16px 0; } .foot { margin-inline: -16px; padding-inline: 16px; } .set { grid-template-columns: 1fr; gap: 0; } .seg button, .file { padding: 0 10px; } .dial { grid-template-columns: 112px minmax(0,1fr) 28px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main id="stage" aria-label="The three materials"></main>
+<aside aria-label="Tuning">
+  <claude-header><h1>Glass materials</h1></claude-header>
+  <div class="set">
+    <span id="l-mode">Mode</span>
+    <div class="seg" role="group" aria-labelledby="l-mode"><button type="button" data-mode="dark">Dark</button><button type="button" data-mode="light">Light</button></div>
+    <span id="l-hue">System colour</span>
+    <div class="hues" role="group" aria-labelledby="l-hue"></div>
+    <span id="l-bg">Background</span>
+    <div class="seg" role="group" aria-labelledby="l-bg"><button type="button" data-bg="dawn">Morning</button><button type="button" data-bg="night">Night</button><button type="button" data-bg="window">App window</button><label class="file">Your picture<input type="file" id="picture" accept="image/*"></label></div>
+  </div>
+  <div class="tabs seg" role="tablist" aria-label="Material"></div>
+  <div class="dials" id="dials" role="tabpanel"></div>
+  <div class="foot">
+    <div class="acts"><button type="button" id="before">Hold for before</button><button type="button" id="copy">Copy values</button></div>
+    <form class="save" id="save"><input id="name" maxlength="28" placeholder="Name this setup" aria-label="Name this setup" autocomplete="off"><button>Save preset</button></form>
+    <div class="kept" id="kept"></div>
+    <p class="say" id="say" role="status"></p>
+    <p class="say" id="cost"></p>
+  </div>
+</aside>
+<script>
+/* Ready-made backgrounds, drawn once per size. */
+'use strict';
+function rng(s){ return () => ((s = Math.imul(s ^ s>>>15, 1|s) + 0x6D2B79F5 | 0, (s ^ s>>>14)>>>0) / 4294967296); }
+const bgCache = {};
+function background(kind, W, H, dpr) {
+  const key = [kind,W,H,dpr].join(); if (bgCache[key]) return bgCache[key];
+  const c = document.createElement('canvas'); c.width = Math.round(W*dpr); c.height = Math.round(H*dpr);
+  const x = c.getContext('2d'); x.scale(c.width/W, c.height/H);
+  const night = kind === 'night', r = rng(41);
+  const sky = x.createLinearGradient(0,0,0,H*.75);
+  (night ? ['#090d20','#1a2148','#4a3a78'] : ['#8fc1ea','#cfe0ef','#f6d9bf']).forEach((k,i)=>sky.addColorStop(i/2,k));
+  x.fillStyle = sky; x.fillRect(0,0,W,H);
+  const glow=(X,Y,R,cs)=>{ const q=x.createRadialGradient(X,Y,0,X,Y,R); cs.forEach(([a,k])=>q.addColorStop(a,k)); x.fillStyle=q; x.fillRect(0,0,W,H); };
+  if (night) glow(W*.3,H*.17,H*.42,[[0,'#f4f6ff'],[.075,'#dfe6ff'],[.085,'rgba(150,170,250,.45)'],[1,'rgba(150,170,250,0)']]); else glow(W*.3,H*.2,H*.5,[[0,'#fffdf4'],[.13,'#fff8df'],[.15,'rgba(255,240,205,.75)'],[1,'rgba(255,240,205,0)']]);
+  if (night) for (let i=0;i<170;i++){ x.fillStyle = `rgba(255,255,255,${.25+r()*.75})`; const s=.5+r()*1.3; x.beginPath(); x.arc(r()*W,r()*H*.6,s,0,7); x.fill(); }
+  else { x.fillStyle='rgba(255,255,255,.75)'; for (let i=0;i<7;i++){ const cx=r()*W, cy=H*(.08+r()*.26); for(let j=0;j<6;j++){ x.beginPath(); x.ellipse(cx+(j-3)*24,cy+Math.sin(j*2)*4,30,7+r()*8,0,0,7); x.fill(); } } }
+  const pal = night ? ['#3c3a6e','#2c2c5c','#1f2049','#151736','#0c0e24'] : ['#b3bcd9','#94a5c8','#8fa9a6','#6f9180','#4b6f63'];
+  for (let L=0;L<5;L++){
+    const base=H*(.44+L*.115), a=H*(.09-.008*L), f1=1.3+L*.5, ph=r()*6;
+    const y=t=>base-a*Math.sin(t*f1*3.1+ph)-a*.4*Math.sin(t*f1*7.7+ph*2);
+    x.fillStyle=pal[L]; x.beginPath(); x.moveTo(0,H); for(let i=0;i<=W;i+=4) x.lineTo(i,y(i/W)); x.lineTo(W,H); x.fill();
+    if (L>=2){ x.save(); x.clip(); x.strokeStyle = night?'rgba(150,175,230,.10)':'rgba(255,250,225,.26)'; x.lineWidth=1.6; // furrows
+      for(let i=-20;i<60;i++){ x.beginPath(); x.moveTo(W*(i/40),base-a); x.lineTo(W*(i/40)+(i-20)*14,H); x.stroke(); } x.restore(); }
+    if (L>=1&&L<4) for(let i=0;i<9+L*2;i++){ const t=r(), px=t*W, py=y(t), h=(16+r()*18)*(1+L*.35); // cypresses and houses
+      if (r()<.72){ x.fillStyle=night?'#081021':['','#6d80a4','#5b7d78','#3f6256'][L]; x.beginPath(); x.ellipse(px,py-h*.45,h*.13,h*.55,0,0,7); x.fill(); }
+      else { const w=h*1.1; x.fillStyle=night?'#1b2440':'#f5e8dc'; x.fillRect(px,py-h*.45,w,h*.6); x.fillStyle=night?'#2a2038':'#b8705f'; x.beginPath(); x.moveTo(px-3,py-h*.45); x.lineTo(px+w/2,py-h*.75); x.lineTo(px+w+3,py-h*.45); x.fill();
+        x.fillStyle=night?'#ffd27a':'#6f4a36'; x.fillRect(px+w*.2,py-h*.3,w*.18,h*.2); x.fillRect(px+w*.62,py-h*.3,w*.18,h*.2); } }
+  }
+  if (kind==='window'){
+    const wx=W*.07, wy=H*.13, ww=W*.86, wh=H*.76; x.shadowColor='rgba(0,0,0,.35)'; x.shadowBlur=30; x.shadowOffsetY=12; x.fillStyle='#fbfcfd'; x.beginPath(); x.roundRect(wx,wy,ww,wh,12); x.fill(); x.shadowColor='transparent';
+    x.fillStyle='#e6ebef'; x.beginPath(); x.roundRect(wx,wy,ww,32,[12,12,0,0]); x.fill();
+    ['#e5695e','#e6b445','#5bb563'].forEach((k,i)=>{ x.fillStyle=k; x.beginPath(); x.arc(wx+20+i*18,wy+16,5.5,0,7); x.fill(); });
+    const code=['fn city_card(city: &City) -> Div {','    let now = local_time(Every::Second);','    let turn = now.hour as f32 / 12.0;','    div().flex().gap(8.0).children([','        clock_face(turn),','        text(city.name).size(15.0),','        rolling_text(now.format("%H:%M")),','        text(offset_from_home(city)),','    ])','}','','fn alarm_row(alarm: &Alarm) -> Div {','    row([text("Alarm"), toggle(alarm.on)])','}'];
+    const col=['#0b6a8f','#a13d63','#22303c','#3c7a3f']; x.font='600 14px ui-monospace, Menlo, monospace'; x.textBaseline='top'; x.save(); x.beginPath(); x.rect(wx,wy+32,ww,wh-40); x.clip();
+    code.forEach((l,i)=>{ for(let k=0;k<3;k++){ x.fillStyle=col[(i+k)%4]; x.fillText(l,wx+22+k*400,wy+46+i*21); } }); x.restore();
+  }
+  return bgCache[key] = c;
+}
+</script>
+<script>
+'use strict';
+/* The three materials, drawn with WebGL 2.
+ *
+ * Water glass and frosted glass are one shader. Its lens (circularLens, filteredCircularLens, the
+ * coherence at narrow necks and the highlight) is adapted from ShojiWM's island-refract.frag:
+ *   https://github.com/bea4dev/ShojiWM
+ * What is different here: shapes are known, so their distance is computed instead of flood-filled from
+ * a mask, and the bend may be longer than the edge is wide.
+ *
+ * ShojiWM's licence:
+ *
+ * MIT License
+ *
+ * Copyright (c) 2026 bea4dev
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+const MAX = 6; // pieces in one material
+
+const VERT = `#version 300 es
+in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
+
+// Shrinks a picture by 2 or 4. Every texture keeps its top row first.
+const DOWN = `#version 300 es
+precision highp float; uniform sampler2D uTex; uniform vec2 uSize, uTexel; out vec4 o;
+void main(){ vec2 uv = gl_FragCoord.xy/uSize;
+  o = .25*(texture(uTex, uv+uTexel*vec2(-1,-1)) + texture(uTex, uv+uTexel*vec2(1,-1)) + texture(uTex, uv+uTexel*vec2(-1,1)) + texture(uTex, uv+uTexel*vec2(1,1))); }`;
+
+// One direction of a Gaussian. Each read lands between two pixels, so it covers both.
+const BLUR = `#version 300 es
+precision highp float; uniform sampler2D uTex; uniform vec2 uSize, uDir; uniform float uSigma; out vec4 o;
+void main(){ vec2 uv = gl_FragCoord.xy/uSize; vec3 c = texture(uTex, uv).rgb; float w = 1.;
+  for (int i=1; i<48; i+=2){ float x = float(i); if (x > uSigma*2.8) break;
+    float g1 = exp(-.5*x*x/(uSigma*uSigma)), g2 = exp(-.5*(x+1.)*(x+1.)/(uSigma*uSigma)), g = g1+g2, at = x + g2/g;
+    c += (texture(uTex, uv+uDir*at).rgb + texture(uTex, uv-uDir*at).rgb)*g; w += 2.*g; }
+  o = vec4(c/w, 1.); }`;
+
+const SHOW = `#version 300 es
+precision highp float; uniform sampler2D uTex; uniform vec2 uSize; out vec4 o;
+void main(){ vec2 uv = gl_FragCoord.xy/uSize; o = vec4(texture(uTex, vec2(uv.x, 1.-uv.y)).rgb, 1.); }`;
+
+const DRAW = `#version 300 es
+precision highp float; precision highp int;
+#define N ${MAX}
+uniform sampler2D uScene, uBlurred, uAverage, uNoise;
+uniform vec2 uRes; uniform float uDpr;
+uniform int uCount, uKind;                       // 0 water glass, 1 frosted glass, 2 flat colour
+uniform vec4 uHead[N], uTail[N], uBox;           // centre and half size; the tail trails behind a moving piece
+uniform vec2 uGrainAt[N];
+uniform float uLag[N], uBand[N], uInk[N];        // uBand: how far this piece may merge
+uniform float uRadius, uMerge;
+uniform float uRim, uBend, uSplit, uSoftness, uShine, uFrost, uGrain, uTint, uTheme;
+uniform vec3 uDeep, uPale, uFlat;
+out vec4 o;
+
+float luma(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); }
+float smin(float a, float b, float k){ if (k<.01) return min(a,b); float h = max(k-abs(a-b),0.)/k; return min(a,b)-h*h*k*.25; }
+float box(vec2 p, vec4 b){ // big pieces get continuous corners, pills stay round
+  float s = min(b.z,b.w), r = min(uRadius,s); vec2 q = abs(p-b.xy)-b.zw+r, m = max(q,0.);
+  float n = mix(2.6,2.,smoothstep(.5,.95,r/max(s,1.)));
+  float l = m.x<=0.||m.y<=0. ? max(m.x,m.y) : pow(pow(m.x,n)+pow(m.y,n),1./n);
+  return min(max(q.x,q.y),0.)+l-r; }
+float field(vec2 p){ float d = 1e4;
+  for (int i=0;i<N;i++){ if (i>=uCount) break; float a = box(p,uHead[i]); if (uLag[i]>.4) a = smin(a,box(p,uTail[i]),uLag[i]); d = smin(d,a,min(uMerge,uBand[i])); }
+  return d; }
+
+// t is the distance from the boundary. The small softness gives the rim a finite slope.
+float circularLens(float t, float width){
+  float x = 1.-clamp(t/width,0.,1.), e = clamp(uSoftness/width,.0001,.5), top = sqrt(1.+e);
+  return (top-sqrt(max(1.-x*x,0.)+e))/(top-sqrt(e)); }
+float filteredCircularLens(float t, float width){ float px = 1./uDpr;
+  return .25*(circularLens(t-.375*px,width)+circularLens(t-.125*px,width)+circularLens(t+.125*px,width)+circularLens(t+.375*px,width)); }
+
+vec3 behind(vec2 p){ vec2 h = .5/(uRes*uDpr), uv = clamp(p/uRes,h,1.-h);
+  if (uFrost<=0.) return texture(uScene,uv).rgb;
+  vec3 b = texture(uBlurred,uv).rgb; return uFrost<.05 ? mix(texture(uScene,uv).rgb,b,uFrost/.05) : b; }
+
+void main(){
+  vec2 p = gl_FragCoord.xy/uDpr; vec3 under = texture(uScene,p/uRes).rgb; o = vec4(under,1.);
+  if (p.x<uBox.x||p.y<uBox.y||p.x>uBox.z||p.y>uBox.w) return;
+  float d = field(p);
+
+  if (uKind==2){ float f = max(uSoftness,.5/uDpr); o.rgb = mix(under,uFlat,smoothstep(f,-f,d)); return; }
+
+  // A soft shadow keeps clear glass off the background. Glass covers its own shadow.
+  if (d>-1.&&d<60.){ float e = field(p-vec2(0.,10.)); under *= 1.-vec3(.17,.17,.15)*exp(-max(e+4.,0.)/15.); }
+  if (d>1.){ o.rgb = under; return; }
+
+  // How thick the piece is here, which piece is nearest, and the ink its words use.
+  float R = 0., ink = 0., ws = 1e-6, near = 1e4; vec2 at = vec2(0.);
+  for (int i=0;i<N;i++){ if (i>=uCount) break; float e = box(p,uHead[i]), w = exp(-max(e,0.)/6.); R += min(uHead[i].z,uHead[i].w)*w; ink += uInk[i]*w; ws += w; if (e<near){ near = e; at = uGrainAt[i]; } }
+  R /= ws; ink /= ws;
+
+  // The direction comes from a wide step, so the bend turns smoothly around corners sharper than the rim.
+  float t = max(-d,0.), h = max(.8,uRim*.2);
+  vec2 g = vec2(field(p+vec2(h,0.))-field(p-vec2(h,0.)),field(p+vec2(0.,h))-field(p-vec2(0.,h)))/(2.*h);
+  float size = length(g); vec2 inward = -g/max(size,1e-4);
+  float width = clamp(R,1.,uRim), thin = width/uRim;    // a piece thinner than the rim gets a thinner lens
+  float coherence = smoothstep(.15,.85,size);           // opposing sides cancel at a neck: ease off, don't flip
+  float profile = filteredCircularLens(t,width);
+  float reach = uBend*min(170.,R*2.3)*thin;             // thicker pieces bend further
+  float fringe = filteredCircularLens(t,max(width*.5,1.))*uSplit*thin;
+  vec3 c = vec3(0.);
+  for (int i=0;i<2;i++){ // two reads across the rim, where the picture is squeezed the most
+    float q = (float(i)-.5)*.5/uDpr; vec2 s = p+inward*(q+filteredCircularLens(t+q,width)*coherence*reach), f = inward*coherence*fringe;
+    c += .5*vec3(behind(s-f).r,behind(s).g,behind(s+f).b); }
+
+  float around = luma(texture(uAverage,p/uRes).rgb);
+  if (uKind==0){ // water glass: as clear as the words allow, with a hint of the system colour
+    float need = ink>.5 ? smoothstep(.08,.5,around) : smoothstep(.9,.35,around), k = uTint, own = luma(c);
+    need = max(need,.55*mix(smoothstep(.6,.1,own),smoothstep(.4,.9,own),ink)); // details that match the words fade a little
+    c = mix(vec3(luma(c)),c,1.+.3*uFrost);
+    c = mix(c,mix(vec3(.985,.985,.99),vec3(.055,.056,.064),ink),(mix(.06,.36,uFrost)+need*.36)*(1.-.55*k*k));
+    c *= mix(vec3(1.),mix(mix(uPale,vec3(1.),.12),mix(uPale,uDeep,.4)*.9,ink),k);
+    c = mix(c,mix(mix(uPale,vec3(1.),.45),uDeep*.74,ink),k*mix(.42,.78*k,ink));
+  } else { // frosted glass: follows the theme and takes the most of the system colour
+    float need = mix(smoothstep(.95,.35,around),smoothstep(.04,.5,around),uTheme);
+    vec3 plain = mix(vec3(.965,.965,.97),vec3(.085,.086,.094),uTheme), own = mix(mix(uPale,vec3(1.),.22),uDeep*.5,uTheme);
+    vec3 body = mix(plain,own,min(1.,uTint*1.9));
+    c = mix(vec3(luma(c)),c,1.15);
+    c *= mix(vec3(1.),mix(mix(uPale,vec3(1.),.25),mix(uPale,vec3(1.),.1),uTheme),uTint);
+    c = mix(c,body,min(.96,.18+need*.42+uTint*.26));
+    // Still grain. It belongs to the piece, so it moves with it. One grain is one screen pixel.
+    vec2 cell = floor((p-at)*uDpr)+.5; float n = texture(uNoise,cell/256.).r*2.-1.;
+    c = mix(clamp(c,0.,1.),vec3(step(0.,n)),abs(n)*uGrain*mix(.3,.24,uTheme)); // towards white or black, so it never changes the hue
+  }
+
+  // Highlight: light from the upper left catches the rim that faces it, and more weakly the opposite one.
+  float light = dot(-inward,normalize(vec2(-.45,-.89)));
+  float glint = .12+.88*pow(max(light,0.),1.5)+.5*pow(max(-light,0.),1.5);
+  float shine = clamp(uShine*glint*coherence*(1.2*exp(-t/2.)+.3*profile),0.,1.);
+  c = 1.-(1.-clamp(c,0.,1.))*(1.-shine*vec3(.94,.97,1.));
+  o.rgb = mix(under,c,clamp(.5-d*uDpr,0.,1.));
+}`;
+
+const lerp = (a,b,t) => a+(b-a)*t, clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const rgb = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16)/255);
+const lightness = c => .2126*c[0]+.7152*c[1]+.0722*c[2];
+
+// A damped spring in small steps, so a slow frame can never make it jump.
+function spring(o,k,v,target,stiff,damp,dt) { for (let n=Math.max(1,Math.ceil(dt/.004)), h=dt/n; n--;) { o[v]+=(stiff*(target-o[k])-2*damp*Math.sqrt(stiff)*o[v])*h; o[k]+=o[v]*h; } }
+// cubic-bezier(.1,.9,.2,1), the curve of bea4dev's island demo: leaves fast and lands softly.
+function ease(x) { if (x<=0) return 0; if (x>=1) return 1; let s=x; for (let i=0;i<8;i++) { const u=1-s, f=3*u*u*s*.1+3*u*s*s*.2+s**3-x, d=3*u*u*.1+6*u*s*.1+3*s*s*.8; s=clamp(s-f/d,0,1); } const u=1-s; return 3*u*u*s*.9+3*u*s*s+s**3; }
+
+/* What a slider means in the shader. All sliders go from 0 to 100, all lengths are in CSS pixels. */
+const MEANS = {
+  bend: v => v/100*.575,          // times the piece's thickness: 35 bends a card by about 34 px
+  rim: v => 8+v*.48,              // 18 is an edge of about 17 px
+  split: v => v*.041,             // 27 moves red and blue about 1 px each way
+  frost: v => v*.24,              // blur, as a standard deviation
+  round: v => 4+v*.7,             // corner radius: 60 is 46 px
+  soft: v => v*.1, feather: v => v*.24,
+  hint: v => (v/100)**.6,         // the first few steps of water glass's colour are the ones that matter
+  dark: v => [93,100,120].map(c => c*v/100/255), light: v => [165,165,175].map(c => (255-(255-c)*v/100)/255),
+};
+
+class Glass {
+  /* groups: [{ id, kind, values, pieces }], where a piece is { x, y, w, h, el } plus its motion. */
+  constructor(host, groups, options) {
+    Object.assign(this, { host, groups, theme:1, themeTo:1, hue:['#6750a4','#d0bcff'], onstill(){}, ondrawn(){} }, options);
+    this.theme = this.themeTo; this.order = [...groups]; this.calm = matchMedia('(prefers-reduced-motion: reduce)');
+    this.cv = document.createElement('canvas'); host.prepend(this.cv);
+    groups.forEach(g => Object.assign(g, { wet:{x:0,v:0}, stale:true, blurStale:true, busy:false }));
+    this.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl=null; });
+    this.cv.addEventListener('webglcontextrestored', () => { this.setup(); this.W=0; this.resize(); });
+    this.setup();
+  }
+
+  /* ---------- WebGL ---------- */
+  setup() {
+    const gl = this.gl = this.cv.getContext('webgl2', { antialias:false, alpha:false, depth:false, powerPreference:'low-power' }); if (!gl) return;
+    const make = src => { const p=gl.createProgram(); for (const [t,s] of [[gl.VERTEX_SHADER,VERT],[gl.FRAGMENT_SHADER,src]]) { const h=gl.createShader(t); gl.shaderSource(h,s); gl.compileShader(h); if (!gl.getShaderParameter(h,gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(h)); gl.attachShader(p,h); }
+      gl.bindAttribLocation(p,0,'a'); gl.linkProgram(p); const u={}; for (let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++) { const k=gl.getActiveUniform(p,i).name; u[k.replace('[0]','')]=gl.getUniformLocation(p,k); } return { p,u }; };
+    this.down=make(DOWN); this.blur=make(BLUR); this.show=make(SHOW); this.draw=make(DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+    this.fine = !!gl.getExtension('EXT_color_buffer_float'); this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.asked=[];
+    this.noise = this.texture(256,256,grain(256),gl.NEAREST,gl.REPEAT); this.made=[];
+  }
+  texture(w,h,data,filter,wrap,fine) { const gl=this.gl, t=gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,t);
+    if (data instanceof HTMLCanvasElement) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,data);
+    else if (fine) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,w,h,0,gl.RGBA,gl.HALF_FLOAT,null); else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,data||null);
+    for (const [k,v] of [[gl.TEXTURE_MIN_FILTER,filter||gl.LINEAR],[gl.TEXTURE_MAG_FILTER,filter||gl.LINEAR],[gl.TEXTURE_WRAP_S,wrap||gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,wrap||gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v); return t; }
+  target(w,h,fine) { const gl=this.gl, t=this.texture(w,h,null,0,0,fine&&this.fine), f=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,f); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0); const o={ t,f,w,h }; this.made.push(o); return o; }
+  resize() {
+    const W=this.host.clientWidth, H=this.host.clientHeight, dpr=Math.min(devicePixelRatio||1,2); if (!W||!H||(W===this.W&&H===this.H&&dpr===this.dpr)) return false;
+    Object.assign(this,{ W,H,dpr }); this.cv.width=Math.round(W*dpr); this.cv.height=Math.round(H*dpr); if (!this.gl) return true;
+    const gl=this.gl; this.made.forEach(o => { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); }); this.made=[];
+    const at=k=>[Math.max(2,Math.round(this.cv.width/k)),Math.max(2,Math.round(this.cv.height/k))]; this.half=this.target(...at(2),true); this.quarter=this.target(...at(4),true); this.tiny=this.target(...at(16),true);
+    for (const g of this.groups) { g.out=this.target(...at(1)); if (g.kind<2) Object.assign(g,{ soft2:this.target(...at(2),true), swap2:this.target(...at(2),true), soft4:this.target(...at(4),true), swap4:this.target(...at(4),true), avg:this.target(...at(16),true) }); }
+    return true;
+  }
+  scene(canvas) { // the picture behind everything
+    this.picture=canvas; if (this.gl) { if (this.bg) this.gl.deleteTexture(this.bg); this.bg=this.texture(0,0,canvas); }
+    const k=8, c=document.createElement('canvas'); c.width=Math.ceil(this.W/k); c.height=Math.ceil(this.H/k); const x=c.getContext('2d',{ willReadFrequently:true }); x.imageSmoothingQuality='high'; x.drawImage(canvas,0,0,c.width,c.height);
+    const a=x.getImageData(0,0,c.width,c.height).data, d=new Float32Array(c.width*c.height); for (let i=0;i<d.length;i++) d[i]=(.2126*a[i*4]+.7152*a[i*4+1]+.0722*a[i*4+2])/255; this.map={ d,w:c.width,h:c.height,k };
+    this.sceneStale=true; this.wake();
+  }
+
+  /* ---------- Changes from outside ---------- */
+  changed(g, blur) { for (const x of g?[g]:this.groups) { x.stale=true; if (blur) x.blurStale=true; } this.wake(); }
+  raise(g) { const i=this.order.indexOf(g); if (i===this.order.length-1) return; this.order.splice(i,1); this.order.push(g); this.sceneStale=true;
+    this.order.forEach((x,n) => x.pieces.forEach(o => o.el.style.zIndex=n+1)); }
+  flush() { cancelAnimationFrame(this.raf); this.raf=0; this.last=performance.now()-1; this.loop(performance.now()); } // draw now, before the browser paints
+  wake() { if (!this.raf) { this.last=performance.now(); this.raf=requestAnimationFrame(t => this.loop(t)); } }
+
+  /* ---------- Movement ---------- */
+  loop(t) {
+    this.raf=0; const dt=clamp((t-this.last)/1000,.001,.05); this.last=t; let busy=false;
+    if (this.theme!==this.themeTo) { const s=this.calm.matches?1:dt/.3; this.theme=clamp(this.theme+Math.sign(this.themeTo-this.theme)*s,0,1); this.groups.forEach(g => g.stale=true); busy=true; }
+    for (const g of this.groups) { if (!g.hidden) this.move(g,dt); busy=busy||g.busy; }
+    this.inks(dt); this.groups.forEach(g => { if (g.inking) busy=true; });
+    if (this.gl&&this.bg&&(this.sceneStale||this.groups.some(g=>g.stale&&!g.hidden))) { this.render(); this.ondrawn(dt,this.moving=busy); }
+    if (busy) this.raf=requestAnimationFrame(t => this.loop(t)); else { this.onstill(); this.poll(); }
+  }
+  move(g,dt) {
+    const F=this.calm.matches?0:g.values.flow/100, k=lerp(460,150,F), z=lerp(1,.56,F), trail=lerp(1400,150,F); let busy=0;
+    for (const o of g.pieces) {
+      if (o.tween) { const q=o.tween; q.t=this.calm.matches?1:q.t+dt; o.e=lerp(q.from,q.to,ease(q.t/1)); if (q.t>=1) { o.e=q.to; o.tween=null; if (!q.to) o.gone=true; } busy=1; }
+      const from=o.parent; let x=o.hx, y=o.hy;
+      if (o.drag) { x=o.drag.x; y=o.drag.y; }
+      if (from&&o.e<1) { x=lerp(from.x,o.hx,o.e); y=lerp(from.y,o.hy,o.e); if (o.tween) { o.x=o.tx=x; o.y=o.ty=y; o.vx=o.vy=o.tvx=o.tvy=0; } }
+      const s=o.drag?lerp(1500,700,F):k; spring(o,'x','vx',x,s,o.drag?.88:z,dt); spring(o,'y','vy',y,s,o.drag?.88:z,dt); spring(o,'tx','tvx',o.x,trail,.8,dt); spring(o,'ty','tvy',o.y,trail,.8,dt);
+      const lx=o.tx-o.x, ly=o.ty-o.y, l=Math.hypot(lx,ly), cap=64; if (l>cap) { o.tx=o.x+lx*cap/l; o.ty=o.y+ly*cap/l; } o.lag=Math.min(l,cap);
+      const v=Math.hypot(o.vx,o.vy), want=clamp((Math.abs(o.vx)-Math.abs(o.vy))/9000,-.12,.12)*F*1.4; spring(o,'q','qv',want,300,lerp(1,.34,F),dt); spring(o,'s','sv',o.drag?1.025:1,360,lerp(1,.42,F),dt);
+      const moving=v>2||l>.25||Math.abs(o.qv)>.004||Math.abs(o.sv)>.004||Math.abs(o.s-(o.drag?1.025:1))>.0008||Math.hypot(x-o.x,y-o.y)>.15; if (moving||o.drag) busy=1;
+      else { o.x=o.tx=x; o.y=o.ty=y; o.q=o.lag=0; o.s=1; o.vx=o.vy=o.tvx=o.tvy=o.qv=o.sv=0; }
+    }
+    // Pieces only reach for each other while something moves or while two of them touch. At rest every shape is crisp.
+    const live=g.pieces.filter(o => !o.gone); g.joined=live.some((a,i) => live.some((b,j) => j>i&&Math.hypot(Math.max(0,Math.abs(a.x-b.x)-(a.w+b.w)/2),Math.max(0,Math.abs(a.y-b.y)-(a.h+b.h)/2))<14));
+    const wet=busy||g.joined?1:0; spring(g.wet,'x','v',wet,wet?300:70,1,dt); if (Math.abs(g.wet.x-wet)>.003||Math.abs(g.wet.v)>.02) busy=1; else { g.wet.x=wet; g.wet.v=0; }
+    if (busy||g.busy) g.stale=true; g.busy=!!busy;
+    for (const o of g.pieces) o.el.style.transform=`translate(${(o.x-o.w/2).toFixed(2)}px,${(o.y-o.h/2).toFixed(2)}px) scale(${(o.s*(o.parent?Math.max(o.e,.01):1)).toFixed(4)})`;
+  }
+  // Water glass picks dark or light words for each piece from what is behind it, other pieces included.
+  inks(dt) {
+    this.groups.forEach(g => g.inking=false);
+    this.order.forEach((g,n) => { if (g.hidden) return; for (const o of g.pieces) {
+      let to=this.themeTo;
+      if (g.kind===0) { if (o.gone) continue; if (g.stale||this.sceneStale||o.to==null) { const l=this.behind(o,n); o.to = o.to==null ? +(l<.4) : l<.34 ? 1 : l>.46 ? 0 : o.to; } to=o.to; }
+      if (o.ink==null) o.ink=to; if (o.ink!==to) { o.ink=this.calm.matches?to:clamp(o.ink+Math.sign(to-o.ink)*dt/.22,0,1); g.inking=true; g.stale=true; } o.el.dataset.dark=to; } });
+  }
+  behind(o,n) {
+    const m=this.map; let s=0,c=0; if (!m) return .5;
+    const under=this.order.slice(0,n).filter(g => !g.hidden).flatMap(g => g.pieces.filter(q => !q.gone).map(q => ({ ...this.shape(q), l: g.kind===2 ? lightness(this.flat(g)) : this.themeTo?.14:.8 })));
+    for (let y=o.y-o.h/2+m.k/2;y<o.y+o.h/2;y+=m.k) for (let x=o.x-o.w/2+m.k/2;x<o.x+o.w/2;x+=m.k) { const i=clamp(x/m.k|0,0,m.w-1), j=clamp(y/m.k|0,0,m.h-1); let l=m.d[j*m.w+i]; for (const q of under) if (Math.abs(x-q.x)<q.w&&Math.abs(y-q.y)<q.h) l=q.l; s+=l; c++; }
+    return c?s/c:.5;
+  }
+  flat(g) { const v=g.values, a=MEANS.light(v.light), b=MEANS.dark(v.dark); return a.map((x,i) => lerp(x,b[i],this.theme)); }
+  shape(o) { const e=o.parent?o.e:1; return { x:o.x, y:o.y, w:o.w/2*e*(1+o.q)*o.s, h:o.h/2*e*(1-o.q)*o.s }; }
+
+  /* ---------- Drawing: each material reads the picture below it and hands on its own ---------- */
+  pass(prog,to,w,h) { const gl=this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER,to); gl.viewport(0,0,w,h); gl.uniform2f(prog.u.uSize,w,h); gl.drawArrays(gl.TRIANGLES,0,3); }
+  bind(unit,t) { const gl=this.gl; gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,t); }
+  shrink(from,fw,fh,to,by) { const gl=this.gl; gl.useProgram(this.down.p); this.bind(0,from); gl.uniform1i(this.down.u.uTex,0); const s=by===4?1:.5; gl.uniform2f(this.down.u.uTexel,s/fw,s/fh); this.pass(this.down,to.f,to.w,to.h); }
+  gauss(a,b,sigma) { const gl=this.gl, u=this.blur.u; gl.useProgram(this.blur.p); gl.uniform1i(u.uTex,0); gl.uniform1f(u.uSigma,Math.max(sigma,.4)); this.bind(0,a.t); gl.uniform2f(u.uDir,1/a.w,0); this.pass(this.blur,b.f,b.w,b.h); this.bind(0,b.t); gl.uniform2f(u.uDir,0,1/a.h); this.pass(this.blur,a.f,a.w,a.h); }
+  soften(g,input) { // blurs the picture below, and keeps the result until that picture changes
+    const W=this.cv.width, H=this.cv.height, px=MEANS.frost(g.values.frost)*this.dpr;
+    this.shrink(input,W,H,this.half,2); this.shrink(this.half.t,this.half.w,this.half.h,this.quarter,2); this.shrink(this.quarter.t,this.quarter.w,this.quarter.h,this.tiny,4); this.shrink(this.quarter.t,this.quarter.w,this.quarter.h,g.avg,4); this.gauss(g.avg,this.tiny,1.1*this.dpr);
+    if (px<=0) { g.soft=g.avg; return; }
+    if (px<9) { this.shrink(input,W,H,g.soft2,2); this.gauss(g.soft2,g.swap2,px/2); g.soft=g.soft2; } else { this.shrink(this.half.t,this.half.w,this.half.h,g.soft4,2); this.gauss(g.soft4,g.swap4,px/4); g.soft=g.soft4; }
+  }
+  render() {
+    const gl=this.gl, ask=this.timer&&this.asked.length<6?gl.createQuery():null; if (ask) gl.beginQuery(this.timer.TIME_ELAPSED_EXT,ask);
+    let input=this.bg, below=this.sceneStale; this.sceneStale=false;
+    for (const g of this.order) { if (g.hidden) continue;
+      if (g.kind<2&&(below||g.blurStale)) { this.soften(g,input); g.blurStale=false; g.stale=true; }
+      if (below||g.stale) { this.paint(g,input); g.stale=false; below=true; }
+      input=g.out.t; }
+    gl.useProgram(this.show.p); this.bind(0,input); gl.uniform1i(this.show.u.uTex,0); this.pass(this.show,null,this.cv.width,this.cv.height);
+    if (ask) { gl.endQuery(this.timer.TIME_ELAPSED_EXT); this.asked.push(ask); } this.collect();
+  }
+  collect() { const gl=this.gl; if (!this.timer) return; while (this.asked.length) { const q=this.asked[0]; if (!gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE)) break; if (!gl.getParameter(this.timer.GPU_DISJOINT_EXT)) this.cost=lerp(this.cost??0,gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6,this.cost==null?1:.15); gl.deleteQuery(q); this.asked.shift(); } }
+  poll(n=0) { if (!this.timer||!this.asked.length||n>20) return; setTimeout(() => { this.collect(); this.onstill(); this.poll(n+1); },30); }
+  paint(g,input) {
+    const gl=this.gl, u=this.draw.u, v=g.values, head=[],tail=[],lag=[],band=[],ink=[],at=[], K=v.merge*Math.max(0,g.wet.x), live=g.pieces.filter(o => !o.gone); let x0=1e5,y0=1e5,x1=-1e5,y1=-1e5; gl.useProgram(this.draw.p);
+    for (const o of live) { const s=this.shape(o), z=.94-.0035*o.lag; head.push(s.x,s.y,s.w,s.h); tail.push(o.tx,o.ty,s.w*z,s.h*z); lag.push(Math.min(o.lag*.9,44)); band.push(o.parent?Math.min(s.w,s.h)*2:1e3); ink.push(o.ink??0); at.push(Math.round((o.x-o.w/2)*this.dpr)/this.dpr,Math.round((o.y-o.h/2)*this.dpr)/this.dpr);
+      x0=Math.min(x0,s.x-s.w,o.tx-s.w); y0=Math.min(y0,s.y-s.h,o.ty-s.h); x1=Math.max(x1,s.x+s.w,o.tx+s.w); y1=Math.max(y1,s.y+s.h,o.ty+s.h); }
+    const pad=n => a => { while (a.length<MAX*n) a.push(0); return a; };
+    gl.uniform4fv(u.uHead,pad(4)(head)); gl.uniform4fv(u.uTail,pad(4)(tail)); gl.uniform1fv(u.uLag,pad(1)(lag)); gl.uniform1fv(u.uBand,pad(1)(band)); gl.uniform1fv(u.uInk,pad(1)(ink)); gl.uniform2fv(u.uGrainAt,pad(2)(at));
+    gl.uniform1i(u.uCount,live.length); gl.uniform1i(u.uKind,g.kind); gl.uniform4f(u.uBox,x0-72,y0-72,x1+72,y1+72); gl.uniform2f(u.uRes,this.W,this.H); gl.uniform1f(u.uDpr,this.cv.width/this.W);
+    gl.uniform1f(u.uRadius,MEANS.round(v.round)); gl.uniform1f(u.uMerge,K); gl.uniform1f(u.uTheme,this.theme); gl.uniform1f(u.uSoftness,g.kind===2?MEANS.feather(v.soft):MEANS.soft(v.soft));
+    if (g.kind===2) gl.uniform3f(u.uFlat,...this.flat(g)); else {
+      gl.uniform1f(u.uRim,MEANS.rim(v.rim)); gl.uniform1f(u.uBend,MEANS.bend(v.bend)); gl.uniform1f(u.uSplit,MEANS.split(v.split)); gl.uniform1f(u.uShine,v.shine/100); gl.uniform1f(u.uFrost,v.frost/100); gl.uniform1f(u.uGrain,(v.grain||0)/100); gl.uniform1f(u.uTint,g.kind===0?MEANS.hint(v.colour):v.colour/100);
+      gl.uniform3f(u.uDeep,...rgb(this.hue[0])); gl.uniform3f(u.uPale,...rgb(this.hue[1])); }
+    [[input,'uScene'],[g.soft?.t||input,'uBlurred'],[g.avg?.t||input,'uAverage'],[this.noise,'uNoise']].forEach(([t,n],i) => { this.bind(i,t); gl.uniform1i(u[n],i); });
+    gl.bindFramebuffer(gl.FRAMEBUFFER,g.out.f); gl.viewport(0,0,g.out.w,g.out.h); gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+}
+
+// Fine grain: random values with the slow part taken out, so it reads as an even surface and not as blotches.
+function grain(n) { let s=7; const r=() => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0,(s^s>>>14)>>>0)/4294967296), a=Float32Array.from({ length:n*n },() => r()+r()-1), b=new Uint8Array(n*n*4), at=(x,y) => a[((y+n)%n)*n+(x+n)%n];
+  for (let y=0;y<n;y++) for (let x=0;x<n;x++) { let m=0; for (let j=-1;j<=1;j++) for (let i=-1;i<=1;i++) m+=at(x+i,y+j); const v=clamp(128+(at(x,y)-m/9*.85)*118,0,255), k=(y*n+x)*4; b[k]=b[k+1]=b[k+2]=v; b[k+3]=255; } return b; }
+</script>
+<script>
+/* The page: pieces, panel, presets. The drawing is in glass.js, the ready-made scenes in scenes.js. */
+'use strict';
+const $ = s => document.querySelector(s), el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const store = { get(k) { try { return JSON.parse(localStorage.getItem('glass-materials.'+k)); } catch { return null; } }, set(k,v) { try { localStorage.setItem('glass-materials.'+k, JSON.stringify(v)); return true; } catch { return false; } } };
+
+/* ---------- The three materials and their sliders ---------- */
+// name, key, start value
+const MATERIALS = [
+  { id:'water', name:'Water glass', tab:'Water', kind:0, city:'Rome', zone:'Europe/Rome', dials:{
+    Glass: [['Refraction','bend',49],['Refraction width','rim',9],['Colour split','split',25],['Frost','frost',3]],
+    Colour: [['System colour','colour',3]],
+    Edge: [['Roundness','round',40],['Softness','soft',20],['Highlight','shine',7]],
+    Movement: [['Flow','flow',21],['Merge distance','merge',40]] } },
+  { id:'frost', name:'Frosted glass', tab:'Frosted', kind:1, city:'Tokyo', zone:'Asia/Tokyo', dials:{
+    Glass: [['Refraction','bend',12],['Refraction width','rim',50],['Colour split','split',0],['Frost','frost',35],['Grain','grain',21]],
+    Colour: [['System colour','colour',20]],
+    Edge: [['Roundness','round',60],['Softness','soft',42],['Highlight','shine',8]],
+    Movement: [['Flow','flow',21],['Merge distance','merge',40]] } },
+  { id:'flat', name:'Flat colour', tab:'Flat', kind:2, city:'New York', zone:'America/New_York', dials:{
+    Colour: [['Dark shade','dark',30],['Light shade','light',10]],
+    Edge: [['Roundness','round',60],['Softness','soft',0]],
+    Movement: [['Flow','flow',21],['Merge distance','merge',40]] } },
+];
+const list = m => Object.values(m.dials).flat();
+const START = Object.fromEntries(MATERIALS.map(m => [m.id, Object.fromEntries(list(m).map(([,k,v]) => [k,v]))]));
+const HUES = [['Violet','#6750a4','#d0bcff'],['Blue','#2a5fb0','#a9c8ff'],['Green','#2c6a50','#9bdcba'],['Clay','#9c4632','#ffb8a2']];
+const whole = v => Math.max(0, Math.min(100, Math.round(+v)));
+const clean = (saved, base=START) => Object.fromEntries(MATERIALS.map(m => [m.id, Object.fromEntries(list(m).map(([,k]) => [k, Number.isFinite(saved?.[m.id]?.[k]) ? whole(saved[m.id][k]) : base[m.id][k]]))]));
+const colour = c => typeof c==='string' && (HUES.some(h => h[0]===c) || /^#[0-9a-f]{6}$/i.test(c)) ? c : 'Violet';
+
+const saved = store.get('now') || {};
+const state = { values: clean(saved.values), hue: colour(saved.hue), mode: ['dark','light'].includes(saved.mode) ? saved.mode : (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')), bg: ['dawn','night','window'].includes(saved.bg) ? saved.bg : 'dawn', tab: Math.max(0, MATERIALS.findIndex(m => m.id===saved.tab)) };
+let presets = (Array.isArray(store.get('presets')) ? store.get('presets') : []).filter(p => p && typeof p.name==='string').map(p => ({ name:p.name.slice(0,28), values:clean(p.values), hue:colour(p.hue) })), picture = null;
+const remember = () => store.set('now', { values:state.values, hue:state.hue, mode:state.mode, bg:state.bg==='own'?'dawn':state.bg, tab:MATERIALS[state.tab].id });
+
+/* ---------- The pieces ---------- */
+const stage = $('#stage');
+const FACE = `<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="currentColor" stroke-linecap="round">${[...Array(12)].map((_,i) => `<line x1="50" y1="3" x2="50" y2="${i%3?7:12}" stroke-width="${i%3?1.8:3.2}" transform="rotate(${i*30} 50 50)"/>`).join('')}<line class="h" x1="50" y1="50" x2="50" y2="28" stroke-width="5"/><line class="m" x1="50" y1="50" x2="50" y2="14" stroke-width="3.4"/><line class="s" x1="50" y1="59" x2="50" y2="12" stroke-width="1.6"/></g><circle cx="50" cy="50" r="3.4" fill="currentColor"/></svg>`;
+const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const piece = (cls, html, tag='div') => { const e = el(tag, { className:'piece '+cls, innerHTML:html }); if (tag==='button') e.type='button'; else e.tabIndex=0; stage.append(e);
+  return { el:e, cls, x:0,y:0,vx:0,vy:0, tx:0,ty:0,tvx:0,tvy:0, q:0,qv:0, s:1,sv:0, lag:0, e:1, drag:null }; };
+const groups = MATERIALS.map(m => {
+  const pill = piece('pill', `<span>${m.name}</span>`), card = piece('card', `${FACE}<b>${m.city}</b><time></time><small></small>`), plus = piece('plus', PLUS, 'button'), child = piece('child', '<span>Timer</span><span class="left">05:00</span>');
+  card.zone = m.zone; child.parent = plus; child.el.dataset.in = '';
+  for (const [o,name] of [[pill,`${m.name} pill`],[card,`${m.name} card, ${m.city}`],[child,`${m.name} timer`]]) { o.el.setAttribute('role','group'); o.el.setAttribute('aria-label',name+'. Arrow keys move it.'); }
+  return { id:m.id, kind:m.kind, values:state.values[m.id], pieces:[pill,card,plus,child], plus, child, card, open:true };
+});
+const glass = new Glass(stage, groups, { themeTo: state.mode==='dark'?1:0 });
+if (!glass.gl) stage.append(el('p', { className:'nogl', textContent:'This browser has WebGL 2 turned off, so the glass can’t be drawn here. Turn on hardware acceleration in its settings, then reload.' }));
+
+function layout() {
+  const { W,H } = glass, three = W>=690, cw = three ? Math.min(232,(W-24*4)/3) : Math.min(248,W-48), step = three ? Math.min(cw+72,(W-cw-48)/2) : 0, top = Math.max(24,(H-416)/2);
+  groups.forEach((g,i) => { const hide = !three && i!==state.tab, x = W/2+(three?(i-1)*step:0), [pill,card,plus,child] = g.pieces;
+    if (hide!==!!g.hidden) { g.hidden=hide; glass.sceneStale=true; } g.pieces.forEach(o => o.el.hidden=hide);
+    [[pill,x,top+28,cw,56],[card,x,top+204,cw,248],[plus,x-cw/2+32,top+384,64,64],[child,x+44,top+384,cw-88,64]].forEach(([o,x,y,w,h]) => { Object.assign(o,{ hx:x,hy:y,w,h,x,y,tx:x,ty:y,vx:0,vy:0,tvx:0,tvy:0 }); o.el.style.width=w+'px'; o.el.style.height=h+'px'; });
+    if (!g.open) Object.assign(child,{ x:plus.x,y:plus.y,tx:plus.x,ty:plus.y }); });
+  glass.changed();
+}
+function split(g, open) { // the timer grows out of the round button, or goes back into it
+  const { plus,child } = g; g.open = open; plus.el.setAttribute('aria-expanded',open); plus.el.setAttribute('aria-label',open?'Close timer':'Open timer');
+  if (open) { child.gone=false; child.el.dataset.in=''; child.left=300; const room=glass.W-plus.x-plus.w/2-24-child.w, side=room>8?1:-1; child.hx=plus.x+side*(plus.w/2+24+child.w/2); child.hy=plus.y; } else delete child.el.dataset.in;
+  child.drag=null; child.tween={ from:child.gone===false&&open&&child.e===1&&!child.tween?0:child.e, to:open?1:0, t:0 }; tick(); glass.wake();
+}
+groups.forEach(g => { const p=g.plus.el; p.setAttribute('aria-expanded','true'); p.setAttribute('aria-label','Close timer');
+  for (const o of g.pieces) {
+    const at = e => { const b=stage.getBoundingClientRect(); return [e.clientX-b.left,e.clientY-b.top]; }, inside = () => { o.hx=clamp(o.hx,24,glass.W-24); o.hy=clamp(o.hy,24,glass.H-24); };
+    o.el.addEventListener('pointerdown', e => { if (e.button||o.tween) return; const [x,y]=at(e); o.drag={ x:o.x,y:o.y, dx:x-o.x,dy:y-o.y, fx:x,fy:y, far:false }; o.el.setPointerCapture(e.pointerId); glass.raise(g); glass.wake(); });
+    o.el.addEventListener('pointermove', e => { const d=o.drag; if (!d) return; const [x,y]=at(e); d.far=d.far||Math.hypot(x-d.fx,y-d.fy)>6; if (d.far) { d.x=x-d.dx; d.y=y-d.dy; glass.wake(); } });
+    const drop = () => { const d=o.drag; if (!d) return; o.drag=null; o.skip=d.far; if (d.far) { o.hx=d.x; o.hy=d.y; inside(); } else o.sv-=1.6; glass.wake(); };
+    o.el.addEventListener('pointerup',drop); o.el.addEventListener('pointercancel',drop);
+    o.el.addEventListener('keydown', e => { const by={ ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1] }[e.key]; if (!by) return; e.preventDefault(); const n=e.shiftKey?48:16; o.hx+=by[0]*n; o.hy+=by[1]*n; inside(); glass.raise(g); glass.wake(); });
+    if (o===g.plus) o.el.addEventListener('click', e => { if (o.skip&&e.detail) { o.skip=false; return; } split(g,!g.open); });
+  } });
+
+/* The clocks are drawn over the glass, so a passing second never redraws it. */
+const fmt = {}; function parts(tz) { fmt[tz] ??= new Intl.DateTimeFormat('en-GB',{ timeZone:tz, year:'numeric', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23' }); const o={}; for (const p of fmt[tz].formatToParts(new Date())) o[p.type]=p.value; return o; }
+const utc = p => Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute);
+function tick() {
+  const home = parts('Europe/Rome');
+  for (const g of groups) { const p=parts(g.card.zone), e=g.card.el, turn=(c,d)=>e.querySelector(c).setAttribute('transform',`rotate(${d} 50 50)`); turn('.h',(p.hour%12)*30+p.minute/2); turn('.m',p.minute*6+p.second/10); turn('.s',p.second*6);
+    e.querySelector('time').textContent=`${p.hour}:${p.minute}`; const off=Math.round((utc(p)-utc(home))/36e5), day=Math.round((Date.UTC(p.year,p.month-1,p.day)-Date.UTC(home.year,home.month-1,home.day))/864e5); e.querySelector('small').textContent=['Yesterday','Today','Tomorrow'][day+1]+(off?`, ${off>0?'+':'−'}${Math.abs(off)} h`:'');
+    const c=g.child; c.left ??= 300; c.el.querySelector('.left').textContent=`${String(c.left/60|0).padStart(2,'0')}:${String(c.left%60).padStart(2,'0')}`; }
+}
+setInterval(() => { groups.forEach(g => { if (g.open) g.child.left=g.child.left>0?g.child.left-1:300; }); tick(); },1000); tick();
+
+/* ---------- Background ---------- */
+function scene() {
+  if (state.bg!=='own') return glass.scene(background(state.bg,glass.W,glass.H,glass.dpr));
+  const c=el('canvas',{ width:glass.cv.width,height:glass.cv.height }), k=Math.max(c.width/picture.width,c.height/picture.height), w=picture.width*k, h=picture.height*k, x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(picture,(c.width-w)/2,(c.height-h)/2,w,h); glass.scene(c);
+}
+function setBg(k) { state.bg=k; document.querySelectorAll('[data-bg]').forEach(b => b.setAttribute('aria-pressed',b.dataset.bg===k)); $('.file').toggleAttribute('data-on',k==='own'); if (glass.W) scene(); remember(); }
+document.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => setBg(b.dataset.bg));
+$('#picture').onchange = async e => { const f=e.target.files[0]; e.target.value=''; if (!f) return; try { picture=await createImageBitmap(f); setBg('own'); say('Your picture stays in this browser and is gone after a reload.'); } catch { say('That file can’t be opened as a picture. Try a PNG, JPEG or WebP.'); } };
+
+/* ---------- Mode and system colour ---------- */
+function setMode(m) { state.mode=m; document.documentElement.dataset.mode=m; document.querySelectorAll('button[data-mode]').forEach(b => b.setAttribute('aria-pressed',b.dataset.mode===m)); glass.themeTo=m==='dark'?1:0; glass.wake(); remember(); }
+document.querySelectorAll('button[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+// Any colour becomes a deep and a pale version of itself, like the ready ones.
+function pair(c) {
+  const h=HUES.find(h => h[0]===c); if (h) return [h[1],h[2]]; const [r,g,b]=rgb(c), max=Math.max(r,g,b), min=Math.min(r,g,b), d=max-min, l=(max+min)/2, s=d?d/(1-Math.abs(2*l-1)):0, a=d?(max===r?(g-b)/d%6:max===g?(b-r)/d+2:(r-g)/d+4)*60:0;
+  const to=(s,l) => '#'+[0,8,4].map(n => { const k=(n+(a+360)%360/30)%12; return Math.round(255*(l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0'); }).join(''); return [to(Math.min(s,.62),.4),to(Math.min(s*1.1,1),.84)]; }
+function setHue(c, keep) { state.hue=c; const [deep,pale]=pair(c), r=document.documentElement.style; r.setProperty('--deep',deep); r.setProperty('--pale',pale); document.querySelectorAll('.hues button').forEach(b => b.setAttribute('aria-pressed',b.dataset.hue===c)); $('.own').toggleAttribute('data-on',c[0]==='#'); glass.hue=[deep,pale]; glass.changed(); if (!keep) remember(); }
+$('.hues').append(...HUES.map(([n,d]) => { const b=el('button',{ type:'button',title:n,onclick:()=>setHue(n) },el('i')); b.dataset.hue=n; b.style.setProperty('--c',d); b.setAttribute('aria-label',n); return b; }), (() => { const i=el('input',{ type:'color',value:'#d0407a',oninput:()=>setHue(i.value) }); i.setAttribute('aria-label','Your own system colour'); return el('label',{ className:'own',title:'Your own colour' },el('i'),i); })());
+
+/* ---------- Sliders ---------- */
+const tabs = $('.tabs'); MATERIALS.forEach((m,i) => { const b=el('button',{ type:'button',id:'tab-'+m.id,textContent:m.tab,onclick:()=>setTab(i) }); b.setAttribute('role','tab'); b.setAttribute('aria-controls','dials'); tabs.append(b); });
+tabs.onkeydown = e => { const d={ ArrowRight:1,ArrowLeft:-1 }[e.key]; if (d) { setTab((state.tab+d+3)%3); tabs.children[state.tab].focus(); } };
+function setTab(i) { state.tab=i; [...tabs.children].forEach((b,n) => { b.setAttribute('aria-selected',n===i); b.tabIndex=n===i?0:-1; }); $('#dials').setAttribute('aria-labelledby','tab-'+MATERIALS[i].id); dials(); if (glass.W&&glass.W<690) layout(); remember(); }
+function dials() {
+  const m=MATERIALS[state.tab], v=state.values[m.id];
+  $('#dials').replaceChildren(...Object.entries(m.dials).flatMap(([title,rows]) => [el('h2',{ textContent:title }), ...rows.map(([name,key]) => {
+    const out=el('output',{ textContent:v[key] }), input=el('input',{ type:'range',min:0,max:100,value:v[key] }), row=el('label',{ className:'dial' },el('span',{ textContent:name }),input,out); row.style.setProperty('--v',v[key]+'%');
+    input.dataset.key=key; input.oninput=()=>{ v[key]=+input.value; out.textContent=input.value; row.style.setProperty('--v',input.value+'%'); glass.changed(groups[state.tab],key==='frost'); remember(); }; return row; })]),
+    el('div',{ className:'back' },el('button',{ type:'button',className:'quiet',textContent:`Reset ${m.name.toLowerCase()}`,onclick:()=>{ Object.assign(v,START[m.id]); show(); say(`${m.name} is back to its start values.`); } }),el('button',{ type:'button',className:'quiet',textContent:'Put pieces back',onclick:()=>{ groups.forEach(g => { if (!g.open) split(g,true); }); layout(); } })));
+}
+function show() { groups.forEach(g => g.values=state.values[g.id]); glass.changed(null,true); setHue(state.hue); dials(); }
+
+/* ---------- Presets, before, copy ---------- */
+let quiet; const say = (t,stay) => { clearTimeout(quiet); $('#say').textContent=t; if (!stay) quiet=setTimeout(() => $('#say').textContent='',6000); };
+function kept() { $('#kept').replaceChildren(...presets.map((p,i) => { const load=el('button',{ type:'button',textContent:p.name,title:'Load '+p.name,onclick:()=>{ state.values=clean(p.values); state.hue=p.hue; show(); say(`Loaded ${p.name}.`); } }), drop=el('button',{ type:'button',textContent:'×',onclick:()=>{ presets.splice(i,1); store.set('presets',presets); kept(); say(`Deleted ${p.name}.`); } }); drop.setAttribute('aria-label','Delete '+p.name); return el('span',{},load,drop); })); }
+$('#save').onsubmit = e => { e.preventDefault(); const name=$('#name').value.trim()||`Setup ${presets.length+1}`; presets=presets.filter(p => p.name!==name); presets.push({ name,values:clean(state.values),hue:state.hue }); $('#name').value=''; kept(); say(store.set('presets',presets)?`Saved ${name}. Hold for before now shows it.`:`Saved ${name} until you close this page. This browser doesn’t let the page keep it.`); };
+const before = $('#before'); function hold(on) { if (on===before.hasAttribute('data-held')) return; before.toggleAttribute('data-held',on); const p=presets.at(-1); groups.forEach(g => g.values=(on?(p?p.values:START):state.values)[g.id]); const h=on?(p?p.hue:'Violet'):state.hue, now=state.hue; setHue(h,true); state.hue=now; glass.changed(null,true); say(on?`Showing ${p?p.name:'the start values'}.`:'',on); }
+before.onpointerdown = e => { before.setPointerCapture(e.pointerId); hold(true); }; before.onpointerup = before.onpointercancel = before.onblur = () => hold(false);
+before.onkeydown = e => { if (e.key===' '||e.key==='Enter') { e.preventDefault(); hold(true); } }; before.onkeyup = () => hold(false);
+const text = () => MATERIALS.map(m => `${m.name}: ${list(m).map(([n,k]) => `${n.toLowerCase()} ${state.values[m.id][k]}`).join(', ')}`).join('\n')+`\nSystem colour: ${state.hue.toLowerCase()}`;
+$('#copy').onclick = async () => { try { await navigator.clipboard.writeText(text()); say('Copied the values of all three materials.'); } catch { say(text(),true); } };
+
+/* ---------- Drawing time ---------- */
+let sum=0, count=0, shown=0; const cost = still => { const t=glass.timer&&glass.cost!=null ? `${glass.cost.toFixed(1)} ms of graphics work per frame` : count>3 ? `${Math.round(count/sum)} frames per second` : ''; $('#cost').textContent = still ? `Still, so nothing is drawn.${t?` Last movement: ${t}.`:''}` : t ? t[0].toUpperCase()+t.slice(1)+'.' : ''; };
+glass.ondrawn = (dt,busy) => { if (!shown) { sum=count=0; shown=performance.now(); return; } sum+=dt; count++; if (busy&&performance.now()-shown>300) { shown=performance.now(); cost(false); } };
+glass.onstill = () => { cost(true); shown=0; };
+
+/* ---------- Start ---------- */
+new ResizeObserver(() => { if (glass.resize()) { layout(); scene(); glass.flush(); } }).observe(stage);
+setMode(state.mode); setHue(state.hue); setBg(state.bg); setTab(state.tab); kept();
+</script>
+</body>
+</html>
