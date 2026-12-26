@@ -15,7 +15,7 @@ Apple Clock is the main inspiration, reimagined rather than copied. Corners, edg
 
 ## Look
 
-Three materials, each in its place: a solid window, clocks of water glass in the sky of their city, a rail of sections, buttons and a search bar of water glass, and in a narrow window a bar of frosted glass at the bottom. What scrolls out of view dissolves into its own light. `notes.md` has them as L22 to L28, with all the values, and the sizes as S3 to S12. Once a look works well here, it moves to the rest of the desktop.
+Three materials, each in its place: a solid window, clocks of water glass in the sky of their city, a rail of sections, buttons and a search bar of water glass, and in a narrow window a bar of frosted glass at the bottom. What scrolls out of view dissolves into a short, dark, grainy blur. `notes.md` has them as L22 to L29, with all the values, and the sizes as S3 to S12. Once a look works well here, it moves to the rest of the desktop.
 
 To try other values, open [the materials page](docs/looks/2026-12-26-glass-materials.html), press "Copy values" and paste them into `~/.config/shojiwm-clock/materials.txt`. The open window follows the file. Without it the app uses `assets/materials.txt`. The page opens with the values of L19 to L21, which have more flow and rounder corners than the app has now.
 
