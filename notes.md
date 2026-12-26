@@ -329,7 +329,7 @@ Drawn in three steps:
 |---|---|---|---|
 | Refraction | 90 | 90 | 90 |
 | Refraction width | 45 | 50 | 50 |
-| Colour split (up to 12% between red and blue) | 20 | 10 | 10 |
+| Colour split (red and blue up to 12% either way) | 20 | 10 | 10 |
 | Frost | 10 | 32 | 22 |
 | Tint | 4 | 20 | 62 |
 | Flow | 60 | 55 | 75 |
