@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Broken ice directions</title>
+<style>
+:root {
+  --paper: #f4f3ef;
+  --ink: #1c1e23;
+  --ink-2: #5a5e69;
+  --rule: #d8d6d0;
+  --accent: #6750a4;
+  --fail: #9b3d2a;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font: 16px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+main { max-width: 1120px; margin: 0 auto; padding: 56px 24px 104px; }
+h1 { font-size: clamp(2rem, 4.2vw, 2.9rem); line-height: 1.1; letter-spacing: -0.02em; margin: 8px 0 18px; font-weight: 650; text-wrap: balance; }
+h2 { font-size: 1.6rem; line-height: 1.2; letter-spacing: -0.01em; margin: 0; font-weight: 650; text-wrap: balance; }
+h2 span { font-weight: 400; color: var(--ink-2); font-size: 1rem; margin-left: 10px; white-space: nowrap; }
+h3 { font-size: 1.15rem; margin: 0 0 8px; font-weight: 650; }
+p { margin: 0 0 14px; max-width: 66ch; }
+.eyebrow { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: 1.08rem; color: var(--ink-2); }
+ol.look, ul.list { padding-left: 20px; margin: 0 0 14px; max-width: 66ch; }
+ol.look li, ul.list li { margin: 0 0 6px; }
+.note { font-size: 14px; color: var(--ink-2); }
+.dir { margin-top: 64px; padding-top: 28px; border-top: 1px solid var(--rule); }
+.dir-head { display: grid; grid-template-columns: 44px 1fr; gap: 4px 14px; align-items: start; }
+.num { font-size: 2rem; font-weight: 300; line-height: 1.1; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.why { margin: 10px 0 0; color: var(--ink-2); }
+dl.specs { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px 28px; margin: 22px 0 26px; padding: 0; font-size: 14.5px; }
+dl.specs div { border-top: 1px solid var(--rule); padding-top: 10px; }
+dt { font-size: 11.5px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+dd { margin: 3px 0 0; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+@media (max-width: 900px) { .pair { grid-template-columns: 1fr; } }
+.stage { margin: 0; }
+.stage figcaption { margin: 10px 2px 0; font-size: 13.5px; color: #5a5e69; }
+.stage figcaption b { color: #1c1e23; font-weight: 600; }
+
+/* Wallpapers: stand-ins with a sun or a moon right behind the clock card, the hardest spot for text. */
+.wall {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 52 / 34;
+  border-radius: 22px;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.wall.light {
+  background:
+    radial-gradient(circle at 36.5% 35%, #fffdf3 0, #fff6d6 8%, rgba(255,246,214,0) 27%),
+    radial-gradient(70% 38% at 12% 100%, rgba(150,196,140,.9) 0, rgba(150,196,140,0) 100%),
+    radial-gradient(60% 30% at 92% 96%, rgba(126,178,120,.85) 0, rgba(126,178,120,0) 100%),
+    linear-gradient(180deg, #9fcdf1 0%, #cfe6f6 46%, #f4dcc3 80%, #eac4a0 100%);
+}
+.wall.dark {
+  background:
+    radial-gradient(circle at 36% 34%, #f5f8ff 0, #d4e0ff 3%, rgba(160,186,255,.5) 9%, rgba(160,186,255,0) 25%),
+    radial-gradient(60% 50% at 86% 92%, rgba(136,96,236,.5) 0, rgba(136,96,236,0) 100%),
+    radial-gradient(50% 45% at 8% 12%, rgba(44,140,170,.4) 0, rgba(44,140,170,0) 100%),
+    linear-gradient(180deg, #0a1022 0%, #16203d 56%, #241a3c 100%);
+}
+
+/* One glass element, styled by the variables each direction sets. */
+.glass {
+  position: relative;
+  color: var(--ink);
+  background: var(--body);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  box-shadow: var(--edge);
+}
+.clock-card { position: absolute; left: 4.6%; top: 20.5%; width: 36.5%; height: 69%; border-radius: 5.4cqw; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2cqw; padding: 4cqw 3cqw; }
+.face { width: 46%; height: auto; color: var(--ink); overflow: visible; }
+.city { display: inline-block; font-size: 3.3cqw; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; text-shadow: var(--tshadow); }
+.digits { display: inline-block; font-size: 6.3cqw; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; text-shadow: var(--tshadow); }
+.caption { display: inline-block; font-size: 3cqw; color: var(--ink-2); text-shadow: var(--tshadow); }
+
+.bar-seg { position: absolute; left: 50%; top: 4.6%; transform: translateX(-50%); height: 6.9cqw; padding: 0 3.6cqw; border-radius: 999px; display: flex; align-items: center; gap: 2cqw; font-size: 3.1cqw; white-space: nowrap; text-shadow: var(--tshadow); }
+.dot { width: 1.9cqw; height: 1.9cqw; border-radius: 50%; background: var(--on); flex: none; }
+.bar-time { font-weight: 650; font-variant-numeric: tabular-nums; }
+.bar-city { color: var(--ink-2); }
+
+.controls { position: absolute; right: 4%; top: 39%; width: 43%; display: flex; flex-direction: column; gap: 3.4cqw; }
+.row { height: 8.7cqw; border-radius: 999px; padding: 0 4cqw 0 4.6cqw; display: flex; align-items: center; justify-content: space-between; font-size: 3.2cqw; font-weight: 600; text-shadow: var(--tshadow); }
+.row .sub { color: var(--ink-2); font-weight: 500; margin-left: .5em; }
+.toggle { position: relative; width: 12cqw; height: 7.4cqw; border-radius: 999px; background: var(--on); flex: none; }
+.toggle i { position: absolute; top: .9cqw; right: .9cqw; width: 5.6cqw; height: 5.6cqw; border-radius: 50%; background: var(--knob); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.btns { display: flex; gap: 3cqw; align-items: center; }
+.round { width: 8.7cqw; height: 8.7cqw; border-radius: 50%; display: grid; place-items: center; }
+.round svg { width: 38%; height: 38%; fill: currentColor; }
+.pill-btn { height: 8.7cqw; padding: 0 5cqw; border-radius: 999px; display: inline-flex; align-items: center; font-size: 3.2cqw; font-weight: 600; text-shadow: var(--tshadow); }
+
+/* Direction 1: Thaw, which evolves Crystal Ice. */
+.dir-thaw .stage[data-ui="light"] {
+  --ink: #16202e; --ink-2: rgba(22,32,46,.72);
+  --body: linear-gradient(160deg, rgba(249,252,255,.56), rgba(218,230,243,.5));
+  --blur: blur(20px) saturate(1.15);
+  --edge: inset 0 0 0 1px rgba(244,251,255,.7), inset 0 0 0 4px rgba(255,255,255,.12), 0 12px 28px rgba(18,40,70,.16);
+  --on: #3d78c4; --knob: #ffffff; --tshadow: none;
+}
+.dir-thaw .stage[data-ui="dark"] {
+  --ink: #f3f7fc; --ink-2: rgba(243,247,252,.72);
+  --body: linear-gradient(160deg, rgba(74,84,100,.52), rgba(14,18,26,.56));
+  --blur: blur(20px) saturate(1.1);
+  --edge: inset 0 0 0 1px rgba(234,244,255,.3), inset 0 0 0 4px rgba(255,255,255,.05), 0 12px 28px rgba(0,0,0,.3);
+  --on: #8fb8ea; --knob: #0e141e; --tshadow: none;
+}
+.dir-thaw .clock-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none; background: linear-gradient(118deg, transparent 0 35%, rgba(255,255,255,.42) 38%, rgba(255,255,255,0) 41%, transparent 58%, rgba(255,255,255,.24) 61%, rgba(255,255,255,0) 63%); }
+.dir-thaw .stage[data-ui="dark"] .clock-card::after { opacity: .6; }
+
+/* Direction 2: Night, the dark glass of the live activity. */
+.dir-night .stage {
+  --ink: #ffffff; --ink-2: rgba(255,255,255,.62); --ink-3: rgba(255,255,255,.16);
+  --body: rgba(11,14,20,.52);
+  --blur: blur(16px) saturate(1.05);
+  --edge: inset 0 1px 0 rgba(255,255,255,.26), inset 0 0 0 1px rgba(255,255,255,.08), 0 10px 24px rgba(0,0,0,.18);
+  --on: #8ecbff; --knob: #0d1017; --tshadow: none;
+}
+.dir-night .bar-seg { --body: #0d1017; --blur: none; --edge: inset 0 0 0 1px rgba(255,255,255,.12); }
+.dir-night .clock-card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 44%); }
+
+/* Direction 3: Lens, new: tinted, with a lens edge and ink that follows the wallpaper. */
+.dir-lens .stage[data-ui="light"] {
+  --ink: #141220; --ink-2: rgba(20,18,32,.72);
+  --body: linear-gradient(135deg, rgba(255,255,255,.62), rgba(255,255,255,.48)), radial-gradient(120% 90% at 0% 0%, rgba(103,80,164,.24), rgba(103,80,164,0) 62%);
+  --blur: blur(24px) saturate(1.6);
+  --edge: inset 0 0 0 1px rgba(255,255,255,.75), inset 0 0 16px 3px rgba(255,255,255,.34), 0 14px 30px rgba(44,32,76,.18);
+  --spec: linear-gradient(150deg, rgba(255,255,255,.4), rgba(255,255,255,0) 36%);
+  --on: #6750a4; --knob: #ffffff; --tshadow: 0 1px 1px rgba(255,255,255,.35);
+}
+.dir-lens .stage[data-ui="dark"] {
+  --ink: #ffffff; --ink-2: rgba(255,255,255,.74);
+  --body: linear-gradient(135deg, rgba(50,42,76,.54), rgba(18,16,28,.5)), radial-gradient(120% 90% at 0% 0%, rgba(208,188,255,.24), rgba(208,188,255,0) 62%);
+  --blur: blur(24px) saturate(1.5);
+  --edge: inset 0 0 0 1px rgba(255,255,255,.26), inset 0 0 16px 2px rgba(208,188,255,.16), 0 14px 30px rgba(0,0,0,.34);
+  --spec: linear-gradient(150deg, rgba(255,255,255,.16), rgba(255,255,255,0) 36%);
+  --on: #d0bcff; --knob: #1d1530; --tshadow: 0 1px 2px rgba(0,0,0,.3);
+}
+.dir-lens .clock-card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none; background: var(--spec); }
+
+/* Readability table */
+table.read { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; margin: 6px 0 8px; }
+table.read th, table.read td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table.read th { font-weight: 600; color: var(--ink-2); font-size: 13px; letter-spacing: .02em; }
+table.read td small { display: block; color: var(--ink-2); font-size: 12.5px; }
+.tablewrap { overflow-x: auto; }
+table.read { min-width: 620px; }
+table.read td.fail { color: var(--fail); font-weight: 700; }
+.call h3 { margin-top: 28px; }
+.call { margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--rule); }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">Clock app · Explore</p>
+  <h1>Three ways to replace broken ice</h1>
+  <p class="lede">I read “broken ice” as Crystal Ice, the theme in src/theme.rs on shoji-bar-4’s main branch. Tell me if you meant something else.</p>
+  <p class="lede">Each direction puts the same clock card, alarm row, round button, Edit button and bar pill over a light and a dark wallpaper. The wallpapers are stand-ins with a sun or a moon right behind the card, the hardest spot for text. The blur is Chromium’s, not ShojiWM’s, and the pixel and saturation values below are this preview’s, so use the page for mood and readability. Check the pick on your real desktop before you adopt it.</p>
+
+  <p><b>What to look for</b></p>
+  <ol class="look">
+    <li>Can you read the time and the labels at a glance over the bright spot?</li>
+    <li>Does the glass still read as glass, or as a grey patch?</li>
+    <li>Is it one family with the live activity, and still its own style?</li>
+  </ol>
+  <p class="note">Ink follows each direction’s own rule. Thaw follows the light or dark mode, and these stages set the mode to match the wallpaper. Night is always dark. Lens picks its ink from the wallpaper under the card.</p>
+
+  <section class="dir dir-thaw" aria-labelledby="d1">
+    <header class="dir-head">
+      <p class="num">1</p>
+      <div>
+        <h2 id="d1">Thaw <span>evolves Crystal Ice</span></h2>
+        <p class="why">Keeps what Crystal Ice does well: a cold frosted body, an icy edge, and ink that follows light or dark mode. It changes the fill and the edge, and adds one glint across the card, like the diagonal streaks in your sketch.</p>
+      </div>
+    </header>
+    <dl class="specs">
+      <div><dt>Body</dt><dd>Frost in light mode, slate in dark mode, alpha 0.5 to 0.56, 20 px blur</dd></div>
+      <div><dt>Edge</dt><dd>A bright 1 px rim with a second, softer inner band</dd></div>
+      <div><dt>Glint</dt><dd>One diagonal highlight across the clock card</dd></div>
+      <div><dt>Ink</dt><dd>Follows the light or dark mode</dd></div>
+      <div><dt>Band</dt><dd>Alpha stays between 0.27 and 0.56, the ice band that theme.rs keeps</dd></div>
+    </dl>
+    <div class="pair">
+      <figure class="stage" data-ui="light">
+        <div class="wall light">
+          <div class="glass bar-seg"><span class="dot"></span><span class="bar-time" data-m="bar">14:32</span><span class="bar-city">Rome</span></div>
+          <div class="glass clock-card">
+            <svg class="face" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.6"/>
+              <g stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="50" y1="9" x2="50" y2="15"/><line x1="91" y1="50" x2="85" y2="50"/>
+                <line x1="50" y1="91" x2="50" y2="85"/><line x1="9" y1="50" x2="15" y2="50"/>
+              </g>
+              <line x1="50" y1="50" x2="71.3" y2="44.5" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+              <line x1="50" y1="50" x2="42.9" y2="83.3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <line x1="50" y1="50" x2="84.6" y2="30" stroke="#e0503c" stroke-width="1.2"/>
+              <circle cx="50" cy="50" r="3" fill="currentColor"/>
+            </svg>
+            <span class="city" data-m="city">Rome</span>
+            <span class="digits" data-m="time">14:32</span>
+            <span class="caption" data-m="caption">Today, +0 hr</span>
+          </div>
+          <div class="controls">
+            <div class="glass row"><span data-m="row">Alarm<span class="sub">07:30</span></span><span class="toggle"><i></i></span></div>
+            <div class="btns">
+              <span class="glass round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
+              <span class="glass pill-btn"><span data-m="btn">Edit</span></span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>Light wallpaper, dark ink.</b> <span>Time 12.9:1, caption 5.5:1, lowest label 12.4:1.</span></figcaption>
+      </figure>
+      <figure class="stage" data-ui="dark">
+        <div class="wall dark">
+          <div class="glass bar-seg"><span class="dot"></span><span class="bar-time" data-m="bar">14:32</span><span class="bar-city">Rome</span></div>
+          <div class="glass clock-card">
+            <svg class="face" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.6"/>
+              <g stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="50" y1="9" x2="50" y2="15"/><line x1="91" y1="50" x2="85" y2="50"/>
+                <line x1="50" y1="91" x2="50" y2="85"/><line x1="9" y1="50" x2="15" y2="50"/>
+              </g>
+              <line x1="50" y1="50" x2="71.3" y2="44.5" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+              <line x1="50" y1="50" x2="42.9" y2="83.3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <line x1="50" y1="50" x2="84.6" y2="30" stroke="#e0503c" stroke-width="1.2"/>
+              <circle cx="50" cy="50" r="3" fill="currentColor"/>
+            </svg>
+            <span class="city" data-m="city">Rome</span>
+            <span class="digits" data-m="time">14:32</span>
+            <span class="caption" data-m="caption">Today, +0 hr</span>
+          </div>
+          <div class="controls">
+            <div class="glass row"><span data-m="row">Alarm<span class="sub">07:30</span></span><span class="toggle"><i></i></span></div>
+            <div class="btns">
+              <span class="glass round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
+              <span class="glass pill-btn"><span data-m="btn">Edit</span></span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>Dark wallpaper, light ink.</b> <span>Time 10.6:1, caption 6.7:1, lowest label 9.9:1.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="dir dir-night" aria-labelledby="d2">
+    <header class="dir-head">
+      <p class="num">2</p>
+      <div>
+        <h2 id="d2">Night <span>from the live activity</span></h2>
+        <p class="why">The dark glass of the live activities, kept as it is: near-black in both modes, a light rim along the top edge, a faint sheen, and white text at three strengths. Its bar pill is solid, as the live pill is, because glass on the bar’s glass is hard to read.</p>
+      </div>
+    </header>
+    <dl class="specs">
+      <div><dt>Body</dt><dd>Glass #0b0e14 at alpha 0.52, 16 px blur</dd></div>
+      <div><dt>Edge</dt><dd>Top rim light at 0.26 white, falling to 0.13 at the bottom</dd></div>
+      <div><dt>Sheen</dt><dd>A faint light band across the top of the card</dd></div>
+      <div><dt>Ink</dt><dd>White at 100, 62 and 16 percent, in both modes</dd></div>
+      <div><dt>Bar pill</dt><dd>Solid #0d1017 with a 12 percent white ring</dd></div>
+      <div><dt>Motion</dt><dd>The drops merge and spring as they do now. This still preview does not show it.</dd></div>
+    </dl>
+    <div class="pair">
+      <figure class="stage" data-ui="light">
+        <div class="wall light">
+          <div class="glass bar-seg"><span class="dot"></span><span class="bar-time" data-m="bar">14:32</span><span class="bar-city">Rome</span></div>
+          <div class="glass clock-card">
+            <svg class="face" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.6"/>
+              <g stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="50" y1="9" x2="50" y2="15"/><line x1="91" y1="50" x2="85" y2="50"/>
+                <line x1="50" y1="91" x2="50" y2="85"/><line x1="9" y1="50" x2="15" y2="50"/>
+              </g>
+              <line x1="50" y1="50" x2="71.3" y2="44.5" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+              <line x1="50" y1="50" x2="42.9" y2="83.3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <line x1="50" y1="50" x2="84.6" y2="30" stroke="#8ecbff" stroke-width="1.2"/>
+              <circle cx="50" cy="50" r="3" fill="currentColor"/>
+            </svg>
+            <span class="city" data-m="city">Rome</span>
+            <span class="digits" data-m="time">14:32</span>
+            <span class="caption" data-m="caption">Today, +0 hr</span>
+          </div>
+          <div class="controls">
+            <div class="glass row"><span data-m="row">Alarm<span class="sub">07:30</span></span><span class="toggle"><i></i></span></div>
+            <div class="btns">
+              <span class="glass round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
+              <span class="glass pill-btn"><span data-m="btn">Edit</span></span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>Light wallpaper, white ink.</b> <span>Time 4.9:1, caption 3.2:1 (below AA), lowest label 4.6:1.</span></figcaption>
+      </figure>
+      <figure class="stage" data-ui="dark">
+        <div class="wall dark">
+          <div class="glass bar-seg"><span class="dot"></span><span class="bar-time" data-m="bar">14:32</span><span class="bar-city">Rome</span></div>
+          <div class="glass clock-card">
+            <svg class="face" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.6"/>
+              <g stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="50" y1="9" x2="50" y2="15"/><line x1="91" y1="50" x2="85" y2="50"/>
+                <line x1="50" y1="91" x2="50" y2="85"/><line x1="9" y1="50" x2="15" y2="50"/>
+              </g>
+              <line x1="50" y1="50" x2="71.3" y2="44.5" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+              <line x1="50" y1="50" x2="42.9" y2="83.3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <line x1="50" y1="50" x2="84.6" y2="30" stroke="#8ecbff" stroke-width="1.2"/>
+              <circle cx="50" cy="50" r="3" fill="currentColor"/>
+            </svg>
+            <span class="city" data-m="city">Rome</span>
+            <span class="digits" data-m="time">14:32</span>
+            <span class="caption" data-m="caption">Today, +0 hr</span>
+          </div>
+          <div class="controls">
+            <div class="glass row"><span data-m="row">Alarm<span class="sub">07:30</span></span><span class="toggle"><i></i></span></div>
+            <div class="btns">
+              <span class="glass round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
+              <span class="glass pill-btn"><span data-m="btn">Edit</span></span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>Dark wallpaper, white ink.</b> <span>Time 18.1:1, caption 7.4:1, lowest label 16.4:1.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="dir dir-lens" aria-labelledby="d3">
+    <header class="dir-head">
+      <p class="num">3</p>
+      <div>
+        <h2 id="d3">Lens <span>new: adaptive and tinted</span></h2>
+        <p class="why">Apple’s Liquid Glass idea in a colour of its own. The glass takes the scheme’s primary tint, has a bright inner edge like a lens, and picks dark or white ink from the wallpaper under it. A short text shadow keeps the words clear on bright spots.</p>
+      </div>
+    </header>
+    <dl class="specs">
+      <div><dt>Body</dt><dd>Tinted glass at alpha 0.48 to 0.62, 24 px blur, 1.5 to 1.6 saturation</dd></div>
+      <div><dt>Edge</dt><dd>A bright inner ring, and a specular sheen in the top-left corner</dd></div>
+      <div><dt>Ink</dt><dd>Dark on a light wallpaper, white on a dark one</dd></div>
+      <div><dt>Text</dt><dd>A 1 px shadow under the time and the labels</dd></div>
+      <div><dt>Bar pill</dt><dd>The same tinted glass as the cards</dd></div>
+    </dl>
+    <div class="pair">
+      <figure class="stage" data-ui="light">
+        <div class="wall light">
+          <div class="glass bar-seg"><span class="dot"></span><span class="bar-time" data-m="bar">14:32</span><span class="bar-city">Rome</span></div>
+          <div class="glass clock-card">
+            <svg class="face" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.6"/>
+              <g stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="50" y1="9" x2="50" y2="15"/><line x1="91" y1="50" x2="85" y2="50"/>
+                <line x1="50" y1="91" x2="50" y2="85"/><line x1="9" y1="50" x2="15" y2="50"/>
+              </g>
+              <line x1="50" y1="50" x2="71.3" y2="44.5" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+              <line x1="50" y1="50" x2="42.9" y2="83.3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <line x1="50" y1="50" x2="84.6" y2="30" stroke="#6750a4" stroke-width="1.2"/>
+              <circle cx="50" cy="50" r="3" fill="currentColor"/>
+            </svg>
+            <span class="city" data-m="city">Rome</span>
+            <span class="digits" data-m="time">14:32</span>
+            <span class="caption" data-m="caption">Today, +0 hr</span>
+          </div>
+          <div class="controls">
+            <div class="glass row"><span data-m="row">Alarm<span class="sub">07:30</span></span><span class="toggle"><i></i></span></div>
+            <div class="btns">
+              <span class="glass round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
+              <span class="glass pill-btn"><span data-m="btn">Edit</span></span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>Light wallpaper, dark ink.</b> <span>Time 15.8:1, caption 6.7:1, lowest label 15.1:1.</span></figcaption>
+      </figure>
+      <figure class="stage" data-ui="dark">
+        <div class="wall dark">
+          <div class="glass bar-seg"><span class="dot"></span><span class="bar-time" data-m="bar">14:32</span><span class="bar-city">Rome</span></div>
+          <div class="glass clock-card">
+            <svg class="face" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.6"/>
+              <g stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="50" y1="9" x2="50" y2="15"/><line x1="91" y1="50" x2="85" y2="50"/>
+                <line x1="50" y1="91" x2="50" y2="85"/><line x1="9" y1="50" x2="15" y2="50"/>
+              </g>
+              <line x1="50" y1="50" x2="71.3" y2="44.5" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+              <line x1="50" y1="50" x2="42.9" y2="83.3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <line x1="50" y1="50" x2="84.6" y2="30" stroke="#d0bcff" stroke-width="1.2"/>
+              <circle cx="50" cy="50" r="3" fill="currentColor"/>
+            </svg>
+            <span class="city" data-m="city">Rome</span>
+            <span class="digits" data-m="time">14:32</span>
+            <span class="caption" data-m="caption">Today, +0 hr</span>
+          </div>
+          <div class="controls">
+            <div class="glass row"><span data-m="row">Alarm<span class="sub">07:30</span></span><span class="toggle"><i></i></span></div>
+            <div class="btns">
+              <span class="glass round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
+              <span class="glass pill-btn"><span data-m="btn">Edit</span></span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>Dark wallpaper, white ink.</b> <span>Time 16.1:1, caption 9.5:1, lowest label 12.8:1.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="call" aria-labelledby="readability">
+    <h2 id="readability">Readability, measured</h2>
+    <p class="note" style="margin-top:10px">Measured on these previews with the text removed. Each cell is a contrast ratio to 1, taken from the worst 5 percent of the patch under that text. WCAG AA asks for 4.5 on normal text and 3 on large text. The time is large text.</p>
+    <div class="tablewrap">
+      <table class="read">
+        <thead>
+          <tr><th rowspan="2">Direction</th><th colspan="3">Light wallpaper</th><th colspan="3">Dark wallpaper</th></tr>
+          <tr><th>Time</th><th>Caption</th><th>Labels</th><th>Time</th><th>Caption</th><th>Labels</th></tr>
+        </thead>
+        <tbody>
+          <tr><th>1 · Thaw</th><td>12.9</td><td>5.5</td><td>12.4</td><td>10.6</td><td>6.7</td><td>9.9</td></tr>
+          <tr><th>2 · Night</th><td>4.9</td><td class="fail">3.2</td><td>4.6</td><td>18.1</td><td>7.4</td><td>16.4</td></tr>
+          <tr><th>3 · Lens</th><td>15.8</td><td>6.7</td><td>15.1</td><td>16.1</td><td>9.5</td><td>12.8</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">The Labels column shows the lowest of the city name, the alarm row, Edit and the bar pill. Red is below the AA line.</p>
+    <p>Thaw’s numbers assume the mode matches the wallpaper. Auto mode switches by the time of day, so I also tried Thaw mismatched. Light mode on the dark wallpaper drops its caption to about 3:1. Dark mode on the light wallpaper leaves all of its text between 2.8 and 3.4:1.</p>
+  </section>
+
+  <section class="call" aria-labelledby="pick">
+    <h2 id="pick">My pick: Lens</h2>
+    <p style="margin-top:12px">Its text stayed above the AA line on both wallpapers without needing the mode and the wallpaper to agree, because the ink and the glass move together with the wallpaper. Its caption never fell below 6.7:1. Night’s fell to 3.2:1 on the light wallpaper, and Thaw’s to 2.8:1 when mode and wallpaper disagreed.</p>
+    <p>Lens keeps the live activity’s idea of a lit edge and a sheen, so the two can sit side by side, and the tint from your colour scheme gives it its own identity. The price is new code: every piece of glass has to know how bright the wallpaper under it is. If you want the live activity look unchanged, take Night. It is very good on dark wallpapers and needs denser glass on light ones.</p>
+
+    <h3>What adopting Lens system wide would touch</h3>
+    <ul class="list">
+      <li><b>Theme.</b> In src/theme.rs, the ice tokens (iced, pill_bg, the frosted_* and crystal_menu_* fills, glass_shadows) become Lens tokens for body, edge, sheen and ink.</li>
+      <li><b>Surfaces.</b> 119 lines in 17 files use Crystal Ice: bar, dock, OSD, launcher, context menus, notifications and notification centre, Control Center, calendar, clipboard, media panel, power dialog, source picker, wallpaper and battery card. Each takes its text colour from the new ink rule. The lock screen does not use ice today.</li>
+      <li><b>Wallpaper brightness, which is new.</b> The shell already draws the wallpaper, so it can sample it and tell each panel, with a short cross-fade when the ink changes. shojiwm-clock would have to ask the shell or read the same file.</li>
+      <li><b>Compositor.</b> The theme on feat/live-activities says ShojiWM blurs a layer from 0.46 alpha, and ShojiWM’s default config says 0.25. Lens stays at 0.48 or more, above both. The preview also lifts the saturation behind the glass. Only the compositor can do that, so it needs a change to ShojiWM’s blur effect. The ice mask that theme.rs mentions is not on ShojiWM’s default branch. If your own config has it, Lens drops it.</li>
+      <li><b>Window frames.</b> ShojiWM has one frame theme, so the clock app should not send theme.set, or every frame changes.</li>
+      <li><b>Settings.</b> The tint slider needs a new meaning or goes away.</li>
+      <li><b>Not checked.</b> Whether AntiWebUI can draw the sheen and tint gradients without a custom shader. The live activity’s liquid.wgsl shows the shader route, and such shaders run only inside AntiWebUI apps.</li>
+    </ul>
+    <p>I would build one Lens card in shojiwm-clock first, try it on your desktop, then move the tokens into a small shared crate and switch shoji-bar-4 over.</p>
+
+    <h3>Your call</h3>
+    <ul class="list">
+      <li>Is “broken ice” the Crystal Ice theme?</li>
+      <li>Lens, Night or Thaw? A mix works too, for example Night’s solid black bar pill with Lens cards.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
