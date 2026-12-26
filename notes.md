@@ -6,7 +6,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 
 | | Current |
 |---|---|
-| Look | Not picked. L1 (Night) is the starting point. |
+| Look | L3 (Lens) picked on 26 December, to be refined. L13, L14 and L15 are the refinements, waiting for a pick. |
 | Layout | S1, sketch only |
 | Features | None built |
 
@@ -21,24 +21,29 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | ID | Name | State |
 |---|---|---|
 | L0 | Crystal Ice (taken to be the "broken ice" style) | What shoji-bar-4 `main` uses. To be replaced or evolved. |
-| L1 | Night | Starting point for the clock. Previewed. |
+| L1 | Night | Was the starting point for the clock. Replaced by L3. |
 | L2 | Thaw | Previewed, not picked. The effect looked broken and was hard to understand. |
-| L3 | Lens | Previewed, not picked. The constant glow on the borders was not liked. |
-| L4 | Rain on deep glass | Previewed live, waiting for a pick |
-| L5 | Meniscus with sundial | Previewed live, waiting for a pick |
-| L6 | Fluted with prism | Previewed live, waiting for a pick |
-| L7 | Still water with caustics | Previewed live, waiting for a pick |
-| L8 | Slow drops on black water (from L4) | Previewed live, waiting for a pick |
-| L9 | Fine rain on clear glass (from L4) | Previewed live, waiting for a pick |
-| L10 | Drops on a fogged window (from L4) | Previewed live, waiting for a pick |
-| L11 | Liquid glass, Apple style | Previewed live, waiting for a pick |
-| L12 | Liquid ice | Previewed live, waiting for a pick |
+| L3 | Lens | Picked as the direction, but not as it was: the border glow had to go and it felt sloppy. Replaced by L13 to L15. |
+| L4 | Rain on deep glass | Previewed live, not picked |
+| L5 | Meniscus with sundial | Previewed live, not picked |
+| L6 | Fluted with prism | Previewed live, not picked |
+| L7 | Still water with caustics | Previewed live, not picked |
+| L8 | Slow drops on black water (from L4) | Previewed live, not picked |
+| L9 | Fine rain on clear glass (from L4) | Previewed live, not picked |
+| L10 | Drops on a fogged window (from L4) | Previewed live, not picked |
+| L11 | Liquid glass, Apple style | Previewed live, not picked |
+| L12 | Liquid ice | Previewed live, not picked |
+| L13 | Lens, Clear (from L3) | Previewed live, waiting for a pick |
+| L14 | Lens, Satin (from L3) | Previewed live, waiting for a pick |
+| L15 | Lens, Tinted (from L3) | Previewed live, waiting for a pick |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
 
 L4 to L7 are a live WebGL preview: [the combinations page](docs/looks/2026-12-26-liquid-combinations.html) (download it and open it in a browser). They replace painted highlights with real refraction, and none has a constant border glow.
 
 L8 to L12 are a second live preview: [the rain, liquid glass and ice page](docs/looks/2026-12-26-rain-liquid-glass-ice.html). The page calls them A1, A2, A3, E and F.
+
+L13 to L15 are a third live preview, with sliders to fine tune each one: [the Lens page](docs/looks/2026-12-26-lens-three-ways.html).
 
 ### L0: Crystal Ice
 
@@ -238,6 +243,71 @@ Smooth, wet ice with no cracks and no facets.
 - **Melting:** the pointer heats a spot 30 px wide. Frost and wisps clear, the blur drops by 70% and the body by 12%. Heat fades by 0.9968 a step, so it freezes back in a few seconds.
 - Still at rest.
 
+### L13 to L15: Lens, refined
+
+What changed from L3: the full white border, the 16 px inner glow, the corner tint, the diagonal sheen and the text shadows are gone. So are the capitals on the city name and the ring around the clock face. There are no ripples.
+
+Values are from the `WAYS` list, the `DRAW` shader and the `Stage` class in the Lens page. The six sliders go from 0 to 100.
+
+| Slider | L13 Clear | L14 Satin | L15 Tinted |
+|---|---|---|---|
+| Edge light | 24 | 26 | 12 |
+| Edge colour | 0 | 12 | 50 |
+| Edge bend | 75 | 40 | 60 |
+| Frost | 15 | 75 | 40 |
+| Tint | 6 | 35 | 70 |
+| Flow | 60 | 55 | 75 |
+
+What the sliders do, with each one as a share from 0 to 1:
+
+- **Edge light:** a line about 1 px wide, on the edge that faces the top left (white, 0.8 times the slider) and faintly on the opposite one (0.3 times). It fades out along the sides.
+- **Edge colour:** multiplies the last 5 px by the accent, up to 0.7. It makes the edge deeper, never brighter.
+- **Edge bend:** the rounded bevel of L11, 22 px wide and up to 46 px deep.
+- **Frost:** blur level 0.42 to 1, and body 0.12 to 0.40. Up to 0.42 more body where the background fights the text.
+- **Tint:** the glass filters the background through the accent, then adds a little of its own colour (up to 0.42 on light glass, 0.78 on dark).
+- **Flow:** how loose the movement is, below.
+
+Shared values:
+
+| Token | Value |
+|---|---|
+| Ink, light glass | `#141220`, secondary at 0.80 |
+| Ink, dark glass | `#ffffff`, secondary at 0.80 |
+| Body | `rgb(251,250,255)` light, `rgb(16,14,28)` dark |
+| Light or dark | each piece on its own: dark below a brightness of 0.34 behind it, light above 0.42 |
+| Accents, for light and dark glass | Violet `#6750a4` `#d0bcff` (default), Blue `#2a5fb0` `#a9c8ff`, Green `#2c6a50` `#9bdcba`, Clay `#9c4632` `#ffb8a2` |
+| Shadow | 10 px down, fading over 15 px, 0.17 |
+| Type | Red Hat Display for the time (600, 40 px), Red Hat Text for the rest |
+| Layout | 24 px gaps. Cards 212 by 240 with continuous corners (radius 46). Three rows of 64 px line up with the cards. Section bar 520 by 56. |
+
+Movement, from flow 0 to flow 1:
+
+| Part | Value |
+|---|---|
+| Going home, stiffness / damping ratio | 460 / 1.0 to 150 / 0.56 |
+| Trailing edge | 1400 / 0.80 to 150 / 0.80, at most 64 px behind |
+| Joining | smooth union over 6 to 42 px, only while something moves. At rest every shape is crisp. |
+| Section selection | front edge 700 / 1.0 to 330 / 0.74, back edge 700 / 1.0 to 150 / 0.86. It magnifies the words while it travels. |
+| New timer | a drop falls out of the + button, then runs out sideways into a pill. It goes back the same way. |
+
+Tried and removed: the edge reaching toward the pointer. It looked like a bump on the glass.
+
+All three are still at rest. The page plays the movement once per look, then stops.
+
+#### L13: Lens, Clear
+
+![L13 in the morning and at night](docs/looks/l13-lens-clear.jpg)
+
+#### L14: Lens, Satin
+
+![L14 in the morning and at night](docs/looks/l14-lens-satin.jpg)
+
+The closest to L3.
+
+#### L15: Lens, Tinted
+
+![L15 in the morning and at night](docs/looks/l15-lens-tinted.jpg)
+
 ### Readability in the preview
 
 Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA asks for 4.5 on normal text and 3 on large text such as the time. Bold is below that.
@@ -253,6 +323,8 @@ L2's numbers assume light or dark mode matches the wallpaper. When they don't ma
 L4 to L7, measured the same way on the day, night and app window backgrounds, with rain falling on L4, ripples on L7, and L5 and L6 at rest. The lowest value of any text was 5.7 (L4), 6.7 (L5), 5.5 (L6) and 5.6 (L7).
 
 L8 to L12, on the same three backgrounds, with rain falling on L8 to L10 at the default amount: 5.3 or better on L8 and L9, 5.7 on L10, 7.6 on L11 and 5.8 on L12. Freshly melted ice drops to 4.5 on L12. Rain is random, so L8 to L10 move a little between runs. L11's tab labels were checked by eye only.
+
+L13 to L15 at rest, on the morning, night and app window backgrounds, tab labels included: the lowest value was 5.2 (L13), 5.6 (L14) and 5.2 (L15), each time on the selected tab.
 
 ## Layouts
 
@@ -280,6 +352,7 @@ L8 to L12, on the same three backgrounds, with rain falling on L8 to L10 at the 
 Newest first.
 
 ### 26 December 2026
+- L3 (Lens) picked as the direction, with less glow on the borders, a tidier look and more liquid movement without ripples. L13 to L15 added as three refinements (pull request 3). L4 to L12 not picked.
 - L8 to L12 added as a second live preview (pull request 3): three more versions of L4, an Apple-style liquid glass, and a liquid ice. All five were asked for.
 - L4 to L7 added as a live preview: four combinations of refraction styles. Rain was asked for. A style with a visible waterline in each card was turned down.
 - L2 and L3 turned down as they were.
