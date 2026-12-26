@@ -5,7 +5,7 @@ use crate::controls::{PIECES, frosted, icon, press, swell, water};
 use crate::material::Flow;
 use crate::metrics::{
     AFTER_LIGHTS, CONTROL, GLYPH, INSET, LIGHT, LIGHT_GAP, LIGHT_INSET, ROW, ROW_GAP, ROW_TEXT,
-    SIDEBAR, TAB, TAB_GLYPH, TAB_INSET, TAB_TEXT, TABS, TOOLBAR,
+    SIDEBAR, TAB, TAB_GLYPH, TAB_INSET, TABS, TOOLBAR,
 };
 use crate::theme::{self, Palette};
 use crate::ui::{Section, Ui};
@@ -162,12 +162,8 @@ fn tab_width(window: f32) -> f32 {
     (room / Section::ALL.len() as f32).clamp(1.0, TAB)
 }
 
-/// Whether the longest name of a section fits into that.
-fn has_names(tab: f32) -> bool {
-    tab >= 58.0
-}
-
-/// The sections in a narrow window: a bar of frosted glass at the bottom, over the main section.
+/// The sections in a narrow window: a bar of frosted glass at the bottom, over the main section. It
+/// has their icons and not their names.
 pub fn tabs(ui: Ui) -> Show {
     /// Room for the shadow.
     const PAD: f32 = 28.0;
@@ -228,27 +224,15 @@ fn tab_of(ui: Ui, s: Section, wide: Memo<f32>) -> Div {
         .h(TABS - 2.0 * TAB_INSET)
         .rounded(TABS * 0.5 - TAB_INSET)
         .flex()
-        .flex_col()
         .items_center()
         .justify_center()
-        .gap(1.0_f32)
-        .whitespace_nowrap()
-        .text_size(TAB_TEXT)
         .interaction(i)
         .dyn_style(move |st| {
             let hover = i.hovered() && !on.get();
             st.w(wide.get())
                 .bg(ui.pal.get().ink.with_alpha(if hover { 0.08 } else { 0.0 }))
-                .font_weight(if on.get() {
-                    FontWeight::SEMIBOLD
-                } else {
-                    FontWeight::MEDIUM
-                })
         })
         .child(sign(ui, s, TAB_GLYPH, on))
-        .child(div().child(s.name()).dyn_style(move |st| {
-            if has_names(wide.get()) { st } else { st.hidden() }
-        }))
         .access(move |a| {
             a.role(Role::Tab)
                 .label(s.name())
@@ -404,7 +388,6 @@ mod tests {
         for window in [200.0, 250.0, 314.0, 360.0, 420.0, 639.0] {
             let bar = tab_width(window) * Section::ALL.len() as f32 + 2.0 * TAB_INSET;
             assert!(bar <= window - 2.0 * INSET + 0.01, "{window} {bar}");
-            assert_eq!(has_names(tab_width(window)), window >= 314.0, "{window}");
         }
     }
 }

@@ -7,7 +7,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | | Current |
 |---|---|
 | Look | L23: the materials of L22 (frosted sidebar, solid main section, water glass buttons and search bar) with Apple's corners and edges, and much less flow and merging. |
-| Layout | S5, built: Apple's sizes (S3), bigger and round sections in the sidebar, and a bar at the bottom instead of it in narrow windows (S4) |
+| Layout | S6, built: Apple's sizes (S3), bigger and round sections in the sidebar (S5), and a bar of icons at the bottom instead of it in narrow windows |
 | Features | F1 (Timezones), F7 (Edit) and F8 (World view over the whole main section) are built. F2 to F5 are in the sidebar and not built. |
 
 ## How to go back
@@ -556,8 +556,9 @@ L19 to L21 at rest with the values above, on the morning, night and app window b
 | S1 | First window sketch | Replaced by S2 |
 | S2 | First built window | Built (pull request 5). Replaced by S3. |
 | S3 | Apple's sizes, and small windows | Built (pull request 6). The sizes are current. The rows of the sidebar are replaced by S5, and what narrow windows do by S4. |
-| S4 | Round sidebar button, and a bar at the bottom | Built (pull request 6). The bar is current. The round button is replaced by S5, which has that of S3 again. |
+| S4 | Round sidebar button, and a bar at the bottom | Built (pull request 6). How the bar works and its material are current, its names and size are replaced by S6. The round button is replaced by S5, which has that of S3 again. |
 | S5 | Bigger, round sections in the sidebar | Current, built (pull request 6) |
+| S6 | Bar at the bottom without names | Current, built (pull request 6) |
 
 ### S1: first window sketch (25 December 2026)
 
@@ -663,6 +664,22 @@ What the first change of S4 was meant to be (pull request 6): "sidebar button" s
 - The selected section is exactly as big as the others now, here and in the bar at the bottom. It was 1.1 px bigger on each side.
 - **Readability** of the names, measured as in L23: 4.9:1 (morning, dark), 12.8:1 (morning, light), 4.7:1 (white app window, dark) and 7.5:1 (night, light).
 
+### S6: bar at the bottom without names (26 December 2026)
+
+The bar of S4 with only its icons, as asked for (pull request 6). The sidebar keeps the names. What isn't here is as in S4 and S5.
+
+![Windows of 420 and 250 by 560, with icons in the bar at the bottom](docs/app/2026-12-26-bottom-bar-icons.jpg)
+
+| | S4 | S6 |
+|---|---|---|
+| Names | 11 px, from 314 wide | none |
+| Height of the bar | 62 | **52**, as the bar at the top |
+| Width of a section | 72, less below 384 | **56**, less below 304 |
+| Height of a section | 54 | **44** |
+| Icons | 24 | 24 |
+
+The smaller size wasn't asked for. It follows from the icons alone, and leaves 10 px more for what is above. Screen readers still get the names.
+
 ## Features
 
 | ID | Feature | State |
@@ -726,6 +743,7 @@ F6 with these changes. What isn't here is as in F6.
 Newest first.
 
 ### 26 December 2026
+- S6 (pull request 6): no names in the bar at the bottom, which is lower and narrower for that.
 - S5 (pull request 6): the sections in the sidebar are 36 high and round, and the button that hides it is as it was in S3.
 - S4 (pull request 6): the sidebar button is a round piece of glass like the others, and in narrow windows the sidebar is a bar at the bottom that is always there.
 - After the first try on the real desktop (pull request 6): L23 takes most of the flow and merging out and brings Apple's corners and edges, S3 brings Apple's sizes, a sidebar that goes away completely and small windows that hold together, and F8 lets the world view cover the whole main section.
@@ -748,7 +766,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (L24, S6, F9).
+1. Give it the next free ID (L24, S7, F9).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.

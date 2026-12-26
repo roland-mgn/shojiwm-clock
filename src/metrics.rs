@@ -36,12 +36,12 @@ pub const ROW_TEXT: f32 = 14.0;
 /// the bottom instead.
 pub const NARROW: f32 = 640.0;
 
-/// That bar has the size of the tab bar on an iPhone. It is as far from the edges as the controls at
-/// the top.
-pub const TABS: f32 = 62.0;
+/// That bar only has icons. It is as high as the bar at the top and as far from the edges as the
+/// controls in that. What can be pressed in it is 44 high, which is the least Apple asks for on an
+/// iPhone.
+pub const TABS: f32 = TOOLBAR;
 /// How wide a section in it is, where there is room.
-pub const TAB: f32 = 72.0;
-pub const TAB_TEXT: f32 = 11.0;
+pub const TAB: f32 = 56.0;
 pub const TAB_GLYPH: f32 = 24.0;
 /// Between the bar and the selected part in it.
 pub const TAB_INSET: f32 = 4.0;
