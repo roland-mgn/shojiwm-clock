@@ -8,6 +8,7 @@ use crate::face::face;
 use crate::material::{mix, step};
 use crate::metrics::{BESIDE_RAIL, CONTROL, INSET, TEXT, TOOLBAR};
 use crate::rail;
+use crate::sky::{self, Place};
 use crate::theme::{self, ink_on};
 use crate::time::{read, sun, sun_height};
 use crate::ui::{Ui, corner, has};
@@ -911,15 +912,39 @@ fn world(ui: Ui, scene: Scene) -> Div {
                     ui.minute.get();
                     read(ui.now.get_untracked(), &zone, &here)
                 };
-                face(ui, reading, (c.lat, c.lon))
+                let (over, d) = (sky::over(ui, (c.lat, c.lon)), *d);
+                let now = memo(move || {
+                    let (to, lost) = spot(c);
+                    flight.at(ui.coming.get(), to, lost)
+                });
+                let ink = sky::ink(move || over.get().ink((d.down + d.size * 0.5) / d.tall));
+                // It takes its part of the sky along, and that gets smaller with it.
+                div()
+                    .fill(move || {
+                        let size = now.get().2;
+                        let by = size / d.size;
+                        sky::paint(
+                            ui,
+                            &over.get(),
+                            Place {
+                                above: d.down * by,
+                                tall: d.tall * by,
+                                middle: (size * 0.5, size * 0.5),
+                                radius: size * 0.5,
+                                grain: by,
+                                lift: 0.0,
+                            },
+                        )
+                    })
+                    .child(face(ui, reading, move || ink.get()).absolute().inset(0.0))
                     .absolute()
                     .pointer_events_none()
                     .dyn_style(move |s| {
-                        let (to, lost) = spot(c);
-                        let (x, y, size, seen) = flight.at(ui.coming.get(), to, lost);
+                        let (x, y, size, seen) = now.get();
                         s.left(x - size * 0.5)
                             .top(y - size * 0.5)
                             .size(size)
+                            .rounded(size * 0.5)
                             .opacity(seen)
                     })
             }))
@@ -968,6 +993,8 @@ mod tests {
                     city: crate::cities::find("Rome", "Europe/Rome").unwrap(),
                     middle: (120.0, 170.0),
                     size: 176.0,
+                    down: 22.0,
+                    tall: 280.0,
                 };
                 let f = Flight::new(&disc, n, count);
                 assert_eq!(f.at(0.0, (700.0, 500.0), false), (120.0, 170.0, 176.0, 1.0));

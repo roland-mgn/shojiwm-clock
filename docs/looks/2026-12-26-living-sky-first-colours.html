@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Living sky clocks</title>
+<meta name="claude:search" content="A playable sketch of a desktop world clock whose city cards have a sky behind them. Drag through a day, or play it, to see night with stars turning around each clock's glass disc, sunrise, flat daytime blue and sunset. Switches compare how deep the glass bends the sky, and the light and dark theme.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,100..115,400..700&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0b0d12;color:#f4f4f7;font:16px/1.5 "Roboto Flex",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1168px;margin:auto;padding:24px clamp(16px,3vw,24px) 56px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.08;font-weight:650;font-stretch:110%;margin:0 0 6px}
+h2{font-size:22px;line-height:1.2;font-weight:650;font-stretch:108%;margin:44px 0 6px}
+p{margin:0 0 18px;max-width:64ch;color:#b6b9c4}
+.win{--ground:#1c1e24;--quiet:#b0b2bb;border-radius:20px;background:var(--ground);padding:14px 20px 20px;box-shadow:0 0 0 1px #ffffff1c}
+.win.light{--ground:#f0f0f3}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(232px,calc(50% - 8px)),1fr));gap:16px}
+canvas{display:block;width:100%;border-radius:20px}
+.dots{display:flex;gap:9px;padding:4px 2px 16px}.dots i{width:14px;height:14px;border-radius:50%}
+.time{position:sticky;bottom:0;z-index:2;background:#0b0d12f2;padding:14px 0 calc(12px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center}
+.time b{font-size:22px;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:end}
+button,select{font:inherit;color:inherit}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:#d0bcff;background:none}
+.pick{display:flex;flex-wrap:wrap;gap:10px 28px;margin:0 0 18px}
+.pick div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pick span{font-size:15px;color:#b6b9c4;margin-inline-end:4px}
+button{min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#23262e;font-size:15px;font-weight:600;cursor:pointer}
+button:hover{background:#2d313b}
+button[aria-pressed=true],#play{background:#d0bcff;color:#1b1626}
+:focus-visible{outline:3px solid #d0bcff;outline-offset:2px}
+.stages{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px 10px}
+.stages figure{margin:0}.stages canvas{border-radius:12px}
+figcaption{font-size:14px;line-height:1.3;margin-top:6px}figcaption small{display:block;font-size:13px;color:#b6b9c4}
+</style>
+</head>
+<body>
+<main>
+<h1>A living sky behind every clock</h1>
+<p>Drag the slider to move through a day. Every card follows the real sun over its own city.</p>
+<div class="pick" id="pick"></div>
+<div class="win" id="win"><div class="dots"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div><div class="grid" id="grid"></div></div>
+<div class="time"><button id="play">Play a day</button><input type="range" id="hour" min="0" max="1440" step="1" aria-label="Time in Rome"><b id="now"></b></div>
+<h2>One evening and one morning</h2>
+<p>How high the sun is decides the colours. The faintest stars go first and come back last, as they do in the real sky.</p>
+<div class="stages" id="stages"></div>
+</main>
+<script>
+// The sky over a city, from how high the sun is there. The app draws the same with a shader.
+const RAD = Math.PI / 180;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const mix = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+// Colours down the card, by how many degrees the sun is above the horizon. Where in the card they are:
+const STOPS = [0, .26, .52, .74, .92, 1];
+// Day and night stay as they are. Between them the evening is warmer and the morning is pinker. White
+// can be read on all of them but the last, which is the light on the horizon, under the words.
+const NIGHT = ['#050816', '#080d22', '#0c1430', '#111b3e', '#17244d', '#1b2a57'];
+const DAY = ['#174f9c', '#1b5aab', '#2166b8', '#266cba', '#2a6db8', '#3179c8'];
+const EVENING = [
+  [-18, NIGHT],
+  [-12, ['#080d24', '#0d1637', '#15214c', '#202c5e', '#2d3568', '#3d3f6e']],
+  [-8, ['#0e1840', '#17265a', '#283474', '#443e7e', '#63447a', '#8a4f74']],
+  [-5, ['#16285e', '#28387c', '#4a4286', '#7c477c', '#a04c62', '#d06a52']],
+  [-2, ['#1e3a78', '#374a92', '#6b4b8a', '#a04a6e', '#c04f44', '#f28a45']],
+  [1, ['#1d4a94', '#355ca6', '#6a609c', '#a05a6c', '#b65a36', '#f9ae55']],
+  [4, ['#194f9c', '#2660ae', '#456cb0', '#756d92', '#a3643e', '#f3bd74']],
+  [6.5, ['#174f9c', '#1d5bac', '#2867b6', '#3a6fb6', '#5872a0', '#a59f98']],
+  [9, DAY],
+];
+const MORNING = [
+  [-18, NIGHT],
+  [-12, ['#070e26', '#0b1a3c', '#122a55', '#1c3866', '#2b4572', '#40557c']],
+  [-8, ['#0d1f4a', '#163365', '#284980', '#48598e', '#6d608c', '#a07690']],
+  [-5, ['#153368', '#254c88', '#465f9a', '#7a6090', '#a3607a', '#e08f86']],
+  [-2, ['#1a4686', '#2c60a2', '#546da8', '#8f688e', '#ad5d60', '#f7ab7e']],
+  [1, ['#1a4f9a', '#2a66ae', '#4c74b2', '#7c6d96', '#a5624f', '#fcc689']],
+  [4, ['#18509c', '#2161b0', '#346eb8', '#5674aa', '#866d70', '#f3cd98']],
+  [6.5, ['#174f9c', '#1c5cad', '#2568b8', '#3372bc', '#4b76ac', '#94a9bb']],
+  [9, DAY],
+];
+
+const lin = v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+const gam = v => v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055;
+function lab(hex) {
+  const n = parseInt(hex.slice(1), 16), [r, g, b] = [n >> 16, n >> 8 & 255, n & 255].map(v => lin(v / 255));
+  const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b);
+  const m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b);
+  const s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+  return [.2104542553 * l + .793617785 * m - .0040720468 * s, 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .808675766 * s];
+}
+function rgb([L, a, b]) {
+  const l = (L + .3963377774 * a + .2158037573 * b) ** 3, m = (L - .1055613458 * a - .0638541728 * b) ** 3, s = (L - .0894841775 * a - 1.291485548 * b) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.707614701 * s].map(v => gam(clamp(v)));
+}
+const mixed = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
+const table = keys => keys.map(([h, c]) => [h, c.map(lab)]);
+const TABLES = { evening: table(EVENING), morning: table(MORNING) };
+function at(keys, h) {
+  if (h <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) {
+    const [b, cb] = keys[i], [a, ca] = keys[i - 1];
+    if (h <= b) return ca.map((c, n) => mixed(c, cb[n], (h - a) / (b - a)));
+  }
+  return keys.at(-1)[1];
+}
+// `evening` is 0 in the morning and 1 in the evening, and passes over at noon and at midnight.
+// Other moods to compare: how strong the colours are, and how much of the system's violet is in them.
+const MOODS = { natural: [1, 0], vivid: [1.32, 0], soft: [.62, 0], violet: [.8, .34] };
+const VIOLET = lab('#6750a4');
+let mood = 'natural';
+function moody(c) {
+  const [strength, violet] = MOODS[mood], [L, a, b] = c;
+  return [L, mix(a * strength, VIOLET[1] * mix(.5, 1.1, clamp(L * 1.6)), violet), mix(b * strength, VIOLET[2] * mix(.5, 1.1, clamp(L * 1.6)), violet)];
+}
+const colours = (height, evening) => natural(height, evening).map(moody);
+const natural = (height, evening) => { const m = at(TABLES.morning, height), e = at(TABLES.evening, height); return m.map((c, i) => mixed(c, e[i], evening)); };
+function along(six, t) {
+  let i = 0;
+  while (i < 4 && t > STOPS[i + 1]) i++;
+  return mixed(six[i], six[i + 1], clamp((t - STOPS[i]) / (STOPS[i + 1] - STOPS[i])));
+}
+
+// Where the sun is overhead, and the turn of the Earth against the stars. As in src/time.rs.
+function heavens(ms) {
+  const d = ms / 864e5 + 2440587.5 - 2451545, wrap = v => ((v % 360) + 360) % 360;
+  const L = wrap(280.46 + .9856474 * d), g = wrap(357.528 + .9856003 * d) * RAD;
+  const l = (L + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * RAD, e = (23.439 - 4e-7 * d) * RAD;
+  const dec = Math.asin(Math.sin(e) * Math.sin(l)), ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)) / RAD;
+  const sidereal = wrap(280.46061837 + 360.98564736629 * d);
+  return { dec, ra, sidereal };
+}
+function sunAt(sky, lat, lon) {
+  const H = (sky.sidereal + lon - sky.ra) * RAD, p = lat * RAD;
+  const height = Math.asin(Math.sin(p) * Math.sin(sky.dec) + Math.cos(p) * Math.cos(sky.dec) * Math.cos(H)) / RAD;
+  return { height, evening: clamp(.5 + .8 * Math.sin(H)) };
+}
+
+// The faintest star that can be seen (Nikiforov and others, 2011).
+const faintest = h => h > -7.7 ? -2.01 - .81 * h : 2.78 - .18 * h;
+
+// Scattered stars: at most one in each cell of a grid that turns with the sky around the clock.
+const CELL = 17;
+function hash(x, y, n) {
+  let h = Math.imul(x, 0x8da6b343) ^ Math.imul(y, 0xd8163841) ^ Math.imul(n, 0xcb1ab31f);
+  h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = Math.imul(h ^ h >>> 12, 0x297a2d39);
+  return ((h ^ h >>> 15) >>> 0) / 4294967296;
+}
+const DIMMEST = 5;
+const STARS = [];
+for (let y = -48; y < 48; y++) for (let x = -48; x < 48; x++) {
+  const mag = DIMMEST + Math.log10(Math.max(hash(x, y, 1), 1e-4)) * 1.7;
+  if (hash(x, y, 4) > .8) continue;
+  STARS.push({ x: (x + .16 + .68 * hash(x, y, 2)) * CELL, y: (y + .16 + .68 * hash(x, y, 3)) * CELL, mag, warm: hash(x, y, 5) });
+}
+</script>
+<script>
+// Draws a card's sky, with the clock's disc as water glass over it. The app has the same in WGSL.
+// The lens is that of the app's water glass, adapted from ShojiWM's island-refract.frag (MIT License,
+// Copyright (c) 2026 bea4dev, https://github.com/bea4dev/ShojiWM).
+const GLSL = `#version 300 es
+precision highp float; precision highp int;
+uniform vec3 stops[6];
+uniform vec2 size, centre;
+uniform float scale, radius, turn, limit, grain;
+uniform vec4 lens, look;   // bend, rim, split, softness; highlight, hint of the system colour, border, clear
+out vec4 colour;
+const float AT[6] = float[6](0., .26, .52, .74, .92, 1.);
+uint mixed(uint h){ h = (h ^ (h >> 15)) * 0x2c1b3c6du; h = (h ^ (h >> 12)) * 0x297a2d39u; return h ^ (h >> 15); }
+float hash(ivec2 c, uint n){ return float(mixed(uint(c.x) * 0x8da6b343u ^ uint(c.y) * 0xd8163841u ^ n * 0xcb1ab31fu)) / 4294967296.; }
+float gam(float v){ return v <= .0031308 ? v * 12.92 : 1.055 * pow(v, 1. / 2.4) - .055; }
+vec3 rgb(vec3 c){
+  float l = c.x + .3963377774 * c.y + .2158037573 * c.z, m = c.x - .1055613458 * c.y - .0638541728 * c.z, s = c.x - .0894841775 * c.y - 1.291485548 * c.z;
+  l *= l * l; m *= m * m; s *= s * s;
+  vec3 v = clamp(vec3(4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.707614701 * s), 0., 1.);
+  return vec3(gam(v.x), gam(v.y), gam(v.z));
+}
+vec3 air(float t){
+  int i = 0;
+  for (int k = 1; k < 5; k++) if (t > AT[k]) i = k;
+  return rgb(mix(stops[i], stops[i + 1], clamp((t - AT[i]) / (AT[i + 1] - AT[i]), 0., 1.)));
+}
+// At most one star in each cell of a grid that turns around the clock, away from the cell's edges.
+vec4 star(vec2 p){
+  float c = cos(turn), s = sin(turn);
+  vec2 q = p - centre; q = vec2(q.x * c + q.y * s, q.y * c - q.x * s) / (17. * grain);
+  vec2 cell = floor(q); ivec2 n = ivec2(cell);
+  if (hash(n, 4u) > .8) return vec4(0.);
+  float mag = 5. + log(max(hash(n, 1u), 1e-4)) / log(10.) * 1.7;
+  float seen = clamp((limit - mag) / 1.2, 0., 1.);
+  if (seen <= 0.) return vec4(0.);
+  vec2 at = cell + .16 + .68 * vec2(hash(n, 2u), hash(n, 3u));
+  float bright = clamp((5. - mag) / 4., 0., 1.);
+  float d = length(q - at) * 17. * grain, r = mix(.5, 1.3, bright) * grain;
+  float a = clamp(.5 + (r - d) * scale, 0., 1.) * seen * mix(.34, 1., bright);
+  return vec4(mix(vec3(.8, .88, 1.), vec3(1., .92, .82), hash(n, 5u)), a);
+}
+vec3 sky(vec2 p, float stars){ vec3 c = air(p.y / size.y); if (limit > 0.) { vec4 s = star(p); c = mix(c, s.rgb, s.a * stars); } return c; }
+float bend(float t, float w){ float x = 1. - clamp(t / w, 0., 1.), e = clamp(lens.w / w, .0001, .5), top = sqrt(1. + e); return (top - sqrt(max(1. - x * x, 0.) + e)) / (top - sqrt(e)); }
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, size.y * scale - gl_FragCoord.y) / scale;
+  float px = 1. / scale, d = length(p - centre) - radius;
+  vec3 c = sky(p, 1.);
+  if (look.w > .5 && d < 40.) {
+    vec2 out_ = normalize(p - centre + 1e-4), inward = -out_;
+    float under = length(p - centre - vec2(0., 6.)) - radius;
+    vec3 around = c * (1. - .2 * pow(smoothstep(22., -8., under), 1.7));
+    float line = max(.5, px);
+    around *= 1. - .3 * look.z * clamp((line - d) * scale + .5, 0., 1.);
+    float t = max(-d, 0.), w = min(radius, lens.y);
+    float reach = lens.x * radius;
+    vec3 g = vec3(0.);
+    if (t < w) {
+      vec2 fringe = inward * bend(t, w * .5) * lens.z;
+      for (int i = 0; i < 2; i++) {
+        float q = (float(i) - .5) * .5 * px;
+        vec2 s = p + inward * (q + bend(t + q, w) * reach);
+        g += .5 * vec3(sky(s - fringe, .8).r, sky(s, .8).g, sky(s + fringe, .8).b);
+      }
+    } else g = sky(p, .8);
+    g = mix(g, vec3(.055, .056, .064), .04);
+    g += (1. - g) * .085;
+    vec3 pale = vec3(.816, .737, 1.), deep = vec3(.404, .314, .643);
+    g *= mix(vec3(1.), mix(pale, deep, .4) * .9, look.y);
+    float light = dot(out_, normalize(vec2(-.45, -.89)));
+    float glint = .12 + .88 * pow(max(light, 0.), 1.5) + .5 * pow(max(-light, 0.), 1.5);
+    float shine = clamp(look.x * glint * (1.2 * exp(-t / 2.) + .3 * bend(t, w)), 0., 1.);
+    g = 1. - (1. - clamp(g, 0., 1.)) * (1. - shine * vec3(.94, .97, 1.));
+    g = mix(g, vec3(1.), clamp((line + d) * scale + .5, 0., 1.) * (.45 + .55 * abs(light)) * look.z * .24);
+    c = mix(around, g, clamp(.5 - d * scale, 0., 1.));
+  }
+  // Too fine to see, but without it slow gradients show their steps.
+  float noise = hash(ivec2(gl_FragCoord.xy), 9u) - .5;
+  colour = vec4(c + noise / 255., 1.);
+}`;
+const GLASS = { bend: .49 * .575 * 170 / 82.5, rim: 8 + 9 * .48, split: 25 * .041, soft: 2, highlight: .07, hint: .03 ** .6, border: 1 };
+const painter = (() => {
+  const el = document.createElement('canvas'), gl = el.getContext('webgl2', { premultipliedAlpha: false, preserveDrawingBuffer: true });
+  if (!gl) return null;
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, '#version 300 es\nvoid main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2. - 1., 0., 1.); }'], [gl.FRAGMENT_SHADER, GLSL]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p); gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray());
+  const at = {}; const u = n => at[n] ??= gl.getUniformLocation(p, n);
+  return (x, o) => {
+    const W = Math.round(o.w * o.d), H = Math.round(o.h * o.d);
+    if (el.width < W || el.height < H) { el.width = Math.max(el.width, W); el.height = Math.max(el.height, H); }
+    gl.viewport(0, 0, W, H);
+    gl.uniform3fv(u('stops'), new Float32Array(o.stops.flat()));
+    gl.uniform2f(u('size'), o.w, H / o.d); gl.uniform2f(u('centre'), o.cx, o.cy);
+    for (const k of ['scale', 'radius', 'turn', 'limit', 'grain']) gl.uniform1f(u(k), o[k]);
+    const g = o.glass;
+    gl.uniform4f(u('lens'), g?.bend ?? 0, g?.rim ?? 1, g?.split ?? 0, g?.soft ?? 0);
+    gl.uniform4f(u('look'), g?.highlight ?? 0, g?.hint ?? 0, g?.border ?? 0, g ? 1 : 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    x.drawImage(el, 0, el.height - H, W, H, 0, 0, o.w, o.h);
+  };
+})();
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const CITIES = [['Rome', 'Europe/Rome', 41.9, 12.5], ['New York', 'America/New_York', 40.7, -74], ['London', 'Europe/London', 51.5, -.1], ['Tokyo', 'Asia/Tokyo', 35.7, 139.7], ['Sydney', 'Australia/Sydney', -33.9, 151.2], ['São Paulo', 'America/Sao_Paulo', -23.6, -46.6], ['Los Angeles', 'America/Los_Angeles', 34, -118.2], ['Mumbai', 'Asia/Kolkata', 19, 72.8]];
+const PICKS = { glass: ['Glass', [['thin', 'Like the buttons'], ['drop', 'Like a drop'], ['gather', 'Gathers light']]], theme: ['Theme', [['dark', 'Dark'], ['light', 'Light']]] };
+const set = { glass: 'drop', theme: 'dark' };
+// How wide the edge that bends is, for a clock this big, and how much brighter the light on it.
+const EDGES = { thin: [12.32, 1, GLASS.bend], drop: [30, 2, 1.7], gather: [34, 2, -.95] };
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const css = (c, a = 1) => `rgb(${c.map(v => Math.round(v * 255)).join(' ')} / ${a})`;
+
+function sky(x, w, h, cx, cy, height, evening, turn, size = 1, r = 0) {
+  const six = colours(height, evening);
+  if (painter) return painter(x, { w, h, cx, cy, d: devicePixelRatio || 1, scale: devicePixelRatio || 1, radius: r, turn, limit: faintest(height), grain: size, stops: six, glass: r && { ...GLASS, bend: EDGES[set.glass][2], rim: EDGES[set.glass][0] * r / 82.5, highlight: GLASS.highlight * EDGES[set.glass][1] } });
+  const g = x.createLinearGradient(0, 0, 0, h);
+  for (let i = 0; i <= 40; i++) g.addColorStop(i / 40, css(rgb(along(six, i / 40))));
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  const limit = faintest(height);
+  if (limit < 0) return;
+  const c = Math.cos(turn), s = Math.sin(turn);
+  for (const star of STARS) {
+    const seen = clamp((limit - star.mag) / 1.2);
+    if (!seen) continue;
+    const px = cx + (star.x * c - star.y * s) * size, py = cy + (star.x * s + star.y * c) * size;
+    if (px < -2 || py < -2 || px > w + 2 || py > h + 2) continue;
+    const bright = clamp((DIMMEST - star.mag) / 4);
+    x.globalAlpha = seen * mix(.34, 1, bright);
+    x.fillStyle = css(mixed([.8, .88, 1], [1, .92, .82], star.warm));
+    x.beginPath(); x.arc(px, py, mix(.5, 1.3, bright) * size, 0, 7); x.fill();
+  }
+  x.globalAlpha = 1;
+}
+
+function hands(x, cx, cy, r, hour, minute, second, ink, accent) {
+  const line = (turn, len, wide) => { x.lineWidth = wide * r; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.sin(turn) * len * r, cy - Math.cos(turn) * len * r); x.stroke(); };
+  x.lineCap = 'round'; x.strokeStyle = x.fillStyle = ink;
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; x.beginPath(); x.arc(cx + Math.sin(a) * .83 * r, cy - Math.cos(a) * .83 * r, (i % 3 ? .021 : .036) * r, 0, 7); x.fill(); }
+  line((hour % 12 + minute / 60) * Math.PI / 6, .45, .1); line(minute * Math.PI / 30, .69, .074);
+  x.beginPath(); x.arc(cx, cy, .075 * r, 0, 7); x.fill();
+  x.fillStyle = accent; x.beginPath(); x.arc(cx + Math.sin(second * Math.PI / 30) * .83 * r, cy - Math.cos(second * Math.PI / 30) * .83 * r, .05 * r, 0, 7); x.fill();
+}
+
+const parts = CITIES.map(([, zone]) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', day: '2-digit', hourCycle: 'h23' }));
+const read = (i, ms) => Object.fromEntries(parts[i].formatToParts(ms).map(p => [p.type, +p.value]));
+const two = n => String(n).padStart(2, '0');
+$('grid').innerHTML = CITIES.map(c => `<canvas role="img" aria-label="${c[0]}"></canvas>`).join('');
+const cards = [...$('grid').children];
+
+const day = new Date(); day.setHours(0, 0, 0, 0);
+const romeStart = (() => { const n = Date.now(), r = read(0, n); return n - (r.hour * 60 + r.minute) * 6e4 - n % 6e4; })();
+let minutes = 17 * 60 + 5, playing = 0, sweep = 0;
+
+function card(i, ms, home) {
+  const el = cards[i], w = el.clientWidth, h = Math.round(w * 1.042), d = devicePixelRatio || 1;
+  if (!w) return;
+  if (el.width !== Math.round(w * d) || el.height !== Math.round(h * d)) { el.width = Math.round(w * d); el.height = Math.round(h * d); el.style.height = h + 'px'; }
+  const x = el.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0);
+  const [name, , lat, lon] = CITIES[i], heaven = heavens(ms), sun = sunAt(heaven, lat, lon), t = read(i, ms);
+  const k = w / 258, r = 82.5 * k, cx = w / 2, cy = 22 * k + r;
+  const turn = (heaven.sidereal + lon) * RAD * (lat < 0 ? 1 : -1) - sweep;
+  sky(x, w, h, cx, cy, sun.height, sun.evening, turn, Math.max(k, .8), r);
+  hands(x, cx, cy, r, t.hour, t.minute, 11, '#fff', '#e2d3ff');
+  x.fillStyle = '#fff'; x.textAlign = 'center';
+  x.font = `600 ${18 * k}px "Roboto Flex", sans-serif`; x.fillText(name, cx, cy + r + 34 * k);
+  let gap = (t.hour * 60 + t.minute) - (home.hour * 60 + home.minute), far = t.day - home.day;
+  if (Math.abs(far) > 1) far = -Math.sign(far);
+  gap += far * 1440;
+  const hours = Math.abs(gap) / 60, note = (far > 0 ? 'tomorrow, ' : far < 0 ? 'yesterday, ' : '') + (gap ? `${hours % 1 ? hours.toFixed(1) : hours} h ${gap > 0 ? 'ahead' : 'behind'}` : 'same time');
+  const clock = `${two(t.hour)}:${two(t.minute)}`, big = `600 ${14 * k}px "Roboto Flex", sans-serif`, small = `400 ${14 * k}px "Roboto Flex", sans-serif`;
+  x.textAlign = 'left'; x.font = big; const a = x.measureText(clock).width; x.font = small; const b = x.measureText(note).width, left = cx - (a + b + 7 * k) / 2, y = cy + r + 56 * k;
+  x.font = big; x.fillText(clock, left, y); x.font = small; x.fillStyle = '#fff'; x.fillText(note, left + a + 7 * k, y);
+}
+function draw() {
+  const ms = romeStart + minutes * 6e4, home = read(0, ms);
+  CITIES.forEach((_, i) => card(i, ms, home));
+  $('hour').value = minutes; $('now').textContent = `${two(Math.floor(minutes / 60) % 24)}:${two(Math.floor(minutes % 60))}`;
+}
+function frame(last) {
+  requestAnimationFrame(now => { if (!playing) return; minutes += (now - last) * 1440 / 40000; if (minutes >= 1440) minutes -= 1440; draw(); frame(now); });
+}
+function play(on) { playing = on; $('play').textContent = on ? 'Pause' : 'Play a day'; if (on) frame(performance.now()); }
+$('play').onclick = () => play(!playing);
+$('hour').oninput = e => { play(false); minutes = +e.target.value; draw(); };
+
+function picks() {
+  $('pick').innerHTML = Object.entries(PICKS).map(([k, [name, list]]) => `<div role="group" aria-label="${name}"><span>${name}</span>${list.map(([v, t]) => `<button id="${k}-${v}" data-k="${k}" data-v="${v}" aria-pressed="${set[k] === v}">${t}</button>`).join('')}</div>`).join('');
+}
+$('pick').onclick = e => { const b = e.target.closest('button'); if (!b) return; set[b.dataset.k] = b.dataset.v; picks(); $(b.id).focus(); apply(); };
+function apply() { $('win').classList.toggle('light', set.theme === 'light'); draw(); stages(); }
+
+const STAGES = [[-20, 1, 'Night', 'all stars'], [-11, 0, 'First light', 'faint stars go'], [-6, 0, 'Dawn', 'a few left'], [-2, 0, 'Before sunrise', 'none left'], [1.5, 0, 'Sunrise', 'gold on the horizon'], [12, 0, 'Day', 'flat, no changes'], [1.5, 1, 'Sunset', 'warmer than sunrise'], [-2, 1, 'After sunset', 'red and violet'], [-6, 1, 'Dusk', 'first stars'], [-11, 1, 'Last light', 'faint stars come']];
+$('stages').innerHTML = STAGES.map(s => `<figure><canvas role="img" aria-label="${s[2]}"></canvas><figcaption>${s[2]}<small>${s[3]}</small></figcaption></figure>`).join('');
+function stages() {
+  document.querySelectorAll('.stages canvas').forEach((el, i) => {
+    const w = el.clientWidth, h = Math.round(w * 1.25), d = devicePixelRatio || 1, x = (el.width = w * d, el.height = h * d, el.style.height = h + 'px', el.getContext('2d'));
+    x.setTransform(d, 0, 0, d, 0, 0); sky(x, w, h, w / 2, h * .4, STAGES[i][0], STAGES[i][1], i * .35);
+  });
+}
+picks(); draw(); stages();
+const sizes = new ResizeObserver(() => { draw(); stages(); }); sizes.observe($('grid'));
+document.fonts?.ready.then(draw);
+window.sketch = { set: (k, v) => { set[k] = v; picks(); apply(); }, at: m => { minutes = m; draw(); } };
+}
+</script>
+</body>
+</html>

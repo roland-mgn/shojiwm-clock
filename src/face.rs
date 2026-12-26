@@ -1,6 +1,7 @@
-//! A clock with hands: a light disc where it is day and a dark one where it is night.
+//! The hands and the hours of a clock. What is behind them is the glass in `sky.rs`.
 
-use crate::time::{Reading, is_day, sun};
+use crate::theme;
+use crate::time::Reading;
 use crate::ui::Ui;
 use anti_webui::prelude::*;
 
@@ -12,25 +13,20 @@ struct FaceParams {
     second: f32,
     second_tail: f32,
     show_second: f32,
-    face: Color,
     ink: Color,
     accent: Color,
 }
 
 static FACE: Shader<FaceParams> = Shader::new("face", include_str!("shaders/face.wgsl"));
 
-/// The disc without a size. `reading` is the time it shows and `at` where on Earth it is.
-pub fn face(ui: Ui, reading: impl Fn() -> Reading + 'static, at: (f32, f32)) -> Div {
-    let day = memo(move || {
-        ui.minute.get();
-        is_day(sun(ui.now.get_untracked()), at.0, at.1)
-    });
-    let light = follow(
-        move || if day.get() { 1.0 } else { 0.0 },
-        Transition::ms(600).ease_in_out(),
-    );
+/// It has no size yet. `reading` is the time it shows, and `dark` whether it is white, at 0, or dark.
+pub fn face(
+    ui: Ui,
+    reading: impl Fn() -> Reading + 'static,
+    dark: impl Fn() -> f32 + 'static,
+) -> Div {
     shader(move || {
-        let (r, p, t) = (reading(), ui.pal.get(), light.get());
+        let (r, dark) = (reading(), dark());
         let minute = f32::from(r.minute) / 60.0;
         FACE.params(FaceParams {
             hour: (f32::from(r.hour % 12) + minute) / 12.0,
@@ -38,9 +34,8 @@ pub fn face(ui: Ui, reading: impl Fn() -> Reading + 'static, at: (f32, f32)) -> 
             second: ui.second.get(),
             second_tail: ui.second_tail.get(),
             show_second: 1.0,
-            face: p.night.mix(p.day, t),
-            ink: p.night_ink.mix(p.day_ink, t),
-            accent: p.night_accent.mix(p.day_accent, t),
+            ink: theme::on_sky(dark),
+            accent: ui.pal.get().accent_on_sky(dark),
         })
     })
 }

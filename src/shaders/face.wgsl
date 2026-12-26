@@ -1,5 +1,6 @@
-// A clock. The hours are drops on the rim, and the seconds are one more drop that hops from one
-// second to the next and runs into the hours it meets. Lengths are parts of the radius.
+// The hands and the hours of a clock, over its glass. The hours are drops on the rim, and the seconds
+// are one more drop that hops from one second to the next and runs into the hours it meets. Lengths
+// are parts of the radius.
 
 const TAU: f32 = 6.2831853;
 
@@ -34,7 +35,7 @@ fn paint(f: Frag) -> vec4<f32> {
     var hands = capsule(p, along(params.hour) * -0.02, along(params.hour) * 0.45, 0.058, 0.044);
     hands = blend(hands, capsule(p, along(params.minute) * -0.02, along(params.minute) * 0.69, 0.044, 0.032), 0.07);
     let ink = clamp(0.5 - min(hours, hands) / e, 0.0, 1.0);
-    var c = mix(params.face.rgb, params.ink.rgb, ink);
+    var c = vec4<f32>(params.ink.rgb, 1.0) * ink;
 
     if (params.show_second > 0.5) {
         let head = along(params.second) * 0.83;
@@ -44,7 +45,7 @@ fn paint(f: Frag) -> vec4<f32> {
         let drop = blend(own, hours, 0.075);
         let share = smoothstep(0.075, -0.02, own);
         let wet = clamp(0.5 - drop / e, 0.0, 1.0);
-        c = mix(c, params.accent.rgb, wet * max(share, clamp(0.5 - own / e, 0.0, 1.0)));
+        c = mix(c, vec4<f32>(params.accent.rgb, 1.0), wet * max(share, clamp(0.5 - own / e, 0.0, 1.0)));
     }
-    return vec4<f32>(c, 1.0) * disc;
+    return c * disc;
 }

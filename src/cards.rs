@@ -5,7 +5,8 @@ use crate::cities::City;
 use crate::controls::{icon, press, ringed};
 use crate::face::face;
 use crate::material::{Flow, mix, step};
-use crate::theme::Palette;
+use crate::sky::{self, Place, Sky};
+use crate::theme::on_sky;
 use crate::time::{Reading, read};
 use crate::metrics::{BESIDE_RAIL, CONTROL, TEXT, TOOLBAR};
 use crate::ui::{FONT, Ui, corner, has};
@@ -25,6 +26,10 @@ const BESIDE: (f32, f32) = (14.0, 10.0);
 const END: (f32, f32) = (18.0, 14.0);
 /// The size of the mark of a picked card.
 const MARK: f32 = 24.0;
+/// How strong the thin light line along the edge of a card is.
+const EDGE: f32 = 0.1;
+/// Behind white words. The sky is light where they are by day, and with this they can still be read.
+const SHADE: f32 = 0.8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Grid {
@@ -171,6 +176,9 @@ pub struct Disc {
     pub city: &'static City,
     pub middle: (f32, f32),
     pub size: f32,
+    /// How far down its card it is, and how high that is.
+    pub down: f32,
+    pub tall: f32,
 }
 
 /// Where the clocks are now, those first that are in view.
@@ -179,6 +187,7 @@ pub fn discs(ui: Ui) -> Vec<Disc> {
         let (g, t) = (Grids::of(ui), ui.low.get());
         let (scrolled, h) = (ui.scrolled.get(), ui.main().1);
         let (x, y, size) = disc_in(&g, g.mixed(|g| g.width, t), t);
+        let tall = g.mixed(|g| g.height, t);
         let mut all: Vec<Disc> = (ui.cities.get().into_iter().enumerate())
             .map(|(n, city)| {
                 let at = g.at(n, t);
@@ -189,6 +198,8 @@ pub fn discs(ui: Ui) -> Vec<Disc> {
                     city,
                     middle: (at.0 + x + size * 0.5, middle),
                     size,
+                    down: y,
+                    tall,
                 }
             })
             .collect();
@@ -316,7 +327,10 @@ fn time_text(size: f32) -> Style {
 }
 
 fn note_text(size: f32) -> Style {
-    Style::default().font_family(FONT).text_size(size)
+    Style::default()
+        .font_family(FONT)
+        .text_size(size)
+        .font_weight(FontWeight::MEDIUM)
 }
 
 /// As much of `text` as there is room for.
@@ -455,46 +469,83 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
     );
     let from = std::cell::Cell::new((0.0, 0.0));
 
-    let look = move |p: &Palette| {
-        if picked.get() || held.get() || (ui.editing.get() && i.hovered()) {
-            p.raised
-        } else {
-            p.card
-        }
-    };
+    // The clock is on its way to its city in the world view.
+    let away = memo(move || ui.world.get() && ui.coming.get() < LAND);
+    let over = sky::over(ui, (c.lat, c.lon));
+    // The words and the hands are dark where the sky behind them is pale.
+    let hands = sky::ink(move || {
+        let ((_, y, size), t) = (disc_in(&grid.get(), 0.0, ui.low.get()), ui.low.get());
+        over.get().ink((y + size * 0.5) / grid.get().mixed(|g| g.height, t))
+    });
+    let written = sky::ink(move || over.get().ink(if low.get() { 0.5 } else { 0.86 }));
+    let lighter = follow(
+        move || {
+            let up = picked.get() || held.get() || (ui.editing.get() && i.hovered());
+            if up { 1.0 } else { 0.0 }
+        },
+        Transition::ms(140).ease_out(),
+    );
     let body = div()
         .absolute()
         .whitespace_nowrap()
         .interaction(i)
         .dyn_style(move |s| {
             let ((x, y), g, t) = (place.get(), grid.get(), lift.get());
-            let p = ui.pal.get();
             s.left(x)
                 .top(y + ABOVE)
                 .w(width.get())
                 .h(g.mixed(|g| g.height, ui.low.get()))
                 .rounded(ui.mats.get().flat.radius())
-                .bg(look(&p))
+                .text_color(on_sky(written.get()))
+                .text_shadow(TextShadow {
+                    offset_x: 0.0,
+                    offset_y: 0.5,
+                    blur: 2.5,
+                    color: Color::BLACK.with_alpha(SHADE * (1.0 - written.get())),
+                })
                 .scale(1.0 + 0.025 * t)
                 .z_index(if held.get() || t > 0.01 { 1 } else { 0 })
-                .shadow(BoxShadow {
-                    offset_x: 0.0,
-                    offset_y: 14.0 * t,
-                    blur: 34.0 * t,
-                    spread: 0.0,
-                    color: Color { r: 0.0, g: 0.0, b: 0.0, a: 0.3 * t },
-                    inset: false,
-                })
+                .shadows(vec![
+                    BoxShadow {
+                        offset_x: 0.0,
+                        offset_y: 0.0,
+                        blur: 0.0,
+                        spread: 1.0,
+                        color: on_sky(written.get()).with_alpha(EDGE),
+                        inset: true,
+                    },
+                    BoxShadow {
+                        offset_x: 0.0,
+                        offset_y: 14.0 * t,
+                        blur: 34.0 * t,
+                        spread: 0.0,
+                        color: Color { r: 0.0, g: 0.0, b: 0.0, a: 0.3 * t },
+                        inset: false,
+                    },
+                ])
+        })
+        .fill(move || {
+            let (x, y, size) = disc();
+            sky::paint(
+                ui,
+                &over.get(),
+                Place {
+                    above: 0.0,
+                    tall: grid.get().mixed(|g| g.height, ui.low.get()),
+                    middle: (x + size * 0.5, y + size * 0.5),
+                    radius: if away.get() { 0.0 } else { size * 0.5 },
+                    grain: 1.0,
+                    lift: 0.08 * lighter.get(),
+                },
+            )
         })
         .child(
-            face(ui, move || reading.get(), (c.lat, c.lon))
+            face(ui, move || reading.get(), move || hands.get())
                 .absolute()
                 .dyn_style(move |s| {
                     let (x, y, size) = disc();
-                    // It is on its way to its city.
-                    let away = ui.world.get() && ui.coming.get() < LAND;
                     let s = s.size(size).left(x).top(y);
-                    if away { s.hidden() } else { s }
+                    if away.get() { s.hidden() } else { s }
                 }),
         )
         .child(
@@ -547,12 +598,10 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
                         let x = (width.get() + w.clock_wide.0 + 7.0 - w.note_wide) * 0.5;
                         ((x, y + size + 51.0), LINE)
                     };
-                    line(note_text(size), at, size)
-                        .text_color(ui.pal.get().muted)
-                        .opacity(seen())
+                    line(note_text(size), at, size).opacity(seen())
                 }),
         )
-        .child(mark(ui, picked, grid))
+        .child(mark(ui, picked, grid, over))
         .access(move |a| {
             let r = reading.get();
             let a = a.label(format!("{}, {}, {}", c.name, r.clock(), r.difference()));
@@ -615,11 +664,13 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
 }
 
 /// Whether a card is picked, while cities can be.
-fn mark(ui: Ui, picked: Memo<bool>, grid: Memo<Grids>) -> Div {
+fn mark(ui: Ui, picked: Memo<bool>, grid: Memo<Grids>, over: Memo<Sky>) -> Div {
     let on = follow(
         move || if picked.get() { 1.0 } else { 0.0 },
         ui.home(),
     );
+    // In a tall card it is near the top, and in a low one in the middle.
+    let ink = sky::ink(move || over.get().ink(if ui.low.get() > 0.5 { 0.5 } else { 0.1 }));
     div()
         .absolute()
         .size(MARK)
@@ -640,9 +691,9 @@ fn mark(ui: Ui, picked: Memo<bool>, grid: Memo<Grids>) -> Div {
                 .right(mix(12.0, g.words().1, low))
                 .opacity(t)
                 .scale(0.6 + 0.4 * t)
-                .bg(p.accent.with_alpha(k))
-                .border_color(p.muted.mix(p.accent, k))
-                .text_color(p.ground)
+                .bg(p.accent_on_sky(ink.get()).with_alpha(k))
+                .border_color(on_sky(ink.get()).with_alpha(0.8).mix(p.accent_on_sky(ink.get()), k))
+                .text_color(on_sky(1.0 - ink.get()))
         })
         .child(icon(icons::CHECK, 16.0).dyn_style(move |s| {
             let k = on.get();

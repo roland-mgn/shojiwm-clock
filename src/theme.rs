@@ -37,14 +37,8 @@ pub struct Palette {
     pub muted: Color,
     /// The system colour, as readable on the ground.
     pub accent: Color,
-    /// A clock where it is day, and what is on it.
-    pub day: Color,
-    pub day_ink: Color,
-    pub day_accent: Color,
-    /// A clock where it is night.
-    pub night: Color,
-    pub night_ink: Color,
-    pub night_accent: Color,
+    /// The system colour on a dark sky. On a pale one it is `deep`.
+    pub on_sky: Color,
     /// The Earth: water and land by day and by night.
     pub day_sea: Color,
     pub day_land: Color,
@@ -71,10 +65,23 @@ pub fn ink_on(c: Color) -> f32 {
     crate::material::luma([c.r, c.g, c.b])
 }
 
+/// What is written on a sky: white, or dark on a pale one at 1.
+pub fn on_sky(dark: f32) -> Color {
+    Color::WHITE.mix(colour(BLACK_INK, 1.0), dark)
+}
+
 const WHITE_INK: [f32; 3] = hex(0xf4f4f7);
 const BLACK_INK: [f32; 3] = hex(0x15161a);
 
+#[cfg(test)]
+pub const BLACK_INK_ON_SKY: u32 = 0x15161a;
+
 impl Palette {
+    /// The system colour on a sky where words are white, or dark at 1.
+    pub fn accent_on_sky(&self, dark: f32) -> Color {
+        self.on_sky.mix(colour(self.deep, 1.0), dark)
+    }
+
     pub fn new(m: &Materials, s: &Scheme, theme: f32) -> Self {
         let (deep, pale) = match m.hue {
             Hue::System => (s.deep, s.pale),
@@ -95,12 +102,7 @@ impl Palette {
             ink: two(BLACK_INK, WHITE_INK),
             muted: two(hex(0x5a5b63), hex(0xb0b2bb)),
             accent: two(deep, pale),
-            day: two(light(0.0), light(l)),
-            day_ink: colour(BLACK_INK, 1.0),
-            day_accent: colour(deep, 1.0),
-            night: two(dark(d), dark(d * 0.42)),
-            night_ink: colour(WHITE_INK, 1.0),
-            night_accent: colour(pale, 1.0),
+            on_sky: colour(pale, 1.0).mix(Color::WHITE, 0.35),
             day_sea: two(light(l + 28.0), light(l + 34.0)),
             day_land: two(light(0.0), light(l * 0.4)),
             night_sea: two(dark(d), dark(d * 0.42)),
@@ -137,17 +139,6 @@ mod tests {
                 assert!(contrast(p.muted, under) >= 4.5, "muted {theme} {under:?}");
             }
             assert!(contrast(p.accent, p.ground) >= 4.5, "accent {theme}");
-            assert!(contrast(p.day_accent, p.day) >= 4.5);
-            assert!(contrast(p.night_accent, p.night) >= 4.5);
-        }
-    }
-
-    #[test]
-    fn clocks_stand_out_from_their_card() {
-        for theme in [0.0, 1.0] {
-            let p = Palette::new(&Materials::default(), &Scheme::default(), theme);
-            assert!(contrast(p.day, p.card) >= 1.15, "day {theme}");
-            assert!(contrast(p.night, p.card) >= 1.3, "night {theme}");
         }
     }
 }

@@ -6,9 +6,9 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 
 | | Current |
 |---|---|
-| Look | L26: a solid window without a sidebar. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and frosted glass is only in the bar at the bottom of a narrow window. Materials of L22, with the corners, edges and little flow of L23. |
+| Look | L27 on L26: a solid window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and frosted glass is only in the bar at the bottom of a narrow window. Materials of L22, with the corners, edges and little flow of L23. |
 | Layout | S12, built: the droplet rail, and the search bar in the middle of the top. Below 640 the rail comes down as a bar of icons at the bottom (S6) and the cards are wide and low (S7). |
-| Features | F1 (Timezones, with the search of F13), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built. F2 to F5 are in the rail and not built. |
+| Features | F1 (Timezones, with the search of F13 and the sky of F15), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built. F2 to F5 are in the rail and not built. |
 
 ## How to go back
 
@@ -41,12 +41,13 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L18 | Lens, Tinted, no border (from L15) | Previewed live, not picked. Replaced by L19 to L21. |
 | L19 | Water glass (from L17) | Current, for the rail, the buttons and the search bar. Flow, merge distance and shadow replaced by L23. |
 | L20 | Frosted glass | Current, for the bar at the bottom of a narrow window and the corners of the window. As the sidebar replaced by L25 and L26. Roundness, flow and merge distance replaced by L23. |
-| L21 | Flat colour | Current, for the main section and everything solid in it. Roundness, flow and merge distance replaced by L23. |
-| L22 | Materials by area | Built (pull request 5). The shades are current, and which material goes where except for the sidebar, which L25 replaces. Corners, edges, shadow, flow and merging replaced by L23. |
+| L21 | Flat colour | Current, for the main section and everything solid in it but the city cards (L27). Roundness, flow and merge distance replaced by L23. |
+| L22 | Materials by area | Built (pull request 5). The shades are current, and which material goes where except for the sidebar, which L25 replaces. Corners, edges, shadow, flow and merging replaced by L23, and the colours of the city cards and of the clocks by L27. |
 | L23 | Apple's corners and edges, little flow | Current, built (pull request 6). The selected section as a row of its own is replaced by L24, the speed of Edit by F9 (now F12) and that of the world view by F10 (now F11). |
 | L24 | Selected section in one piece with the main section | Built (pull request 7). Replaced by L25. |
 | L25 | No sidebar, sections in water glass at the top | Built (pull request 9). Replaced by L26. |
 | L26 | Droplet rail | Current, built (pull request 10) |
+| L27 | Living sky | Current, built (pull request 11) |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
 
@@ -587,6 +588,72 @@ Built in pull request 10. Asked for after trying L25 on the desktop: "revert and
 
 Picked by Claude while building, not in the sketch: water glass in place of a plain blur of 14, the keyboard's focus opening it, the low windows, and the way it turns into the bar.
 
+### L27: living sky
+
+Built in pull request 11. Asked for as "a drawn background based on the time" with a night, a day and in-between gradients and stars at night, then "make the disk background liquid glass", and then three screenshots of the iPhone's clock with "here are the colors you should follow". What makes it move is F15.
+
+![At 17:05 in Rome, dark](docs/app/2026-12-26-living-sky.jpg)
+![The same moment in the light theme](docs/app/2026-12-26-living-sky-light.jpg)
+![Rome on 26 December, from 06:20 to 22:00, dark](docs/app/2026-12-26-living-sky-day.jpg)
+![The same day in the light theme](docs/app/2026-12-26-living-sky-day-light.jpg)
+![Low cards at 17:05, dark and light](docs/app/2026-12-26-living-sky-narrow.jpg)
+
+**It replaces** the flat colours of L22 on the city cards (`#2a2d36` dark, `#e9e9ec` light, hovered or picked `#353944` and `#dfdfe2`) and on the clocks (day `#f6f6f7` and `#ffffff`, night `#0c0d0f` and `#1c1e24`, with hands and hours of `#15161a` by day and `#f4f4f7` by night, and the seconds in the deep or the pale tone of the system colour). To bring them back, revert pull request 11.
+
+**The sky in the dark theme**, from the top of a card to its bottom in six even steps, by how high the sun is. Mixed in Oklab.
+
+| Sun | Morning | Evening |
+|---|---|---|
+| -18 and below, night | `#010107 #01030a #02040d #030510 #040713 #060815` (measured) | the same |
+| -12 | `#03081a #070f28 #0d1733 #161f3b #212843 #2e3048` | `#030718 #080d24 #10142e #1c1b34 #2b2336 #3b2b36` |
+| -8 | `#07112a #0e1c3c #1b2848 #2f3650 #494452 #614f50` | `#07102a #0f183a #1f2145 #382b4a #553647 #6e3f3f` |
+| -3.1 | `#0f2148 #1e3058 #384064 #5b4d64 #7f5a5c #9c684e` | `#0f1c3e #1e274b #383355 #5e4055 #824c4b #9c5839` (measured) |
+| 0 | `#123058 #243f6a #425072 #695f70 #8b6c67 #a57a5c` | `#122c58 #243a68 #434870 #6e566e #916361 #aa704b` |
+| 4 | `#15386a #284978 #465c82 #6a6e80 #887d78 #9f8b70` | `#15376a #284778 #475a82 #6d6c80 #8c7b76 #a38868` |
+| 9.2 | `#173d76 #2c4f81 #47638b #657790 #80868f #95938c` (measured) | the same |
+| 16 and above, day | `#1f4a87 #2e5b92 #446b9a #5f7e9e #7a8da0 #8e99a1` (measured) | the same |
+
+The measured ones are from the screenshots, with the height of the sun worked out from the city and the time. The others were picked by Claude to go between them.
+
+**The sky in the light theme** is paler, picked over "Same skies in both themes". Night is the same, and so is everything with the sun at -12 and below.
+
+| Sun | Morning | Evening |
+|---|---|---|
+| -8 | `#1c2f58 #2a3f6a #434f77 #5f5a7a #7c6876 #8c7571` | `#1d2c58 #2c3768 #464172 #644b73 #7d5769 #8a6560` |
+| -3.1 | `#7089c0 #8f9bcd #b3a9cf #d3b0c6 #e8b8b6 #f3c3a2` | `#6f83bb #9196c9 #b9a3ca #dca9bd #f1b0a2 #fbba85` |
+| 0 | `#7f9fd2 #a0b1dc #c5c0dc #e2c6d2 #f2ccbf #f9d3a8` | `#7f9cd0 #a1addb #c9b9d9 #e7bdcb #f6c3b2 #fccb98` |
+| 4 | `#86a9da #a2bbe2 #c2cbe3 #dcd3dc #eed9cd #f6deba` | `#86a8da #a3b9e1 #c5c7e2 #e0cfd9 #f2d3c6 #f9d8b0` |
+| 9.2 | `#86aee0 #9fbfe6 #bacee8 #d2dae6 #e4e2e0 #eee6d6` | the same |
+| 16 and above, day | `#86b1e4 #9cc0e9 #b3cfed #c9dcf0 #dbe6f1 #e6ebf0` | the same |
+
+**The stars** are scattered: at most one in each cell of 30, in 80% of the cells, with a radius of 0.55 to 1.05 and a light around it up to 6 away (12% at the star). From bluish `rgb(204, 224, 255)` to warm `rgb(255, 235, 209)`. Behind the glass they are at 60%.
+
+**The clock** is a disc of water glass (L19 with L23) over the sky, which bends it at the edge:
+
+- "Gathers light": the edge shows the sky from up to 0.95 of the radius outside of it, over 34 for a clock of 165. Water glass on the buttons bends the other way, by 0.28 x 170 over 12.3.
+- 12.5% lighter than the sky behind it, or 36% on a pale sky, with half of the hint of the system colour. Its highlight is 3 times that of the buttons.
+- Around it a light line, 60% white where the light comes from (above, a little from the left) and opposite, 12% at the sides, and outside of that a dark one, 20% and 55% (10% and 27% on a pale sky).
+- Its shadow is 20% black, or 12% on a pale sky, 6 down, gone after 22.
+- **Turned down in the sketch:** "Like a drop" (from up to 1.7 of the radius across it, so the edge shows the sky upside down, over 30, highlight x 2) and "Like the buttons" (0.58 of the radius, over 12.3, highlight x 1).
+
+**On it** hands, hours and words are white, and the seconds are the pale tone of the system colour, 35% towards white. Behind the words is a shade: black at 80%, 0.5 down, with a deviation of 2.5. The difference in time is medium (500) instead of regular. Along the edge of a card is a line of 1, white at 10%. A picked, held or hovered card in Edit is 8% lighter.
+
+**On a pale sky** all of that is `#15161a` instead of white, without a shade, and the seconds are the deep tone of the system colour. The line along the edge is dark too, and a picked card is 8% darker. The words, the hands and the marks of Edit each change where the sky behind them has a luminance of 0.197, which is as far from white as from the dark colour, in 600 ms (`ease-in-out`). In the evening the marks of a tall card change with the sun 4.2 degrees down, the hands at 5.4 and the words at 6.9.
+
+**Readability**, white against what is right next to the letters, at the words of a tall card and of a low one
+
+| | Name | Difference |
+|---|---|---|
+| Day, tall | 4.9:1 | 4.2:1 |
+| Day, low | 7.5:1 | 5.4:1 |
+| Sunset, tall | 8.1:1 | 7.0:1 |
+
+In the light theme the words have at least 3.8:1 in the minutes around their change, and about 10:1 or more by day and as the sun sets.
+
+The 14 px words of tall cards by day are a little below the 4.5 of WCAG AA. A darker day would fix that, but it would not be the colour that was asked for.
+
+**The first colours**, only in [the sketch](docs/looks/2026-12-26-living-sky-first-colours.html) (download it and open it in a browser): picked as "Natural" over "Vivid", "Soft" and "Violet", and replaced by those of the screenshots. All the values are at the top of the page. At 0, 26, 52, 74, 92 and 100% of the height, night was `#050816 #080d22 #0c1430 #111b3e #17244d #1b2a57` and day `#174f9c #1b5aab #2166b8 #266cba #2a6db8 #3179c8`, with stars 17 apart.
+
 ### Readability in the preview
 
 Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA asks for 4.5 on normal text and 3 on large text such as the time. Bold is below that.
@@ -868,6 +935,7 @@ Built in pull request 10. S10 as sketched, in place of the tabs of S8. Its value
 | F12 | Edit: Delete drops out first, then Select all | Current, built (pull request 8) |
 | F13 | Search bar that opens into the list, with pins | Current, built (pull request 8). Shut to the button of F14 in pull request 9, and a bar again since pull request 10. |
 | F14 | Search as a round button | Built (pull request 9). Replaced by the bar of F13 again (pull request 10). |
+| F15 | Sky that follows the sun of each city | Current, built (pull request 11) |
 
 ### F1: Timezones
 
@@ -1035,11 +1103,24 @@ Built in pull request 9, with S8. Shut, the search bar of F13 is a round button 
 - Where fewer than 300 are left of it, open, it takes the place of the other controls, as in F13.
 - While editing it stays before Select all. Where it can't open next to the parts of Edit, pressing it ends editing first.
 
+### F15: sky that follows the sun of each city
+
+Built in pull request 11. How it looks is L27.
+
+- **The sun:** each card has the colours for how high the sun is over that city at that moment, so winter days are short and polar nights are dark all day. By day and by night the colours don't change.
+- **Morning or evening:** morning turns into evening around noon and back around midnight, by 0.5 + 0.8 x the sine of the sun's hour angle, between 0 and 1. Nothing jumps, also where the sun stays low all day.
+- **Stars** come out little by little, the bright ones first, and leave in the same way. The faintest magnitude to be seen is -2.01 - 0.81 x the sun's height down to -7.7 degrees and 2.78 - 0.18 x it below ([Belokrylov and Nikiforov, 2011](https://www.astro.bas.bg/AIJ/issues/n16/08_MNikifor2.pdf), with the sign of the second one made to fit their measurements). The first show with the sun 2.5 degrees down, and all of them at 13.
+- **They turn** around the middle of the clock at the speed of the real sky, once in 23 h 56 min: against the clock in the north and with it in the south. They are scattered and not the real constellations.
+- The sky is drawn again every 10 seconds, and not at all while nothing in it changes. The glass is worked out together with the sky, so nothing behind it has to be read back.
+- **In the world view** (F11) each clock takes its piece of the sky along to its city.
+- **Turned down:** the real stars, trails, a turn on opening, and stars that drift all the time.
+
 ## Change log
 
 Newest first.
 
 ### 26 December 2026
+- Pull request 11: L27 and F15 put the sky over each city behind its clock, with stars at night, and make the clocks discs of water glass in it. The skies are paler in the light theme. The colours are those of three screenshots of the iPhone's clock.
 - Pull request 10: L26 and S12 put the droplet rail of S10 in place of the tabs at the top, and search is the bar of F13 again instead of F14.
 - Pull request 9: L25 and S8 take the sidebar away and put the sections in the top bar, and F14 makes search a round button. Picked from four sketches, of which S9 to S11 weren't.
 - Pull request 8: F11 opens the world view with every clock landing on its city, and closes it with a fade. F12 lets Delete drop out of Edit first and Select all out of Delete. F13 makes the search bar itself open into the list of cities, with pins.
@@ -1067,7 +1148,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (after L26, S12, F14).
+1. Give it the next free ID (after L27, S12, F15).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.
