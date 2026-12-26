@@ -6,10 +6,12 @@
 //! `move:x,y`, `drag:x,y,x,y`, `hold:x,y,x,y` (a drag that isn't let go), `scroll:x,y,by`,
 //! `type:text`, `key:Escape`, `size:w,h` (the window is resized) and `wait:milliseconds`.
 
-use anti_webui::app::headless::{render_driven_rgba, write_png};
+use anti_webui::app::headless::write_png;
 use anti_webui::core::Ui;
 use anti_webui::core::event::*;
 use anti_webui::core::geometry::{PointF, Scale, SizeI};
+use anti_webui::prelude::Color;
+use anti_webui::wgpu::{Gpu, Renderer, wgpu::TextureFormat};
 use std::time::{Duration, Instant};
 
 fn wait(ui: &mut Ui, ms: u64) {
@@ -29,6 +31,37 @@ fn wait(ui: &mut Ui, ms: u64) {
 
 fn pixels(w: f32, h: f32, scale: f32) -> (u32, u32) {
     ((w * scale) as u32, (h * scale) as u32)
+}
+
+/// Does the steps and draws the last frame. Unlike AntiWebUI's own pictures this has nothing outside
+/// the corners of the window, as on the screen.
+fn draw(
+    (w, h): (u32, u32),
+    scale: f64,
+    steps: impl FnOnce(&mut Ui),
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let gpu = Gpu::headless()?;
+    let mut renderer = Renderer::new(&gpu.device, TextureFormat::Rgba8Unorm);
+    let mut ui = Ui::new(shojiwm_clock::root);
+    ui.handle_event(WindowEvent::Resized {
+        size: SizeI::new(w as i32, h as i32),
+        scale: Scale::from_f64(scale),
+    });
+    ui.handle_event(WindowEvent::Focused(true));
+    ui.update();
+    steps(&mut ui);
+    ui.update();
+    let mut scene = ui.paint(Instant::now());
+    scene.clear = Color::TRANSPARENT;
+    let mut picture = gpu.render_to_rgba(&mut renderer, &scene);
+    // PNG has colours that aren't multiplied with how solid they are.
+    for p in picture.as_chunks_mut::<4>().0 {
+        let a = u32::from(p[3]).max(1);
+        for c in &mut p[..3] {
+            *c = (u32::from(*c) * 255 / a).min(255) as u8;
+        }
+    }
+    Ok(picture)
 }
 
 fn step(ui: &mut Ui, scale: f32, name: &str, with: &str) {
@@ -118,7 +151,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let n = |i: usize, or: f64| args.get(i).and_then(|a| a.parse().ok()).unwrap_or(or);
     let (scale, out) = (n(3, 1.0), args.first().map_or("clock.png", String::as_str));
     let (mut w, mut h) = pixels(n(1, 1120.0) as f32, n(2, 800.0) as f32, scale as f32);
-    let picture = render_driven_rgba(w, h, scale, shojiwm_clock::root, |ui| {
+    let picture = draw((w, h), scale, |ui| {
         wait(ui, 100);
         for s in args.iter().skip(4) {
             let (name, with) = s.split_once(':').expect("a step is name:values");

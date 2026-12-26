@@ -6,7 +6,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 
 | | Current |
 |---|---|
-| Look | L27 on L26: a solid window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and frosted glass is only in the bar at the bottom of a narrow window. Materials of L22, with the corners, edges and little flow of L23. |
+| Look | L28 on L27 and L26: a solid window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and frosted glass is only in the bar at the bottom of a narrow window. The cards scroll out in their own scattered light. Materials of L22, with the corners, edges and little flow of L23. |
 | Layout | S12, built: the droplet rail, and the search bar in the middle of the top. Below 640 the rail comes down as a bar of icons at the bottom (S6) and the cards are wide and low (S7). |
 | Features | F1 (Timezones, with the search of F13 and the sky of F15), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built. F2 to F5 are in the rail and not built. |
 
@@ -48,6 +48,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L25 | No sidebar, sections in water glass at the top | Built (pull request 9). Replaced by L26. |
 | L26 | Droplet rail | Current, built (pull request 10) |
 | L27 | Living sky | Current, built (pull request 11) |
+| L28 | Scroll edges that scatter light | Current, built (pull request 12) |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
 
@@ -654,6 +655,38 @@ The 14 px words of tall cards by day are a little below the 4.5 of WCAG AA. A da
 
 **The first colours**, only in [the sketch](docs/looks/2026-12-26-living-sky-first-colours.html) (download it and open it in a browser): picked as "Natural" over "Vivid", "Soft" and "Violet", and replaced by those of the screenshots. All the values are at the top of the page. At 0, 26, 52, 74, 92 and 100% of the height, night was `#050816 #080d22 #0c1430 #111b3e #17244d #1b2a57` and day `#174f9c #1b5aab #2166b8 #266cba #2a6db8 #3179c8`, with stars 17 apart.
 
+### L28: scroll edges that scatter light
+
+Built in pull request 12. Asked for as "light scattering blurred edges, the same that apple uses", in place of what was "just gray and ugly half transparent bar". It is the soft one of Apple's two scroll edge effects: a blur that gets stronger towards the edge, without a line where it starts.
+
+![Before and after, under the controls](docs/app/2026-12-26-scroll-edges-before-after.jpg)
+![Half a row scrolled, dark](docs/app/2026-12-26-scroll-edges.jpg)
+![The same in the light theme](docs/app/2026-12-26-scroll-edges-light.jpg)
+![Low cards, dark and light](docs/app/2026-12-26-scroll-edges-narrow.jpg)
+
+**It replaces** two strips in the colour of the ground, which were there from pull request 5 on and also at rest:
+
+| | Height | Solid | Then |
+|---|---|---|---|
+| Top | 70 | 90% over the outer 42% | gone at the end, by 1 - t² (3 - 2t) |
+| Bottom | 56 | 94% over the outer 10% | the same |
+
+To bring them back, revert pull request 12, or take `src/shaders/veil.wgsl` and `VEIL` in `src/cards.rs` from `8b2c8a1`.
+
+| | Now |
+|---|---|
+| Height | **84** at the top (32 past the controls), **56** at the bottom, **92** at the bottom of a narrow window (32 past the bar) |
+| Blur | a standard deviation of **16** over the outer 20%, then less and less down to 0, by t² (3 - 2t) |
+| Ground in it | **12%** at the very edge, falling off faster than the blur. Everything else is the light of the cards |
+| It comes | over the first **28** that are scrolled, and goes over the last 28 before the end of the list. At rest nothing lies over the cards at the top |
+
+- **Light is added up as light:** colours are squared before they are mixed, and the root is taken after. White hands and hours glow into the dark around them, where a blur of the stored numbers would make them grey.
+- **No line anywhere:** every row of pixels has its own blur. It is made from the picture itself and two blurs of it (2 and 6), each read in 24 places around the pixel, and one goes over into the next little by little. Less than one step of noise keeps stripes out of the dark skies.
+- **The controls** bend the scattered light like everything behind them. "Search for a city" has a contrast of at least 5.3 to 1 on it, measured in ten places down the list in both themes in a window 420 wide.
+- **What it costs:** nothing while the list is at rest at the top and there is nothing below. Not measured on the desktop's graphics card yet.
+
+Apple gives no numbers for its effect. These were picked by Claude from how it looks. The code is `src/edges.rs`, `src/shaders/scatter.wgsl` and `spread.wgsl`.
+
 ### Readability in the preview
 
 Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA asks for 4.5 on normal text and 3 on large text such as the time. Bold is below that.
@@ -1120,6 +1153,7 @@ Built in pull request 11. How it looks is L27.
 Newest first.
 
 ### 26 December 2026
+- Pull request 12: L28 lets the cards scroll out in their own scattered light, as in Apple's soft scroll edges, in place of a grey strip at the top and at the bottom.
 - Pull request 11: L27 and F15 put the sky over each city behind its clock, with stars at night, and make the clocks discs of water glass in it. The skies are paler in the light theme. The colours are those of three screenshots of the iPhone's clock.
 - Pull request 10: L26 and S12 put the droplet rail of S10 in place of the tabs at the top, and search is the bar of F13 again instead of F14.
 - Pull request 9: L25 and S8 take the sidebar away and put the sections in the top bar, and F14 makes search a round button. Picked from four sketches, of which S9 to S11 weren't.
@@ -1148,7 +1182,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (after L27, S12, F15).
+1. Give it the next free ID (after L28, S12, F15).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.
