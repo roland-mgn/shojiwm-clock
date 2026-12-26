@@ -8,7 +8,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 |---|---|
 | Look | L24: the materials of L22 (frosted sidebar, solid main section, water glass buttons and search bar) with the corners, edges and little flow of L23, and the selected section in one piece with the main section |
 | Layout | S7, built: Apple's sizes (S3), bigger and round sections in the sidebar (S5), and in narrow windows a bar of icons at the bottom instead of it (S6) and wide, low cards |
-| Features | F1 (Timezones), F7 (Edit, moving as in F9) and F8 (World view over the whole main section, opening as in F10) are built. F2 to F5 are in the sidebar and not built. |
+| Features | F1 (Timezones, with the search of F13), F7 (Edit, moving as in F12) and F8 (World view over the whole main section, opening as in F11) are built. F2 to F5 are in the sidebar and not built. |
 
 ## How to go back
 
@@ -43,7 +43,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L20 | Frosted glass | Current, for the sidebar. Roundness, flow and merge distance replaced by L23. |
 | L21 | Flat colour | Current, for the main section and everything solid in it. Roundness, flow and merge distance replaced by L23. |
 | L22 | Materials by area | Built (pull request 5). Which material goes where and the shades are current. Corners, edges, shadow, flow and merging replaced by L23. |
-| L23 | Apple's corners and edges, little flow | Current, built (pull request 6). The selected section as a row of its own is replaced by L24, the speed of Edit by F9 and that of the world view by F10. |
+| L23 | Apple's corners and edges, little flow | Current, built (pull request 6). The selected section as a row of its own is replaced by L24, the speed of Edit by F9 (now F12) and that of the world view by F10 (now F11). |
 | L24 | Selected section in one piece with the main section | Current, built (pull request 7) |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
@@ -724,16 +724,19 @@ The time on the right and its size weren't asked for. They fill the width that t
 
 | ID | Feature | State |
 |---|---|---|
-| F1 | Timezones | Built (pull request 5) |
+| F1 | Timezones | Built (pull request 5). The list of the search is replaced by F13. |
 | F2 | Alarm | Planned |
 | F3 | Stopwatch | Planned |
 | F4 | Timer | Planned |
 | F5 | Pomodoro | Planned |
 | F6 | World view | Built (pull request 5). Replaced by F8. |
-| F7 | Edit: End, Select all, Delete | Built (pull request 5). Its sizes are now those of S3. How it splits is replaced by F9. |
-| F8 | World view over the whole main section | Current, built (pull request 6). How it opens and closes is replaced by F10. |
-| F9 | Edit: the others come through the main button | Current, built (pull request 7) |
-| F10 | World view that opens like a drop | Current, built (pull request 7) |
+| F7 | Edit: End, Select all, Delete | Built (pull request 5). Its sizes are now those of S3. How it splits is replaced by F9, and that by F12. |
+| F8 | World view over the whole main section | Current, built (pull request 6). How it opens and closes is replaced by F10, and that by F11. |
+| F9 | Edit: the others come through the main button | Built (pull request 7). Replaced by F12. |
+| F10 | World view that opens like a drop | Built (pull request 7). Replaced by F11. |
+| F11 | World view: every clock lands on its city | Current, built (pull request 8) |
+| F12 | Edit: Delete drops out first, then Select all | Current, built (pull request 8) |
+| F13 | Search bar that opens into the list, with pins | Current, built (pull request 8) |
 
 ### F1: Timezones
 
@@ -820,11 +823,84 @@ In F6 and F8 a rounded rectangle grew out of the globe button. Now it is a drop:
 
 In L23 the edges were on 382 with 0.95 and 330 with 0.98 at flow 5, and closed on 620 with 1.0. The shape is in `src/shaders/drop.wgsl` and `Drop` in `src/world.rs`.
 
+### F11: world view, every clock lands on its city
+
+F8 with another way to open and close, instead of the drop of F10 (pull request 8). Picked from three openings that could be played in a sketch.
+
+![Opening, as a globe](docs/app/2026-12-26-clocks-land.jpg)
+
+**Opening, 1080 ms.** Times are from the click, and `late` is 34 ms for each clock before it, or less when there are more than six, so that the last one is never more than 170 ms late. The clocks in view go first.
+
+| What | When | How |
+|---|---|---|
+| The ground covers the cards | 0 to 200 | smoothstep |
+| The Earth shows | 60 to 360 | smoothstep |
+| The Earth grows from 93% to its size | 40 to 800 | 1 - (1 - t)³ |
+| A clock shrinks from its size in the card to a dot of 11 | late + 10 to late + 610 | `cubic-bezier(.3, 0, .25, 1)` |
+| It flies to its city, bowed by 10% of the way | late + 60 to late + 740 | `cubic-bezier(.55, 0, .2, 1)` |
+| The dot and the name of the city | late + 620 to late + 860 | smoothstep |
+| The clock gives way to the dot | late + 700 to late + 860 | smoothstep |
+| The switch between Globe and Map | 780 to 1050 | smoothstep |
+
+- A city on the far side: its clock goes to the rim of the globe, shrinks to 2 and is gone at 98% of the way.
+- In the flat map the clocks land in the same way.
+- **Closing, 320 ms:** everything fades, `cubic-bezier(.3, 0, .4, 1)`, and nothing moves. The cards are in place underneath. Opened again while it fades, it comes back in 160 ms.
+- **Tried in the sketch and turned down:** the world growing out of the globe button as a blurred circle (800 ms, `cubic-bezier(.45, 0, .15, 1)`).
+- **In the same sketch, not picked.** Daylight, 1050 ms: the Earth comes up at night (70 to 330, from 96.5% of its size) and then daylight spreads from under the sun to where it is now (210 to 960, `cubic-bezier(.3, 0, .1, 1)`). Turn, 1150 ms: the Earth comes up from 86% of its size and turns 80 degrees into place, `cubic-bezier(.12, .75, .12, 1)`.
+
+### F12: Edit, Delete drops out first, then Select all
+
+F7 with another movement, instead of F9 (pull request 8).
+
+![Edit opening, 50 to 860 ms](docs/app/2026-12-26-edit-drops.jpg)
+
+| | F9 | F12 |
+|---|---|---|
+| Order | both at once, from behind Edit | **Delete out of Edit at 0 ms, Select all out of Delete at 330 ms**, when Delete is nearly open |
+| Size when they come out | 92 or 36 wide, 36 high | **drops of 26**, which open to 92 or 36 wide and 36 high |
+| Coming out | 848 ms at flow 5 | 300 ms each, `cubic-bezier(.35, 0, .2, 1)` |
+| Opening | not | from 170 ms after the drop starts, 320 ms, `cubic-bezier(.3, .1, .15, 1)` |
+| All of it | 848 ms | **820 ms**, whatever the flow is, and 631 ms back |
+| Neck | 24 (2.4 x the merge distance) | 22 (2.2 x), gone at 95% of the final gap |
+
+- End plays it backwards, so Select all goes back into Delete first.
+- The words show from 55% to 95% of the opening. The light of the pointer on Edit is off while they are still one piece.
+- The search bar and the globe make way in 450 ms, `cubic-bezier(.3, 0, .1, 1)`.
+
+### F13: search bar that opens into the list, with pins
+
+Replaces the separate sheet of F1 with six results under the search bar (pull request 8). That sheet was solid, at least 300 wide, 52 from the top, with corners of 13, and a check on the saved cities.
+
+![Opening, a pin on the city under the pointer, and the light theme](docs/app/2026-12-26-search-opens.jpg)
+
+- **It is one piece:** the bar itself grows from 320 to 400 wide, and down to as many as 8 rows of 40. Its corners stay 18. Where fewer than 300 are left next to the other controls it takes their place.
+- **A click opens it** with all 6258 cities, the biggest first. Typing narrows them down and the bar gets as low as the list.
+- **The glass turns milky:** 88% solid (the sketch had 84%, raised for more contrast over the map in daylight) in a shade between the ground and the cards (45%), over a blur of 14. The shadow grows to 44 wide, 14 lower and 40% (20% in the light theme).
+- **The line** under what is typed is 1 high, 12% of the text colour, and starts and ends 15 from the sides.
+- **The pin** shows on the city that the pointer or the arrow keys are at. On a saved city it is always there, filled, in the system colour. It is 28, with an icon of 18.
+- **The part that marks the city** glides to the next one in 220 ms, `cubic-bezier(.2, .9, .2, 1)`.
+
+| | In the timezones | Over the open map |
+|---|---|---|
+| Press the pin | saves the city, the list stays open | the same |
+| Press a filled pin | removes it, with Undo for 8 seconds | the same |
+| Click the name, or Enter | saves the city and closes | turns the map to it and closes |
+| Escape, the x, or a click elsewhere | closes (Escape clears what was typed first) | the same |
+
+| Springs, stiffness and damping ratio | Opening | Closing |
+|---|---|---|
+| Width | 420, 0.9 | 520, 0.9 |
+| Height | 230, 0.84 | 420, 1.0 |
+| Milk | 260, 1.0 | 420, 1.0 |
+
+The plus on a city that was looked up on the map is the same pin now. Undo says "removed" instead of "deleted".
+
 ## Change log
 
 Newest first.
 
 ### 26 December 2026
+- Pull request 8: F11 opens the world view with every clock landing on its city, and closes it with a fade. F12 lets Delete drop out of Edit first and Select all out of Delete. F13 makes the search bar itself open into the list of cities, with pins.
 - Pull request 7: L24 joins the selected section of the sidebar with the main section, S7 makes the cards wide and low in narrow windows, F9 lets the parts of Edit come through it without anything getting thicker, and F10 opens and closes the world view like a drop.
 - S6 (pull request 6): no names in the bar at the bottom, which is lower and narrower for that.
 - S5 (pull request 6): the sections in the sidebar are 36 high and round, and the button that hides it is as it was in S3.
@@ -849,7 +925,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (L25, S8, F11).
+1. Give it the next free ID (L25, S8, F14).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.

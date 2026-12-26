@@ -54,14 +54,20 @@ pub const PIECES: usize = 6;
 struct WaterParams {
     /// The middle and half the size of each piece. One without a height isn't there.
     pieces: [[f32; 4]; PIECES],
-    /// Whether what is written on each is light, and how far it reaches for those before it.
+    /// Whether what is written on each is light, how far it reaches for those before it, its
+    /// corners where they aren't those of the material, and how milky it is.
     inks: [[f32; 4]; PIECES],
     lens: [f32; 4],
     look: [f32; 4],
     shape: [f32; 4],
     deep: [f32; 3],
     pale: [f32; 3],
+    /// What milky glass is filled with, and how solid that is.
+    sheet: [f32; 4],
 }
+
+/// How much of what is behind it milky glass covers.
+const SOLID: f32 = 0.88;
 
 static WATER: Shader<WaterParams> = Shader::new("water", include_str!("shaders/water.wgsl"));
 
@@ -75,6 +81,10 @@ pub struct Drops {
     /// How far each reaches for the ones before it, of which the first two are no part. At rest
     /// none does and all are crisp.
     pub reach: [f32; PIECES],
+    /// The corners of those that don't have the ones of the material.
+    pub corner: [f32; PIECES],
+    /// How far each has turned from clear glass into a sheet to read from, 0 to 1.
+    pub milk: [f32; PIECES],
     /// The line that the pieces that reach for each other have in common: the height of their
     /// middle.
     pub line: f32,
@@ -97,8 +107,9 @@ pub fn water(ui: Ui, f: impl Fn() -> Drops + 'static) -> Div {
         let drops = f();
         let mut inks = [[0.0; 4]; PIECES];
         for (n, i) in inks.iter_mut().enumerate() {
-            (i[0], i[1]) = (drops.inks[n], drops.reach[n]);
+            *i = [drops.inks[n], drops.reach[n], drops.corner[n], drops.milk[n]];
         }
+        let sheet = p.ground.mix(p.card, 0.45);
         let back = Image::backdrop();
         WATER
             .params(WaterParams {
@@ -114,6 +125,7 @@ pub fn water(ui: Ui, f: impl Fn() -> Drops + 'static) -> Div {
                 shape: [m.radius(), drops.line, 0.0, 0.0],
                 deep: p.deep,
                 pale: p.pale,
+                sheet: [sheet.r, sheet.g, sheet.b, SOLID],
             })
             .inputs([
                 back.clone(),

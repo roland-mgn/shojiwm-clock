@@ -1,16 +1,18 @@
-//! The controls over the main section, in water glass: the globe, the search bar, and Edit, which
-//! splits into three.
+//! The controls over the main section, in water glass: the globe, the search bar, which opens into
+//! the list of cities, and Edit, which the other two buttons drop out of.
 
 use crate::cities::{self, City};
 use crate::controls::{Drops, icon, press, swell, water};
 use crate::metrics::{AFTER_LIGHTS, CONTROL, GAP, GLYPH, INSET, TEXT, TOOLBAR};
-use crate::material::{Flow, mix, step};
+use crate::material::{mix, step};
 use crate::time::read;
 use crate::theme;
 use crate::ui::{Ui, has};
 use crate::world::ink;
 use anti_webui::prelude::*;
 use anti_webui_symbols_outlined as icons;
+use std::rc::Rc;
+use std::time::Duration;
 
 const TOP: f32 = INSET;
 const HEIGHT: f32 = CONTROL;
@@ -29,22 +31,65 @@ const WRITABLE: f32 = 150.0;
 const CLOSE: f32 = 8.0;
 
 /// How far the parts of Edit reach for each other, times the merge distance.
-const NECK: f32 = 2.4;
+const NECK: f32 = 2.2;
+/// The parts of Edit come out as drops this high, and as wide.
+const DROP: f32 = 26.0;
+
+/// How the parts come out of Edit, in milliseconds. Delete drops out of it at once, and Select all
+/// out of Delete when that is nearly open.
+const NEXT: f32 = 330.0;
+/// How long a drop takes to come out, when it starts to open, and how long that takes.
+const OUT: f32 = 300.0;
+const OPENS: f32 = 170.0;
+const OPENING: f32 = 320.0;
+/// Until all are out. `Ui::apart` counts it. Going back is the same the other way round, and
+/// `BACK` times as fast.
+pub const APART: f32 = NEXT + OPENS + OPENING;
+pub const BACK: f32 = 1.3;
+
+/// How wide the open search bar is, where there is room, and the least the names need.
+const OPEN: f32 = 400.0;
+const LEAST: f32 = 300.0;
+/// The rows of the list in it, and how many show at once.
+const ROW: f32 = 40.0;
+const ROWS: usize = 8;
+/// Above the first row and below the last.
+const PAD: f32 = 5.0;
+/// Its corners stay those of the bar.
+const CORNER: f32 = HEIGHT * 0.5;
+/// The line between what is typed and the list starts and ends this far from its sides.
+const RULE: f32 = 15.0;
 
 /// The left edge and the width of a control. One without a width isn't there.
 type Span = (f32, f32);
+
+/// One of the buttons that drop out of Edit.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Part {
+    x: f32,
+    w: f32,
+    h: f32,
+    /// How far it has come out, and how far it has opened after that, 0 to 1.
+    out: f32,
+    open: f32,
+}
+
+impl Part {
+    fn span(&self) -> Span {
+        (self.x, self.w)
+    }
+    fn end(&self) -> f32 {
+        self.x + self.w
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Layout {
     globe: Span,
     search: Span,
     end: Span,
-    /// These two slide out from behind End as they are. The part that is still behind it isn't
-    /// counted, so they get wider until they are out.
-    all: Span,
-    delete: Span,
-    /// How wide they are when they are out.
-    full: (f32, f32),
+    all: Part,
+    delete: Part,
     /// Select all and Delete have no room for words.
     small: bool,
     /// Between the parts when they are out.
@@ -62,16 +107,10 @@ fn first(ui: Ui) -> f32 {
     globe_at(ui.away(), ui.low.get().clamp(0.0, 1.0))
 }
 
-/// Where the globe button is, and the world view starts: left, top, right, bottom.
-pub fn globe(ui: Ui) -> [f32; 4] {
-    let x = first(ui);
-    [x, TOP, x + HEIGHT, TOP + HEIGHT]
-}
-
-/// Where the controls are in a main section this wide, with the first of them at `left`. `split`
-/// is how far Edit has come apart, and `seek` how far the search bar has taken over a bar that is
-/// too narrow for both.
-fn layout(width: f32, left: f32, split: f32, seek: f32) -> Layout {
+/// Where the controls are in a main section this wide, with the first of them at `left`, `t`
+/// milliseconds after Edit was pressed. `open` is how far the search bar has opened, and `seek` how
+/// far it has taken over a row that is too narrow for it and the others.
+fn layout(width: f32, left: f32, t: f32, open: f32, seek: f32) -> Layout {
     let right = width - INSET;
     let from = left + HEIGHT + GAP;
     // End stays where Edit was, so the same place starts and ends it.
@@ -80,10 +119,29 @@ fn layout(width: f32, left: f32, split: f32, seek: f32) -> Layout {
     let small = end.0 - ALL - DELETE - 3.0 * GAP - HEIGHT < from;
     let (all, delete) = if small { (HEIGHT, HEIGHT) } else { (ALL, DELETE) };
     let gap = if small { CLOSE } else { GAP };
-    let delete = (end.0 - gap - delete, delete);
-    let all = (delete.0 - gap - all, all);
-    // In the narrowest windows the globe makes room for the parts of Edit.
-    let stays = if all.0 < left + HEIGHT + 4.0 { 1.0 - split.clamp(0.0, 1.0) } else { 1.0 };
+    let part = |t: f32, home: f32, full: f32| {
+        const PUSH: Easing = Easing::CubicBezier(0.35, 0.0, 0.2, 1.0);
+        const GROW: Easing = Easing::CubicBezier(0.3, 0.1, 0.15, 1.0);
+        let (out, open) = (PUSH.apply(t / OUT), GROW.apply((t - OPENS) / OPENING));
+        let w = mix(DROP, full, open);
+        // It starts inside the round end of the button that it comes out of.
+        let start = home + (HEIGHT + DROP) * 0.5;
+        Part {
+            x: mix(start, home - gap, out) - w,
+            w,
+            h: mix(DROP, HEIGHT, open),
+            out,
+            open,
+        }
+    };
+    let delete_out = part(t, end.0, delete);
+    let all_out = part(t - NEXT, delete_out.x, all);
+    // Where the last one ends up.
+    let last = end.0 - 2.0 * gap - delete - all;
+    // The others make way for them.
+    let way = Easing::CubicBezier(0.3, 0.0, 0.1, 1.0).apply(t / 450.0);
+    // In the narrowest windows the globe does as well.
+    let stays = if last < left + HEIGHT + 4.0 { 1.0 - way } else { 1.0 };
     let globe = (left, HEIGHT * stays);
     let search = |left_of: f32| {
         let mut from = from;
@@ -104,29 +162,34 @@ fn layout(width: f32, left: f32, split: f32, seek: f32) -> Layout {
         (x, w)
     };
     let go = |a: Span, b: Span, t: f32| (mix(a.0, b.0, t), mix(a.1, b.1, t).max(0.0));
-    // They start behind End, and come out through it to the left.
-    let out = |to: Span| {
-        let x = mix(end.0, to.0, split);
-        (x, to.1.min(end.0 + end.1 - x))
-    };
-    let still = go(search(end.0), search(all.0), split);
+    let still = go(search(end.0), search(last), way);
+    // Open, it is wider, in the middle of the section as before.
+    let room = mix(end.0, last, way) - GAP - from;
+    let wide = OPEN.min(room).max(still.1);
+    let x = (width * 0.5 - wide * 0.5).min(from + room - wide).max(from);
+    let still = go(still, (x, wide), open);
     Layout {
         globe,
         search: go(still, (left, (right - left).max(HEIGHT)), seek),
         end,
-        all: out(all),
-        delete: out(delete),
-        full: (all.1, delete.1),
+        all: all_out,
+        delete: delete_out,
         small,
         gap,
     }
+}
+
+/// Whether the open search bar has too little room next to the others.
+fn cramped(width: f32, left: f32, editing: bool) -> bool {
+    let l = layout(width, left, if editing { APART } else { 0.0 }, 1.0, 0.0);
+    l.search.1 < LEAST
 }
 
 /// How far a piece reaches for the next one, where this is the room between them and `gap` is what
 /// that ends up as: not at all while they are one, more the further they get apart, and no longer
 /// once they have let go.
 fn neck(room: f32, gap: f32, most: f32) -> f32 {
-    most * step(-HEIGHT, -HEIGHT * 0.35, room) * (1.0 - step(gap * 0.5, gap * 0.95, room))
+    most * step(-20.0, -4.0, room) * (1.0 - step(gap * 0.45, gap * 0.95, room))
 }
 
 fn span(s: Style, (x, w): Span) -> Style {
@@ -138,7 +201,16 @@ fn boxed((x, w): Span) -> [f32; 4] {
 }
 
 /// A control without its glass: where it is pressed and what is on it.
-fn control(i: Interaction, ink: Animated<f32>, at: impl Fn() -> Span + 'static) -> Div {
+fn control(ui: Ui, i: Interaction, ink: Animated<f32>, at: impl Fn() -> Span + 'static) -> Div {
+    // It would show where one button ends while they are still in one piece.
+    let hover = follow(
+        move || {
+            let t = ui.apart.get();
+            let still = t <= 0.0 || t >= APART;
+            if still && i.hovered() { 0.08 } else { 0.0 }
+        },
+        Transition::ms(120).ease_out(),
+    );
     div()
         .absolute()
         .top(TOP)
@@ -156,8 +228,7 @@ fn control(i: Interaction, ink: Animated<f32>, at: impl Fn() -> Span + 'static) 
         .on_pointer_down(|e| e.stop_propagation())
         .dyn_style(move |s| {
             let words = theme::ink(ink.get());
-            let hover = if i.hovered() { 0.08 } else { 0.0 };
-            s.text_color(words).bg(words.with_alpha(hover))
+            s.text_color(words).bg(words.with_alpha(hover.get()))
         })
 }
 
@@ -171,59 +242,102 @@ fn middle() -> Div {
         .justify_center()
 }
 
+/// The search bar on its way to the list and back.
+#[derive(Clone, Copy)]
+struct Opening {
+    /// How far it has got wider, 0 to 1 and a little more.
+    wide: Animated<f32>,
+    /// How much higher it is.
+    tall: Animated<f32>,
+    /// How solid the glass is, 0 to 1.
+    milk: Animated<f32>,
+    /// How far it has taken the place of the others, where there is no room for all.
+    seek: Animated<f32>,
+}
+
+impl Opening {
+    fn new(ui: Ui, list: List) -> Self {
+        let here = Self {
+            wide: animated(0.0),
+            tall: animated(0.0),
+            milk: animated(0.0),
+            seek: animated(0.0),
+        };
+        let cramped = memo(move || cramped(ui.main_goal().0, first(ui), ui.editing.get()));
+        let tall = memo(move || {
+            if ui.seeking.get() { list_height(ui, list) } else { 0.0 }
+        });
+        effect(move || {
+            let on = ui.seeking.get();
+            let to = if on { 1.0 } else { 0.0 };
+            let way = if on { Spring::from_ratio(420.0, 0.9) } else { Spring::from_ratio(520.0, 0.9) };
+            here.wide.spring_to(to, way);
+            let way = Spring::from_ratio(if on { 260.0 } else { 420.0 }, 1.0);
+            here.milk.spring_to(to, way);
+        });
+        effect(move || {
+            let to = tall.get();
+            let way = if to > 0.0 {
+                Spring::from_ratio(230.0, 0.84)
+            } else {
+                Spring::from_ratio(420.0, 1.0)
+            };
+            here.tall.spring_to(to, way);
+        });
+        effect(move || {
+            let on = ui.seeking.get() && cramped.get();
+            here.seek
+                .spring_to(if on { 1.0 } else { 0.0 }, Spring::from_ratio(420.0, 1.0));
+        });
+        here
+    }
+
+    fn milk(&self) -> f32 {
+        self.milk.get().clamp(0.0, 1.0)
+    }
+
+    fn height(&self) -> f32 {
+        HEIGHT + self.tall.get().max(0.0)
+    }
+}
+
 pub fn bar(ui: Ui) -> Div {
-    // In a narrow window the search bar takes the place of the others while it is used.
-    let cramped = memo(move || {
-        let l = layout(ui.main_goal().0, first(ui), 0.0, 0.0);
-        l.search.1 < WRITABLE
-    });
-    let seek = follow(
-        move || {
-            let used = ui.searching.get() || !ui.query.get().is_empty();
-            if used && cramped.get() { 1.0 } else { 0.0 }
-        },
-        Spring::from_ratio(420.0, 1.0),
-    );
+    let list = found(ui);
+    let opening = Opening::new(ui, list);
+    let seek = opening.seek;
     let at = memo(move || {
-        let seek = seek.get().clamp(0.0, 1.0);
-        layout(ui.main().0, first(ui), ui.split.get(), seek)
+        let (open, seek) = (opening.wide.get(), seek.get().clamp(0.0, 1.0));
+        layout(ui.main().0, first(ui), ui.apart.get(), open, seek)
     });
     // The ones it takes the place of.
     let rest = move || 1.0 - step(0.0, 0.5, seek.get());
     let hands: [Interaction; 5] = std::array::from_fn(|_| Interaction::new());
     let swells = hands.map(|i| swell(ui, i));
-    // The search bar swells while it is used, whatever the pointer does.
-    let using = follow(
-        move || {
-            let on = ui.searching.get();
-            if on { 1.5 * Flow::of(ui.mats.get().water.flow).loose() } else { 0.0 }
-        },
-        ui.home(),
-    );
 
     // Over the map what is written on a control goes by what is behind it.
     let inks = [
         ink(ui, move || boxed(at.get().globe)),
         ink(ui, move || boxed(at.get().search)),
         ink(ui, move || boxed(at.get().end)),
-        ink(ui, move || boxed(at.get().all)),
-        ink(ui, move || boxed(at.get().delete)),
+        ink(ui, move || boxed(at.get().all.span())),
+        ink(ui, move || boxed(at.get().delete.span())),
     ];
+    // What is behind the open search bar no longer matters.
+    let search_ink = memo(move || mix(inks[1].get(), ui.pal.get().dark, opening.milk()));
 
     let glass = water(ui, move || {
         let l = at.get();
-        let t = ui.split.get();
         let mut drops = Drops {
             line: TOP + HEIGHT * 0.5,
             ..Drops::default()
         };
         let pieces = &mut drops.pieces;
-        let mut put = |n: usize, (x, w): Span, by: f32, much: f32| {
+        let mut put = |n: usize, (x, w): Span, h: f32, by: f32, much: f32| {
             if w < 2.0 || much < 0.05 {
                 return;
             }
             // A piece without room for its height gets smaller as a whole.
-            let half = (HEIGHT * 0.5).min(w * 0.5) + by;
+            let half = (h * 0.5).min(w * 0.5) + by;
             pieces[n] = [
                 x + w * 0.5,
                 TOP + HEIGHT * 0.5,
@@ -232,34 +346,47 @@ pub fn bar(ui: Ui) -> Div {
             ];
         };
         let rest = rest();
-        put(0, l.globe, swells[0].get(), rest);
-        put(1, l.search, using.get(), 1.0);
-        put(2, l.end, swells[2].get(), rest);
-        if t > 0.0 {
-            put(3, l.delete, swells[4].get(), rest);
-            put(4, l.all, swells[3].get(), rest);
-            // Each holds on to the one it comes out of until it is nearly there.
-            let most = ui.mats.get().water.merge_distance * NECK;
-            drops.reach[3] = neck(l.end.0 - l.delete.0 - l.delete.1, l.gap, most);
-            drops.reach[4] = neck(l.delete.0 - l.all.0 - l.all.1, l.gap, most);
+        put(0, l.globe, HEIGHT, swells[0].get(), rest);
+        put(2, l.end, HEIGHT, swells[2].get(), rest);
+        let most = ui.mats.get().water.merge_distance * NECK;
+        // Each holds on to the one it drops out of until it is nearly there.
+        if l.delete.out > 0.0 {
+            put(3, l.delete.span(), l.delete.h, swells[4].get(), rest);
+            drops.reach[3] = neck(l.end.0 - l.delete.end(), l.gap, most);
+        }
+        if l.all.out > 0.0 {
+            put(4, l.all.span(), l.all.h, swells[3].get(), rest);
+            drops.reach[4] = neck(l.delete.x - l.all.end(), l.gap, most);
+        }
+        // The search bar opens downwards, and keeps its corners.
+        let ((x, w), h) = (l.search, opening.height());
+        if w >= 2.0 {
+            let half = (h * 0.5).min(if h > HEIGHT { h } else { w * 0.5 });
+            drops.pieces[1] = [x + w * 0.5, TOP + h * 0.5, w * 0.5, half];
+            drops.corner[1] = CORNER;
+            drops.milk[1] = opening.milk();
         }
         for (to, from) in drops.inks.iter_mut().zip([0, 1, 2, 4, 3]) {
             *to = inks[from].get();
         }
+        drops.inks[1] = search_ink.get();
         drops
     })
     .absolute()
     .left(0.0)
     .top(0.0)
     .right(0.0)
-    .h(STRIP);
+    .dyn_style(move |s| {
+        let below = opening.height() - HEIGHT;
+        s.h(STRIP + below + 30.0 * opening.milk())
+    });
 
     // The globe turns into the way out while the world view is open.
     let open = follow(
         move || if ui.world.get() { 1.0 } else { 0.0 },
         ui.home(),
     );
-    let globe = control(hands[0], inks[0], move || at.get().globe)
+    let globe = control(ui, hands[0], inks[0], move || at.get().globe)
         .child(
             middle().child(icon(icons::PUBLIC, GLYPH)).dyn_style(move |s| {
                 let t = open.get();
@@ -284,7 +411,7 @@ pub fn bar(ui: Ui) -> Div {
         .on_click(move |_| ui.open_world(!ui.world.get_untracked()))
         .dyn_style(move |s| s.opacity(rest()));
 
-    let end = control(hands[2], inks[2], move || at.get().end)
+    let end = control(ui, hands[2], inks[2], move || at.get().end)
         .child(
             middle()
                 .child("Edit")
@@ -307,26 +434,20 @@ pub fn bar(ui: Ui) -> Div {
         .on_click(move |_| ui.edit(!ui.editing.get_untracked()));
 
     let small = memo(move || at.get().small);
-    // What is written on them moves along with them, and shows once they are out.
-    let words = move |part: fn(&Layout) -> (Span, f32)| {
+    // What is written on them shows once there is room for it, and not before that.
+    let words = move |part: fn(&Layout) -> Part| {
         div()
             .absolute()
-            .left(0.0)
-            .top(0.0)
-            .bottom(0.0)
+            .inset(0.0_f32)
             .flex()
             .items_center()
             .justify_center()
             .gap(5.0_f32)
-            .dyn_style(move |s| {
-                let l = at.get();
-                let ((x, _), full) = part(&l);
-                s.w(full).opacity(step(0.6, 0.95, (l.end.0 - x) / full))
-            })
+            .dyn_style(move |s| s.opacity(step(0.55, 0.95, part(&at.get()).open)))
     };
-    let all = control(hands[3], inks[3], move || at.get().all)
+    let all = control(ui, hands[3], inks[3], move || at.get().all.span())
         .child(
-            words(|l| (l.all, l.full.0))
+            words(|l| l.all)
                 .child(
                     div()
                         .child(text(move || {
@@ -347,9 +468,9 @@ pub fn bar(ui: Ui) -> Div {
         .on_click(move |_| ui.pick_all());
 
     let nothing = memo(move || ui.picked.get().is_empty());
-    let delete = control(hands[4], inks[4], move || at.get().delete)
+    let delete = control(ui, hands[4], inks[4], move || at.get().delete.span())
         .child(
-            words(|l| (l.delete, l.full.1))
+            words(|l| l.delete)
                 .child(
                     icon(icons::DELETE, 18.0)
                         .dyn_style(move |s| dim(s, nothing.get())),
@@ -381,14 +502,14 @@ pub fn bar(ui: Ui) -> Div {
         .left(0.0)
         .top(0.0)
         .right(0.0)
-        .h(STRIP)
+        .bottom(0.0)
         .pointer_events_none()
         .child(glass)
         .child(reachable(press(ui, globe), seek))
-        .child(search(ui, inks[1], move || at.get().search))
-        .child(shown(press(ui, all), ui))
-        .child(shown(press(ui, delete), ui))
+        .child(shown(press(ui, all), ui, move || at.get().all.open, seek))
+        .child(shown(press(ui, delete), ui, move || at.get().delete.open, seek))
         .child(reachable(press(ui, end), seek))
+        .child(search(ui, list, search_ink, opening, move || at.get().search))
 }
 
 /// What the search bar takes the place of can't be pressed under it.
@@ -402,10 +523,15 @@ fn reachable(d: Div, seek: Animated<f32>) -> Div {
     })
 }
 
-/// The parts that Edit splits into can be pressed once they are out.
-fn shown(d: Div, ui: Ui) -> Div {
+/// The parts that drop out of Edit can be pressed once they are open.
+fn shown(d: Div, ui: Ui, open: impl Fn() -> f32 + 'static, seek: Animated<f32>) -> Div {
     d.dyn_style(move |s| {
-        if ui.editing.get() {
+        let (open, away) = (open(), step(0.0, 0.5, seek.get()));
+        if open <= 0.0 || away >= 1.0 {
+            return s.hidden();
+        }
+        let s = s.opacity(1.0 - away);
+        if ui.editing.get() && open > 0.5 {
             s.pointer_events_auto()
         } else {
             s.pointer_events_none()
@@ -417,38 +543,59 @@ fn dim(s: Style, on: bool) -> Style {
     s.opacity(if on { 0.45 } else { 1.0_f32 })
 }
 
-/// What the search finds, and which of it Enter takes.
-fn found(ui: Ui) -> Memo<Vec<&'static City>> {
-    memo(move || cities::search(&ui.query.get(), 6))
+type List = Memo<Rc<Vec<&'static City>>>;
+
+/// What the open search bar lists, the best first: all cities until something is typed. While it
+/// closes, what was in it last stays.
+fn found(ui: Ui) -> List {
+    let last = std::cell::RefCell::new(Rc::new(Vec::new()));
+    memo(move || {
+        if ui.seeking.get() {
+            *last.borrow_mut() = Rc::new(cities::list(&ui.query.get()));
+        }
+        last.borrow().clone()
+    })
 }
 
-fn search(ui: Ui, ink: Animated<f32>, at: impl Fn() -> Span + Copy + 'static) -> Div {
+/// How high the list gets with what is in it now.
+fn list_height(ui: Ui, list: List) -> f32 {
+    let rows = match list.with(|l| l.len()) {
+        // What it says instead takes two lines.
+        0 => 1.3,
+        n => n.min(ROWS) as f32,
+    };
+    let room = ui.main().1 - TOP - HEIGHT - INSET - ui.floor();
+    (rows * ROW + 2.0 * PAD).min(room).max(0.0)
+}
+
+/// The search bar, without its glass. Pressing it opens it into the list of cities.
+fn search(
+    ui: Ui,
+    list: List,
+    ink: Memo<f32>,
+    opening: Opening,
+    at: impl Fn() -> Span + Copy + 'static,
+) -> Div {
     let input = node_ref();
-    let list = found(ui);
+    let rows = node_ref();
     let narrow = memo(move || at().1 < WRITABLE * 0.7);
     let idle = memo(move || ui.query.get().is_empty() && !ui.searching.get());
-    div()
+    // It is closed when the section comes back.
+    ui.seek(false);
+    effect(move || {
+        if !ui.seeking.get() && untrack(|| ui.searching.get()) {
+            input.blur();
+        }
+    });
+    let head = div()
         .absolute()
-        .top(TOP)
+        .left(0.0)
+        .right(0.0)
+        .top(0.0)
         .h(HEIGHT)
-        .rounded(HEIGHT * 0.5)
         .flex()
         .items_center()
-        .pointer_events_auto()
         .cursor(CursorIcon::Text)
-        .overflow_hidden()
-        .dyn_style(move |s| {
-            let s = span(s, at()).text_color(theme::ink(ink.get()));
-            if at().1 < 20.0 { s.hidden() } else { s }
-        })
-        .on_pointer_down(|e| e.stop_propagation())
-        .on_click(move |_| {
-            // Too narrow to write in while Edit is split: that ends first.
-            if untrack(|| narrow.get()) {
-                ui.edit(false);
-            }
-            input.focus();
-        })
         // In the middle of the round button that is left where there is little room.
         .child(icon(icons::SEARCH, 18.0).ml((HEIGHT - 18.0) * 0.5))
         // The input's own is too faint to read over glass, so it only shows while writing.
@@ -500,23 +647,37 @@ fn search(ui: Ui, ink: Animated<f32>, at: impl Fn() -> Span + Copy + 'static) ->
                         s
                     }
                 })
-                .access(|a| a.label("Search for a city"))
-                .on_focus_change(move |on| ui.searching.set(on))
+                .access(move |a| {
+                    a.label("Search for a city").expanded(ui.seeking.get())
+                })
+                .on_focus_change(move |on| {
+                    ui.searching.set(on);
+                    if on {
+                        ui.seek(true);
+                        return;
+                    }
+                    // Pressing something in the list takes the focus for a moment.
+                    set_timeout(Duration::from_millis(1), move || {
+                        if !ui.searching.get_untracked() {
+                            ui.seek(false);
+                        }
+                    });
+                })
                 .on_key_down(move |e| {
                     match &e.key {
                         Key::Named(NamedKey::Escape) => {
                             if ui.query.get_untracked().is_empty() {
-                                input.blur();
+                                ui.seek(false);
                             } else {
                                 ui.query.set(String::new());
                             }
                         }
-                        Key::Named(NamedKey::ArrowDown) => pointed(ui, list, 1),
-                        Key::Named(NamedKey::ArrowUp) => pointed(ui, list, -1),
+                        Key::Named(NamedKey::ArrowDown) => point(ui, list, rows, 1),
+                        Key::Named(NamedKey::ArrowUp) => point(ui, list, rows, -1),
                         Key::Named(NamedKey::Enter) => {
-                            let list = untrack(|| list.get());
-                            if let Some(c) = list.get(ui.pointed.get_untracked()) {
-                                ui.choose(c);
+                            let n = ui.pointed.get_untracked();
+                            if let Some(c) = untrack(|| list.with(|l| l.get(n).copied())) {
+                                take(ui, c);
                             }
                         }
                         _ => return,
@@ -526,147 +687,265 @@ fn search(ui: Ui, ink: Animated<f32>, at: impl Fn() -> Span + Copy + 'static) ->
                 }),
         )
         .child(
-            show(
-                move || !ui.query.get().is_empty(),
-                move || {
-                    let b = div()
-                        .size(24.0)
-                        .mr(6.0)
-                        .rounded(12.0_f32)
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(icon(icons::CLOSE, 16.0))
-                        .access(|a| a.role(Role::Button).label("Clear the search"))
-                        .on_click(move |_| ui.query.set(String::new()));
-                    press(ui, b)
-                },
-            ),
-        )
+            div()
+                .size(24.0)
+                .mr(6.0)
+                .rounded(12.0_f32)
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .cursor(CursorIcon::Pointer)
+                .child(icon(icons::CLOSE, 16.0))
+                .dyn_style(move |s| {
+                    let t = step(0.3, 0.8, opening.milk());
+                    if t <= 0.0 { s.hidden() } else { s.opacity(t) }
+                })
+                .access(|a| a.role(Role::Button).label("Close the search"))
+                .on_click(move |_| ui.seek(false)),
+        );
+    div()
+        .absolute()
+        .top(TOP)
+        .rounded(CORNER)
+        .pointer_events_auto()
+        .overflow_hidden()
+        .dyn_style(move |s| {
+            let s = span(s, at())
+                .h(opening.height())
+                .text_color(theme::ink(ink.get()));
+            if at().1 < 20.0 { s.hidden() } else { s }
+        })
+        .on_pointer_down(move |e| {
+            e.stop_propagation();
+            // Too narrow to write in while the parts of Edit are out: those go first.
+            if untrack(|| narrow.get()) {
+                ui.edit(false);
+            }
+            input.focus();
+        })
+        .child(head)
+        .child(show(
+            move || opening.milk.get() > 0.01,
+            move || results(ui, list, rows, opening),
+        ))
 }
 
-fn pointed(ui: Ui, list: Memo<Vec<&'static City>>, by: i32) {
-    let n = untrack(|| list.get()).len() as i32;
+/// Points at another city with the arrow keys.
+fn point(ui: Ui, list: List, rows: NodeRef, by: i32) {
+    let n = untrack(|| list.with(|l| l.len())) as i32;
     if n > 0 {
-        let to = (ui.pointed.get_untracked() as i32 + by).rem_euclid(n);
-        ui.pointed.set(to as usize);
+        let to = (ui.pointed.get_untracked() as i32 + by).rem_euclid(n) as usize;
+        ui.pointed.set(to);
+        scroll_row_into_view(rows, to, ROW);
     }
 }
 
-/// The cities that were found, on a solid sheet under the search bar.
-pub fn results(ui: Ui) -> Show {
-    const ROW: f32 = 40.0;
-    let list = found(ui);
+/// What a click on a city or Enter does: it is what was looked for, so the search bar closes.
+fn take(ui: Ui, c: &'static City) {
+    let new = !ui.world.get_untracked() && !has(&ui.cities.get_untracked(), c);
+    ui.choose(c);
+    if new {
+        // Not before its pin was there to see.
+        set_timeout(Duration::from_millis(160), move || ui.seek(false));
+    } else {
+        ui.seek(false);
+    }
+}
+
+/// The list in the open search bar. The bar uncovers it: it has its full height from the start.
+fn results(ui: Ui, list: List, rows: NodeRef, opening: Opening) -> Div {
+    let scrolled = signal(0.0_f32);
+    let glide = animated(0.0_f32);
     effect(move || {
-        ui.query.get();
-        ui.pointed.set(0);
+        let to = ui.pointed.get() as f32 * ROW;
+        glide.to(to, Transition::ms(220).cubic_bezier(0.2, 0.9, 0.2, 1.0));
     });
-    show(
-        move || !ui.query.get().trim().is_empty(),
-        move || {
-            let here = crate::time::here();
-            let rows = for_each(
-                move || list.get(),
-                |c| (c.name, c.zone, c.lat.to_bits()),
-                move |c| {
-                    let zone = jiff::tz::TimeZone::get(c.zone).unwrap_or(jiff::tz::TimeZone::UTC);
-                    let here = here.clone();
-                    let index =
-                        memo(move || list.get().iter().position(|l| std::ptr::eq(*l, c)));
-                    div()
-                        .h(ROW)
-                        .px(10.0_f32)
-                        .rounded(8.0_f32)
-                        .flex()
-                        .items_center()
-                        .gap(10.0_f32)
-                        .cursor(CursorIcon::Pointer)
-                        .dyn_style(move |s| {
-                            let on = index.get() == Some(ui.pointed.get());
-                            let p = ui.pal.get();
-                            s.bg(if on { p.raised } else { p.card })
-                        })
-                        .on_pointer_move(move |_| {
-                            if let Some(i) = untrack(|| index.get()) {
-                                ui.pointed.set_if_changed(i);
-                            }
-                        })
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w(0.0)
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .child(text(c.name).text_size(TEXT).font_weight(FontWeight::SEMIBOLD))
-                                .child(
-                                    text(c.country)
-                                        .text_size(11.0_f32)
-                                        .dyn_style(move |s| s.text_color(ui.pal.get().muted)),
-                                ),
-                        )
-                        .child(
-                            text(move || {
-                                ui.minute.get();
-                                read(ui.now.get_untracked(), &zone, &here).clock()
-                            })
-                            .text_size(TEXT)
-                            .font_weight(FontWeight::MEDIUM),
-                        )
-                        .child(
-                            icon(icons::CHECK, 16.0).dyn_style(move |s| {
-                                let on = has(&ui.cities.get(), c);
-                                let s = s.text_color(ui.pal.get().accent);
-                                if on { s } else { s.hidden() }
-                            }),
-                        )
-                        .access(move |a| a.role(Role::ListOption).label(c.name))
-                        .on_click(move |_| ui.choose(c))
-                },
-            );
+    // Another list starts at its top, without going there.
+    effect(move || {
+        list.with(|_| ());
+        untrack(|| {
+            ui.pointed.set(0);
+            glide.set(0.0);
+            rows.scroll_to(0.0, 0.0);
+        });
+    });
+    let tall = memo(move || list_height(ui, list));
+    let words = move |s: Style| s.text_color(ui.pal.get().muted);
+    div()
+        .absolute()
+        .left(0.0)
+        .right(0.0)
+        .top(HEIGHT)
+        .cursor(CursorIcon::Default)
+        .dyn_style(move |s| {
+            let s = s.h(tall.get()).opacity(step(0.25, 0.85, opening.milk()));
+            if ui.seeking.get() { s } else { s.pointer_events_none() }
+        })
+        .child(
             div()
                 .absolute()
-                .top(TOOLBAR)
-                .p(5.0_f32)
-                .rounded(13.0_f32)
-                .overflow_y_scroll()
-                .shadow(BoxShadow {
-                    offset_x: 0.0,
-                    offset_y: 12.0,
-                    blur: 36.0,
-                    spread: 0.0,
-                    color: rgba(0x00000052),
-                    inset: false,
-                })
-                .on_pointer_down(|e| e.stop_propagation())
-                .dyn_style(move |s| {
-                    let (w, h) = ui.main();
-                    let at = layout(w, first(ui), ui.split.get(), 0.0).search;
-                    // Never narrower than its names need.
-                    let wide = at.1.max(300.0).min((w - 2.0 * INSET).max(80.0));
-                    let x = at.0 + (at.1 - wide) * 0.5;
-                    s.left(x.min(w - INSET - wide).max(INSET))
-                        .w(wide)
-                        .max_h((h - TOOLBAR - INSET - ui.floor()).max(60.0))
-                        .bg(ui.pal.get().card)
-                })
-                .child(rows)
-                .child(show(
-                    move || list.get().is_empty(),
-                    move || {
-                        div()
-                            .px(10.0_f32)
-                            .py(10.0_f32)
-                            .text_size(TEXT)
-                            .dyn_style(move |s| s.text_color(ui.pal.get().muted))
-                            .child(text(
-                                "No city by that name. Try a bigger one nearby, or its country.",
-                            ))
-                    },
-                ))
-        },
-    )
-    .enter(|s| s.opacity(0.0_f32).translate_y(-6.0_f32))
-    .exit(|s| s.opacity(0.0_f32).translate_y(-6.0_f32))
+                .left(RULE)
+                .right(RULE)
+                .top(0.0)
+                .h(1.0)
+                .dyn_style(move |s| s.bg(ui.pal.get().ink.with_alpha(0.12))),
+        )
+        .child(
+            div()
+                .absolute()
+                .inset(PAD)
+                .overflow_hidden()
+                .rounded(CORNER - PAD)
+                .child(
+                    div()
+                        .absolute()
+                        .left(0.0)
+                        .right(0.0)
+                        .h(ROW)
+                        .rounded(CORNER - PAD)
+                        .dyn_style(move |s| {
+                            if list.with(|l| l.is_empty()) {
+                                return s.hidden();
+                            }
+                            s.top(glide.get() - scrolled.get())
+                                .bg(ui.pal.get().ink.with_alpha(0.11))
+                        }),
+                )
+                .child(
+                    virtual_list(
+                        move || list.with(|l| l.len()),
+                        ROW,
+                        move |n| row(ui, list, n),
+                    )
+                    .absolute()
+                    .inset(0.0)
+                    .node_ref(rows)
+                    .scrollbar_color(Color::TRANSPARENT)
+                    .on_scrolled(move |at| scrolled.set_if_changed(at.y))
+                    .access(|a| a.role(Role::ListBox).label("Cities")),
+                ),
+        )
+        .child(show(
+            move || list.with(|l| l.is_empty()),
+            move || {
+                div()
+                    .absolute()
+                    .inset(0.0)
+                    .px(RULE)
+                    .flex()
+                    .items_center()
+                    .text_size(TEXT)
+                    .dyn_style(words)
+                    .child(text(
+                        "No city by that name. Try a bigger one nearby, or its country.",
+                    ))
+            },
+        ))
+}
+
+/// A city in the list: pressing its pin keeps it or lets it go, pressing the rest takes it.
+fn row(ui: Ui, list: List, n: usize) -> Div {
+    let city = memo(move || list.with(|l| l.get(n).copied()));
+    let kept = memo(move || city.get().is_some_and(|c| has(&ui.cities.get(), c)));
+    let on = memo(move || ui.pointed.get() == n);
+    let here = crate::time::here();
+    let clock = memo(move || {
+        ui.minute.get();
+        city.get().map_or(String::new(), |c| {
+            let zone = jiff::tz::TimeZone::get(c.zone).unwrap_or(jiff::tz::TimeZone::UTC);
+            read(ui.now.get_untracked(), &zone, &here).clock()
+        })
+    });
+    let hand = Interaction::new();
+    let shown = follow(
+        move || if on.get() || kept.get() { 1.0 } else { 0.0 },
+        Spring::from_ratio(700.0, 0.7),
+    );
+    let pin = div()
+        .size(28.0)
+        .rounded(14.0_f32)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .interaction(hand)
+        .dyn_style(move |s| {
+            let (p, t) = (ui.pal.get(), shown.get());
+            let under = match (hand.hovered(), on.get()) {
+                (true, _) => 0.22,
+                (_, true) => 0.12,
+                _ => 0.0,
+            };
+            let s = s
+                .text_color(if kept.get() { p.accent } else { p.ink })
+                .bg(p.ink.with_alpha(under))
+                .opacity(t.clamp(0.0, 1.0))
+                .scale(0.5 + 0.5 * t);
+            if t <= 0.01 { s.hidden() } else { s }
+        })
+        .child(icon(icons::KEEP, 18.0).dyn_style(move |s| {
+            s.font_axis(b"FILL", if kept.get() { 1.0 } else { 0.0 })
+        }))
+        .access(move |a| {
+            let what = if kept.get() { "Unpin" } else { "Pin" };
+            let name = city.get().map_or("", |c| c.name);
+            a.role(Role::Button).label(format!("{what} {name}"))
+        })
+        .on_click(move |e| {
+            e.stop_propagation();
+            let Some(c) = untrack(|| city.get()) else {
+                return;
+            };
+            if untrack(|| kept.get()) {
+                ui.unpin(c);
+            } else {
+                ui.add(c);
+            }
+        });
+    div()
+        .h(ROW)
+        .pl(10.0_f32)
+        .pr(6.0_f32)
+        .flex()
+        .items_center()
+        .gap(10.0_f32)
+        .cursor(CursorIcon::Pointer)
+        .on_pointer_move(move |_| ui.pointed.set_if_changed(n))
+        .child(
+            div()
+                .flex_1()
+                .min_w(0.0)
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .child(
+                    text(move || city.get().map_or("", |c| c.name))
+                        .text_size(TEXT)
+                        .font_weight(FontWeight::SEMIBOLD),
+                )
+                .child(
+                    text(move || city.get().map_or("", |c| c.country))
+                        .text_size(11.0_f32)
+                        .dyn_style(move |s| s.text_color(ui.pal.get().muted)),
+                ),
+        )
+        .child(
+            text(move || clock.get())
+                .text_size(TEXT)
+                .font_weight(FontWeight::MEDIUM),
+        )
+        // Its place is kept, so the times stay in one column.
+        .child(div().w(28.0).h(28.0).flex_none().child(pin))
+        .access(move |a| {
+            a.role(Role::ListOption)
+                .label(city.get().map_or("", |c| c.name))
+                .selected(on.get())
+        })
+        .on_click(move |_| {
+            if let Some(c) = untrack(|| city.get()) {
+                take(ui, c);
+            }
+        })
 }
 
 #[cfg(test)]
@@ -677,59 +956,90 @@ mod tests {
         a.1 == 0.0 || b.1 == 0.0 || a.0 + a.1 <= b.0 + 0.01
     }
 
+    const WIDTHS: [i32; 12] = [250, 300, 320, 360, 420, 480, 560, 640, 760, 900, 1120, 1600];
+
     #[test]
     fn controls_never_overlap_when_still() {
-        for width in [250, 300, 320, 360, 420, 480, 560, 640, 760, 900, 1120, 1600] {
+        for width in WIDTHS {
             // Without the sidebar, with it, and with it at the bottom.
             for (away, low) in [(1.0, 0.0), (0.0, 0.0), (1.0, 1.0)] {
                 let (w, left) = (width as f32, globe_at(away, low));
-                let l = layout(w, left, 0.0, 0.0);
-                assert!(clear(l.globe, l.search) && clear(l.search, l.end), "{w} {l:?}");
-                let l = layout(w, left, 1.0, 0.0);
-                assert!(clear(l.globe, l.search) && clear(l.search, l.all), "{w} {l:?}");
-                assert!(clear(l.all, l.delete) && clear(l.delete, l.end), "{w} {l:?}");
-                assert!(clear(l.globe, l.all), "{w} {l:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn the_search_bar_is_in_the_middle_when_it_fits() {
-        let l = layout(1000.0, INSET, 0.0, 0.0);
-        assert_eq!(l.search, (340.0, SEARCH));
-    }
-
-    #[test]
-    fn a_used_search_bar_takes_all_of_a_narrow_window() {
-        let l = layout(360.0, globe_at(1.0, 1.0), 0.0, 1.0);
-        assert_eq!(l.search, (l.globe.0, 360.0 - INSET - l.globe.0));
-        assert!(l.search.1 >= WRITABLE);
-    }
-
-    #[test]
-    fn the_parts_come_out_of_edit_without_changing_it() {
-        for width in [360.0, 900.0] {
-            let l = layout(width, INSET, 0.0, 0.0);
-            let right = l.end.0 + l.end.1;
-            for n in 0..=20 {
-                let l2 = layout(width, INSET, n as f32 / 20.0, 0.0);
-                assert_eq!(l2.end, l.end);
-                for (part, full) in [(l2.all, l2.full.0), (l2.delete, l2.full.1)] {
-                    // What is out is whole, and what isn't out yet doesn't look out on the right.
-                    assert!(part.0 <= l.end.0 && part.0 + part.1 <= right + 0.01);
-                    assert!(part.1 <= full && (part.1 == full || part.0 + full >= right - 0.01));
+                for (t, editing) in [(0.0, false), (APART, true)] {
+                    for open in [0.0, 1.0] {
+                        // It takes the place of the others where it can't open next to them.
+                        if open > 0.0 && cramped(w, left, editing) {
+                            continue;
+                        }
+                        let l = layout(w, left, t, open, 0.0);
+                        assert!(clear(l.globe, l.search), "{w} {l:?}");
+                        if editing {
+                            let (all, delete) = (l.all.span(), l.delete.span());
+                            assert!(clear(l.search, all) && clear(l.globe, all), "{w} {l:?}");
+                            assert!(clear(all, delete) && clear(delete, l.end), "{w} {l:?}");
+                        } else {
+                            assert!(clear(l.search, l.end), "{w} {l:?}");
+                        }
+                    }
                 }
             }
         }
     }
 
     #[test]
+    fn the_search_bar_is_in_the_middle_when_it_fits() {
+        let l = layout(1000.0, INSET, 0.0, 0.0, 0.0);
+        assert_eq!(l.search, (340.0, SEARCH));
+        let l = layout(1000.0, INSET, 0.0, 1.0, 0.0);
+        assert_eq!(l.search, (300.0, OPEN));
+    }
+
+    #[test]
+    fn the_open_search_bar_has_room_for_names() {
+        for width in WIDTHS {
+            for editing in [false, true] {
+                let (w, left) = (width as f32, INSET);
+                let seek = if cramped(w, left, editing) { 1.0 } else { 0.0 };
+                let l = layout(w, left, if editing { APART } else { 0.0 }, 1.0, seek);
+                assert!(l.search.1 >= LEAST.min(w - 2.0 * INSET), "{w} {l:?}");
+                assert!(l.search.0 + l.search.1 <= w - INSET + 0.01, "{w} {l:?}");
+            }
+        }
+        let l = layout(360.0, globe_at(1.0, 1.0), 0.0, 1.0, 1.0);
+        assert_eq!(l.search, (l.globe.0, 360.0 - INSET - l.globe.0));
+    }
+
+    #[test]
+    fn delete_drops_out_of_edit_and_select_all_out_of_delete() {
+        for width in [360.0, 900.0] {
+            let start = layout(width, INSET, 0.0, 0.0, 0.0);
+            assert_eq!((start.delete.out, start.all.out), (0.0, 0.0));
+            // Behind the button that they come out of there is nothing of them to see.
+            assert!(start.delete.x >= start.end.0 && start.delete.end() <= start.end.0 + HEIGHT);
+            let next = layout(width, INSET, NEXT, 0.0, 0.0);
+            assert!(next.delete.open > 0.8 && next.delete.open < 1.0 && next.all.out == 0.0);
+            assert!(next.all.x >= next.delete.x && next.all.end() <= next.delete.x + HEIGHT);
+            for n in 0..=40 {
+                let l = layout(width, INSET, APART * n as f32 / 40.0, 0.0, 0.0);
+                // Edit stays as it is, and nothing gets thicker than it.
+                assert_eq!(l.end, start.end);
+                for p in [l.delete, l.all] {
+                    assert!(p.h >= DROP && p.h <= HEIGHT && p.w >= DROP);
+                }
+            }
+            let l = layout(width, INSET, APART, 0.0, 0.0);
+            assert!((l.end.0 - l.delete.end() - l.gap).abs() < 0.01);
+            assert!((l.delete.x - l.all.end() - l.gap).abs() < 0.01);
+            assert_eq!((l.delete.h, l.all.h), (HEIGHT, HEIGHT));
+        }
+    }
+
+    #[test]
     fn the_parts_let_go_of_each_other() {
         for width in [360.0, 900.0] {
-            let gap = layout(width, INSET, 1.0, 0.0).gap;
-            assert_eq!(neck(-HEIGHT, gap, 24.0), 0.0);
-            assert!(neck(0.0, gap, 24.0) > 20.0);
-            assert_eq!(neck(gap, gap, 24.0), 0.0);
+            let gap = layout(width, INSET, APART, 0.0, 0.0).gap;
+            assert_eq!(neck(-HEIGHT, gap, 22.0), 0.0);
+            assert!(neck(0.0, gap, 22.0) > 20.0);
+            assert_eq!(neck(gap, gap, 22.0), 0.0);
         }
     }
 }

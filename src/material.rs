@@ -154,13 +154,6 @@ impl Flow {
         let ms = mix(800.0, 1000.0, self.loose());
         Transition::ms(ms as u64).cubic_bezier(0.1, 0.9, 0.2, 1.0)
     }
-    /// The world view opens: its middle leads, and it grows after that.
-    pub fn lead(self) -> Spring {
-        Spring::from_ratio(mix(250.0, 170.0, self.loose()), mix(1.0, 0.80, self.loose()))
-    }
-    pub fn trail(self) -> Spring {
-        Spring::from_ratio(mix(125.0, 85.0, self.loose()), mix(1.0, 0.92, self.loose()))
-    }
 }
 
 impl Default for Materials {
