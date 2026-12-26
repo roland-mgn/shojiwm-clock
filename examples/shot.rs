@@ -5,8 +5,6 @@
 //! The steps after the size and the scale are done before the picture is taken: `click:x,y`,
 //! `move:x,y`, `drag:x,y,x,y`, `hold:x,y,x,y` (a drag that isn't let go), `scroll:x,y,by`,
 //! `type:text`, `key:Escape`, `size:w,h` (the window is resized) and `wait:milliseconds`.
-//!
-//! Without ShojiWM the sidebar has its own colour, not the frosted glass.
 
 use anti_webui::app::headless::{render_driven_rgba, write_png};
 use anti_webui::core::Ui;

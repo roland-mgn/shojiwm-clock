@@ -7,9 +7,8 @@ use crate::face::face;
 use crate::material::{Flow, mix, step};
 use crate::theme::Palette;
 use crate::time::{Reading, read};
-use crate::metrics::{CONTROL, SIDEBAR, TEXT, TOOLBAR};
-use crate::sidebar::move_window;
-use crate::ui::{FONT, Ui, corners, has, rounded};
+use crate::metrics::{CONTROL, TEXT, TOOLBAR};
+use crate::ui::{FONT, Ui, corner, has};
 use crate::world::LAND;
 use anti_webui::core::svg::measure_text;
 use anti_webui::prelude::*;
@@ -131,13 +130,11 @@ struct Grids {
 
 impl Grids {
     fn of(ui: Ui) -> Self {
-        let (window, narrow) = (ui.size.get().0, ui.narrow.get());
-        // Each as it was before the sidebar moved, so that the cards only change once.
-        let beside = narrow && ui.shown.get();
+        let window = ui.main().0;
         Self {
-            tall: Grid::tall(if beside { window - SIDEBAR } else { ui.main_goal().0 }),
+            tall: Grid::tall(window),
             low: Grid::low(window),
-            narrow,
+            narrow: ui.narrow.get(),
         }
     }
 
@@ -216,7 +213,7 @@ pub fn cards(ui: Ui) -> Div {
         .on_scrolled(move |at| ui.scrolled.set_if_changed(at.y))
         // The main section's own corners don't reach what scrolls in here.
         .scrollbar_color(Color::TRANSPARENT)
-        .dyn_style(move |s| rounded(s, corners(ui)).w(ui.main().0))
+        .dyn_style(move |s| s.rounded(corner(ui)).w(ui.main().0))
         .child(
             div()
                 .relative()
@@ -268,16 +265,6 @@ pub fn cards(ui: Ui) -> Div {
         .child(list)
         .child(veil(false, TOOLBAR + 18.0).top(0.0))
         .child(veil(true, 56.0).bottom(0.0))
-        // Over the cards, the window moves by its top edge.
-        .child(
-            div()
-                .absolute()
-                .left(0.0)
-                .right(0.0)
-                .top(0.0)
-                .h(TOOLBAR)
-                .on_pointer_down(move_window),
-        )
         .child(show(
             move || ui.cities.get().is_empty() && !ui.world.get(),
             move || {

@@ -1,5 +1,5 @@
-//! The controls over the main section, in water glass: the globe, the search bar, which opens into
-//! the list of cities, and Edit, which the other two buttons drop out of.
+//! The controls over the main section, in water glass: the globe, the search button, which opens
+//! into the search bar and the list of cities, and Edit, which the other two buttons drop out of.
 
 use crate::cities::{self, City};
 use crate::controls::{Drops, icon, press, swell, water};
@@ -23,7 +23,8 @@ const ALL: f32 = 92.0;
 const DELETE: f32 = 92.0;
 /// The tallest the glass and its shadow get.
 const STRIP: f32 = TOOLBAR + 40.0;
-const SEARCH: f32 = 320.0;
+/// The globe comes after the window buttons.
+const FIRST: f32 = AFTER_LIGHTS;
 /// A search bar narrower than this is only its icon, until it is used.
 const WRITABLE: f32 = 150.0;
 
@@ -96,17 +97,6 @@ struct Layout {
     gap: f32,
 }
 
-/// Where the globe is while the sidebar is `away`: after the window buttons and the button of the
-/// sidebar, when those are in the main section. That button isn't there when the sidebar is `low`,
-/// at the bottom of the window.
-fn globe_at(away: f32, low: f32) -> f32 {
-    mix(INSET, AFTER_LIGHTS + (CONTROL + GAP) * (1.0 - low), away)
-}
-
-fn first(ui: Ui) -> f32 {
-    globe_at(ui.away(), ui.low.get().clamp(0.0, 1.0))
-}
-
 /// Where the controls are in a main section this wide, with the first of them at `left`, `t`
 /// milliseconds after Edit was pressed. `open` is how far the search bar has opened, and `seek` how
 /// far it has taken over a row that is too narrow for it and the others.
@@ -143,31 +133,26 @@ fn layout(width: f32, left: f32, t: f32, open: f32, seek: f32) -> Layout {
     // In the narrowest windows the globe does as well.
     let stays = if last < left + HEIGHT + 4.0 { 1.0 - way } else { 1.0 };
     let globe = (left, HEIGHT * stays);
+    // Shut, the search bar is a round button before what is on its right.
     let search = |left_of: f32| {
-        let mut from = from;
-        let mut room = left_of - GAP - from;
-        if room < HEIGHT {
-            // Closer to the others it may still fit.
-            from = left + HEIGHT + CLOSE;
-            room = left_of - CLOSE - from;
+        let x = left_of - GAP - HEIGHT;
+        if x >= from {
+            return (x, HEIGHT);
         }
-        if room < HEIGHT {
-            return (from, 0.0);
+        // Closer to the others it may still fit.
+        let (x, least) = (left_of - CLOSE - HEIGHT, left + HEIGHT + CLOSE);
+        if x >= least {
+            (x, HEIGHT)
+        } else {
+            (least, 0.0)
         }
-        let w = SEARCH.min(room);
-        // Alone it is only as wide as its icon.
-        let w = if w < 96.0 { HEIGHT } else { w };
-        // In the middle of the section where there is room for that.
-        let x = (width * 0.5 - w * 0.5).min(from + room - w).max(from);
-        (x, w)
     };
     let go = |a: Span, b: Span, t: f32| (mix(a.0, b.0, t), mix(a.1, b.1, t).max(0.0));
     let still = go(search(end.0), search(last), way);
-    // Open, it is wider, in the middle of the section as before.
-    let room = mix(end.0, last, way) - GAP - from;
-    let wide = OPEN.min(room).max(still.1);
-    let x = (width * 0.5 - wide * 0.5).min(from + room - wide).max(from);
-    let still = go(still, (x, wide), open);
+    // Open, it grows from the button to the left.
+    let button_ends = still.0 + still.1;
+    let wide = OPEN.min(button_ends - from).max(still.1);
+    let still = go(still, (button_ends - wide, wide), open);
     Layout {
         globe,
         search: go(still, (left, (right - left).max(HEIGHT)), seek),
@@ -183,6 +168,18 @@ fn layout(width: f32, left: f32, t: f32, open: f32, seek: f32) -> Layout {
 fn cramped(width: f32, left: f32, editing: bool) -> bool {
     let l = layout(width, left, if editing { APART } else { 0.0 }, 1.0, 0.0);
     l.search.1 < LEAST
+}
+
+/// How far to the right the sections may reach in a window this wide: up to the search button or,
+/// while the parts of Edit are out or the search bar is open, up to where that will start.
+pub fn free(width: f32, editing: bool, seeking: bool) -> f32 {
+    let t = if editing { APART } else { 0.0 };
+    let (open, seek) = match seeking {
+        true if cramped(width, FIRST, editing) => (1.0, 1.0),
+        true => (1.0, 0.0),
+        false => (0.0, 0.0),
+    };
+    layout(width, FIRST, t, open, seek).search.0 - GAP
 }
 
 /// How far a piece reaches for the next one, where this is the room between them and `gap` is what
@@ -263,7 +260,7 @@ impl Opening {
             milk: animated(0.0),
             seek: animated(0.0),
         };
-        let cramped = memo(move || cramped(ui.main_goal().0, first(ui), ui.editing.get()));
+        let cramped = memo(move || cramped(ui.main().0, FIRST, ui.editing.get()));
         let tall = memo(move || {
             if ui.seeking.get() { list_height(ui, list) } else { 0.0 }
         });
@@ -307,7 +304,7 @@ pub fn bar(ui: Ui) -> Div {
     let seek = opening.seek;
     let at = memo(move || {
         let (open, seek) = (opening.wide.get(), seek.get().clamp(0.0, 1.0));
-        layout(ui.main().0, first(ui), ui.apart.get(), open, seek)
+        layout(ui.main().0, FIRST, ui.apart.get(), open, seek)
     });
     // The ones it takes the place of.
     let rest = move || 1.0 - step(0.0, 0.5, seek.get());
@@ -362,7 +359,9 @@ pub fn bar(ui: Ui) -> Div {
         let ((x, w), h) = (l.search, opening.height());
         if w >= 2.0 {
             let half = (h * 0.5).min(if h > HEIGHT { h } else { w * 0.5 });
-            drops.pieces[1] = [x + w * 0.5, TOP + h * 0.5, w * 0.5, half];
+            // While it is a button it gives like the others.
+            let by = swells[1].get() * (1.0 - opening.wide.get().clamp(0.0, 1.0));
+            drops.pieces[1] = [x + w * 0.5, TOP + h * 0.5, w * 0.5 + by, half + by];
             drops.corner[1] = CORNER;
             drops.milk[1] = opening.milk();
         }
@@ -509,7 +508,7 @@ pub fn bar(ui: Ui) -> Div {
         .child(shown(press(ui, all), ui, move || at.get().all.open, seek))
         .child(shown(press(ui, delete), ui, move || at.get().delete.open, seek))
         .child(reachable(press(ui, end), seek))
-        .child(search(ui, list, search_ink, opening, move || at.get().search))
+        .child(search(ui, hands[1], list, search_ink, opening, move || at.get().search))
 }
 
 /// What the search bar takes the place of can't be pressed under it.
@@ -568,9 +567,11 @@ fn list_height(ui: Ui, list: List) -> f32 {
     (rows * ROW + 2.0 * PAD).min(room).max(0.0)
 }
 
-/// The search bar, without its glass. Pressing it opens it into the list of cities.
+/// The search bar, without its glass. Shut it is a round button, and pressing it opens it into the
+/// list of cities.
 fn search(
     ui: Ui,
+    button: Interaction,
     list: List,
     ink: Memo<f32>,
     opening: Opening,
@@ -595,8 +596,14 @@ fn search(
         .h(HEIGHT)
         .flex()
         .items_center()
-        .cursor(CursorIcon::Text)
-        // In the middle of the round button that is left where there is little room.
+        .dyn_style(move |s| {
+            s.cursor(if ui.seeking.get() {
+                CursorIcon::Text
+            } else {
+                CursorIcon::Pointer
+            })
+        })
+        // In the middle of the round button that it is while it is shut.
         .child(icon(icons::SEARCH, 18.0).ml((HEIGHT - 18.0) * 0.5))
         // The input's own is too faint to read over glass, so it only shows while writing.
         .child(
@@ -710,16 +717,20 @@ fn search(
         .rounded(CORNER)
         .pointer_events_auto()
         .overflow_hidden()
+        .interaction(button)
         .dyn_style(move |s| {
+            let words = theme::ink(ink.get());
+            let hover = button.hovered() && !ui.seeking.get();
             let s = span(s, at())
                 .h(opening.height())
-                .text_color(theme::ink(ink.get()));
+                .text_color(words)
+                .bg(words.with_alpha(if hover { 0.08 } else { 0.0 }));
             if at().1 < 20.0 { s.hidden() } else { s }
         })
         .on_pointer_down(move |e| {
             e.stop_propagation();
-            // Too narrow to write in while the parts of Edit are out: those go first.
-            if untrack(|| narrow.get()) {
+            // Where it can't open next to the parts of Edit, those go first.
+            if untrack(|| ui.editing.get() && cramped(ui.main().0, FIRST, true)) {
                 ui.edit(false);
             }
             input.focus();
@@ -961,24 +972,21 @@ mod tests {
     #[test]
     fn controls_never_overlap_when_still() {
         for width in WIDTHS {
-            // Without the sidebar, with it, and with it at the bottom.
-            for (away, low) in [(1.0, 0.0), (0.0, 0.0), (1.0, 1.0)] {
-                let (w, left) = (width as f32, globe_at(away, low));
-                for (t, editing) in [(0.0, false), (APART, true)] {
-                    for open in [0.0, 1.0] {
-                        // It takes the place of the others where it can't open next to them.
-                        if open > 0.0 && cramped(w, left, editing) {
-                            continue;
-                        }
-                        let l = layout(w, left, t, open, 0.0);
-                        assert!(clear(l.globe, l.search), "{w} {l:?}");
-                        if editing {
-                            let (all, delete) = (l.all.span(), l.delete.span());
-                            assert!(clear(l.search, all) && clear(l.globe, all), "{w} {l:?}");
-                            assert!(clear(all, delete) && clear(delete, l.end), "{w} {l:?}");
-                        } else {
-                            assert!(clear(l.search, l.end), "{w} {l:?}");
-                        }
+            let (w, left) = (width as f32, FIRST);
+            for (t, editing) in [(0.0, false), (APART, true)] {
+                for open in [0.0, 1.0] {
+                    // It takes the place of the others where it can't open next to them.
+                    if open > 0.0 && cramped(w, left, editing) {
+                        continue;
+                    }
+                    let l = layout(w, left, t, open, 0.0);
+                    assert!(clear(l.globe, l.search), "{w} {l:?}");
+                    if editing {
+                        let (all, delete) = (l.all.span(), l.delete.span());
+                        assert!(clear(l.search, all) && clear(l.globe, all), "{w} {l:?}");
+                        assert!(clear(all, delete) && clear(delete, l.end), "{w} {l:?}");
+                    } else {
+                        assert!(clear(l.search, l.end), "{w} {l:?}");
                     }
                 }
             }
@@ -986,25 +994,26 @@ mod tests {
     }
 
     #[test]
-    fn the_search_bar_is_in_the_middle_when_it_fits() {
-        let l = layout(1000.0, INSET, 0.0, 0.0, 0.0);
-        assert_eq!(l.search, (340.0, SEARCH));
-        let l = layout(1000.0, INSET, 0.0, 1.0, 0.0);
-        assert_eq!(l.search, (300.0, OPEN));
+    fn the_search_button_is_before_edit_and_opens_to_the_left() {
+        let shut = layout(1000.0, FIRST, 0.0, 0.0, 0.0).search;
+        assert_eq!(shut, (1000.0 - INSET - EDIT - GAP - HEIGHT, HEIGHT));
+        let open = layout(1000.0, FIRST, 0.0, 1.0, 0.0).search;
+        assert_eq!(open, (shut.0 + shut.1 - OPEN, OPEN));
     }
 
     #[test]
     fn the_open_search_bar_has_room_for_names() {
         for width in WIDTHS {
             for editing in [false, true] {
-                let (w, left) = (width as f32, INSET);
+                let (w, left) = (width as f32, FIRST);
                 let seek = if cramped(w, left, editing) { 1.0 } else { 0.0 };
                 let l = layout(w, left, if editing { APART } else { 0.0 }, 1.0, seek);
-                assert!(l.search.1 >= LEAST.min(w - 2.0 * INSET), "{w} {l:?}");
+                // It takes all there is after the window buttons, where that is less.
+                assert!(l.search.1 >= LEAST.min(w - INSET - FIRST), "{w} {l:?}");
                 assert!(l.search.0 + l.search.1 <= w - INSET + 0.01, "{w} {l:?}");
             }
         }
-        let l = layout(360.0, globe_at(1.0, 1.0), 0.0, 1.0, 1.0);
+        let l = layout(360.0, FIRST, 0.0, 1.0, 1.0);
         assert_eq!(l.search, (l.globe.0, 360.0 - INSET - l.globe.0));
     }
 

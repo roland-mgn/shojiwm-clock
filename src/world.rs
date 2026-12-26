@@ -9,7 +9,7 @@ use crate::material::{mix, step};
 use crate::metrics::{CONTROL, INSET, TEXT, TOOLBAR};
 use crate::theme::{self, ink_on};
 use crate::time::{read, sun, sun_height};
-use crate::ui::{Section, Ui, corners, has, rounded};
+use crate::ui::{Ui, corner, has};
 use anti_webui::core::svg::measure_text;
 use anti_webui::gpu::{GpuFrame, GpuInit, GpuPaint, gpu_canvas, wgpu};
 use anti_webui::prelude::*;
@@ -538,30 +538,6 @@ impl Scene {
     }
 }
 
-/// The colour of the main section at its left edge, this far down: that of the sea where the flat map
-/// goes up to there.
-pub fn beside(ui: Ui, y: f32) -> Memo<Color> {
-    let scene = Scene::new(ui);
-    let here = follow(
-        move || if ui.section.get() == Section::Timezones { 1.0 } else { 0.0 },
-        Transition::ms(240).ease_in_out(),
-    );
-    memo(move || {
-        let p = ui.pal.get();
-        let t = here.get() * ui.there.get() * risen(ui.coming.get());
-        let flat = (1.0 - ui.camera.curl.get() / 0.25).clamp(0.0, 1.0);
-        if t * flat <= 0.0 {
-            return p.ground;
-        }
-        let (v, s) = (scene.view.get(), scene.sun.get());
-        let sea = v.ground(0.5, y).map_or(p.ground, |(lat, lon)| {
-            let day = ((sun_height(s, lat, lon) + 0.1045) / 0.09).clamp(0.0, 1.0);
-            p.night_sea.mix(p.day_sea, day)
-        });
-        p.ground.mix(sea, t * flat)
-    })
-}
-
 /// Whether what is written on a control in the main section is light, from 0 to 1. It is as the
 /// theme has it, but over the map it goes by what is behind the control.
 pub fn ink(ui: Ui, at: impl Fn() -> [f32; 4] + 'static) -> Animated<f32> {
@@ -598,7 +574,7 @@ pub fn panel(ui: Ui) -> Show {
                 .overflow_hidden()
                 .on_pointer_down(|e| e.stop_propagation())
                 .dyn_style(move |s| {
-                    let s = rounded(s, corners(ui)).opacity(ui.there.get());
+                    let s = s.rounded(corner(ui)).opacity(ui.there.get());
                     if ui.world.get() { s } else { s.pointer_events_none() }
                 })
                 .child(div().absolute().inset(0.0).dyn_style(move |s| {
