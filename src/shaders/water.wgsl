@@ -3,7 +3,8 @@
 // the shapes are known here, so their distance is computed, and the bend may be longer than the
 // edge is wide. Lengths are logical pixels.
 //
-// Inputs: what is behind, the same with a little blur, and the same with a lot of it.
+// `sharp` is what is behind, with a little blur, and `soft` the same with a lot of it. They are added in
+// `controls.rs`, as is `paint`.
 
 fn aw2_luma(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
@@ -66,11 +67,10 @@ fn smooth_lens(t: f32, width: f32, px: f32) -> f32 {
 }
 
 fn behind(p: vec2<f32>) -> vec3<f32> {
-    let at = p * aw_box.scale;
-    return mix(read0(at).rgb, read1(at).rgb, clamp(params.look.y / 0.05, 0.0, 1.0));
+    return sharp(p * aw_box.scale);
 }
 
-fn paint(f: Frag) -> vec4<f32> {
+fn glass(f: Frag) -> vec4<f32> {
     let scale = aw_box.scale;
     let px = 1.0 / scale;
     let p = f.px / scale;
@@ -139,7 +139,7 @@ fn paint(f: Frag) -> vec4<f32> {
     }
 
     // As clear as what is written on it allows, with a hint of the system colour.
-    let around = aw2_luma(read2(f.px).rgb);
+    let around = aw2_luma(soft(f.px));
     let own = aw2_luma(c);
     let k = params.look.z;
     let frost = params.look.y;
@@ -158,7 +158,7 @@ fn paint(f: Frag) -> vec4<f32> {
     c = c * (1.0 - tint.a) + tint.rgb;
 
     // Milky glass hides what is behind it, all but its colours.
-    c = mix(c, mix(read2(f.px).rgb, params.sheet.rgb, params.sheet.w), milk);
+    c = mix(c, mix(soft(f.px), params.sheet.rgb, params.sheet.w), milk);
 
     // Light from the upper left catches the rim that faces it, and the opposite one more weakly.
     let light = dot(-inward, normalize(vec2<f32>(-0.45, -0.89)));

@@ -295,6 +295,10 @@ struct SkyParams {
 
 static SKY: Shader<SkyParams> = Shader::new("sky", include_str!("shaders/sky.wgsl"));
 
+pub fn preload() {
+    SKY.preload();
+}
+
 /// The clock is water glass as the buttons are, but it is bigger, so its edge is wider and bends
 /// more. It bends the other way: the edge gathers the sky from around the clock. The numbers are for
 /// how much, and `CLOCK` is half the size of the clock they are for.

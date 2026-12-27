@@ -13,7 +13,7 @@ use crate::metrics::{INSET, RAIL, TOOLBAR};
 use crate::rail::move_window;
 use crate::sky;
 use crate::sound::Playing;
-use crate::stopwatch::numbers;
+use crate::stopwatch::{boxed, numbers, on_grid};
 use crate::theme::colour;
 use crate::ui::{FONT, Section, Ui, corner};
 use crate::{time, timers};
@@ -824,7 +824,7 @@ struct Params {
     /// As in `water.wgsl`.
     lens: [f32; 4],
     look: [f32; 4],
-    /// The corners of a row.
+    /// The corners of a row, and where the box of all this starts in the window.
     shape: [f32; 4],
     ground: [f32; 3],
     card: [f32; 3],
@@ -845,13 +845,21 @@ struct Params {
     keys: [[f32; 4]; sky::TABLE],
 }
 
+/// The shadows of the drops, and how far one that is dragged or grows sticks out of the ring.
+const AROUND: f32 = 60.0;
+
 static RING: Shader<Params> = Shader::new("alarm", include_str!("shaders/alarm.wgsl"));
+
+pub fn preload() {
+    RING.preload();
+    FADE.preload();
+}
 
 fn rgb3(c: Color) -> [f32; 3] {
     [c.r, c.g, c.b]
 }
 
-fn paint(ui: Ui, sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>) -> ShaderPaint {
+fn paint(ui: Ui, sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>, from: (f32, f32)) -> ShaderPaint {
     let all = ui.alarms;
     let (m, p) = (ui.mats.get().water, ui.pal.get());
     let (low, rows_on) = (ui.narrow.get(), all.rows.get());
@@ -933,7 +941,7 @@ fn paint(ui: Ui, sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>) -> ShaderPaint {
         sun: [day[0], day[1], day[2], dark],
         lens: [m.bend(), m.rim(), m.split(), m.softness_px()],
         look: [m.highlight / 100.0, m.frost / 100.0, m.hint(), m.border / 100.0],
-        shape: [20.0, 0.0, 0.0, 0.0],
+        shape: [20.0, from.0, from.1, 0.0],
         ground: rgb3(p.ground),
         card: rgb3(p.card),
         raised: rgb3(p.raised),
@@ -1529,6 +1537,18 @@ pub fn panel(ui: Ui) -> Div {
         wake(ui);
     });
     let sun = sun(ui);
+    // While there is no list only the ring and the drops on it are drawn.
+    let area = memo(move || {
+        let (w, h) = ui.main();
+        let ring = !ui.narrow.get() && !all.rows.get();
+        let out = all.stage.with(|s| {
+            (ring && s.view.at <= 0.0).then_some((s.place.x, s.place.y, s.place.r + s.place.half + AROUND))
+        });
+        match out {
+            Some((x, y, r)) => on_grid([x - r, y - r, x + r, y + r]),
+            None => [0.0, 0.0, w, h],
+        }
+    });
     // Only the list goes under the controls at the top.
     let listed = memo(move || all.rows.get() && !ui.narrow.get());
     let tall = memo(move || if listed.get() || ui.narrow.get() { all.stage.with(|s| s.tall) + 12.0 + ui.floor() } else { 0.0 });
@@ -1545,7 +1565,15 @@ pub fn panel(ui: Ui) -> Div {
             all.close();
             move_window(e);
         })
-        .child(shader(move || paint(ui, sun)).absolute().inset(0.0).pointer_events_none())
+        .child(
+            shader(move || {
+                let [x, y, ..] = area.get();
+                paint(ui, sun, (x, y))
+            })
+            .absolute()
+            .pointer_events_none()
+            .dyn_style(move |s| boxed(s, area.get())),
+        )
         .child(band(ui))
         .child(hours(ui))
         .child(hero(ui))

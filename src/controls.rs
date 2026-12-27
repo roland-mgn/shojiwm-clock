@@ -74,7 +74,37 @@ struct WaterParams {
 /// How much of what is behind it milky glass covers.
 const SOLID: f32 = 0.88;
 
-static WATER: Shader<WaterParams> = Shader::new("water", include_str!("shaders/water.wgsl"));
+/// Clear glass. The light around it, which says how much it is filled in, comes from a small blur, as
+/// every blur has all that it reads drawn again when something moves there.
+static CLEAR: Shader<WaterParams> = Shader::new(
+    "clear water",
+    concat!(
+        include_str!("shaders/water.wgsl"),
+        "fn sharp(at: vec2<f32>) -> vec3<f32> { return read0(at).rgb; }
+        fn soft(at: vec2<f32>) -> vec3<f32> { return read1(at).rgb; }
+        fn paint(f: Frag) -> vec4<f32> { return glass(f); }"
+    ),
+);
+/// The same where some of it is milky, or frosted enough to see.
+static WATER: Shader<WaterParams> = Shader::new(
+    "water",
+    concat!(
+        include_str!("shaders/water.wgsl"),
+        "fn sharp(at: vec2<f32>) -> vec3<f32> {
+            return mix(read0(at).rgb, read1(at).rgb, clamp(params.look.y / 0.05, 0.0, 1.0));
+        }
+        fn soft(at: vec2<f32>) -> vec3<f32> { return read2(at).rgb; }
+        fn paint(f: Frag) -> vec4<f32> { return glass(f); }"
+    ),
+);
+/// The blur of clear glass, and the least of frost that can be seen.
+const LIGHT: f32 = 4.0;
+const FROST: f32 = 1.0;
+
+pub fn preload() {
+    CLEAR.preload();
+    WATER.preload();
+}
 
 /// Pieces of water glass.
 #[derive(Clone, Copy, Default)]
@@ -118,8 +148,7 @@ pub fn water(ui: Ui, f: impl Fn() -> Drops + 'static) -> Div {
         }
         let sheet = p.ground.mix(p.card, 0.45);
         let back = Image::backdrop();
-        WATER
-            .params(WaterParams {
+        let params = WaterParams {
                 pieces: drops.pieces,
                 inks,
                 tints: drops.tint,
@@ -134,13 +163,15 @@ pub fn water(ui: Ui, f: impl Fn() -> Drops + 'static) -> Div {
                 deep: p.deep,
                 pale: p.pale,
                 sheet: [sheet.r, sheet.g, sheet.b, SOLID],
-            })
-            .inputs([
-                back.clone(),
-                back.clone().blur(m.sigma().max(0.3)),
-                back.blur(14.0),
-            ])
-            .reach(m.bend() * 60.0 + m.split() + 2.0)
+        };
+        let clear = m.sigma() < FROST && drops.milk.iter().all(|m| *m <= 0.0);
+        let paint = if clear {
+            CLEAR.params(params).inputs([back.clone(), back.blur(LIGHT)])
+        } else {
+            let little = back.clone().blur(m.sigma().max(0.3));
+            WATER.params(params).inputs([back.clone(), little, back.blur(14.0)])
+        };
+        paint.reach(m.bend() * 60.0 + m.split() + 2.0)
     })
 }
 
@@ -275,7 +306,7 @@ pub const APART: f32 = OPENS + 320.0;
 /// How much faster it goes back.
 const BACK: f32 = 1.3;
 /// Room for the shadow around the glass.
-const ROOM: f32 = 40.0;
+const ROOM: f32 = 30.0;
 
 /// Has the second button drop out of the first, or go back into it. `apart` is what `split_button`
 /// shows.
@@ -294,6 +325,11 @@ struct Split {
     neck: f32,
     /// How far the second one has opened.
     open: f32,
+}
+
+/// Half the width of the box that their glass is in.
+fn wide(p: &Pair) -> f32 {
+    ((2.0 * p.half + p.gap * 0.5).max(p.one + p.aside.abs()) + ROOM).ceil()
 }
 
 fn split(t: f32, p: &Pair) -> Split {
@@ -372,7 +408,7 @@ pub fn split_button(
     );
     let glass = water(ui, move || {
         let (p, s) = (pair.get(), now.get());
-        let (x, line, half) = (p.x, ROOM + p.tall * 0.5, p.tall * 0.5);
+        let (x, line, half) = (wide(&p), ROOM + p.tall * 0.5, p.tall * 0.5);
         let mut d = Drops {
             line,
             ..Drops::default()
@@ -393,11 +429,9 @@ pub fn split_button(
         d
     })
     .absolute()
-    .left(0.0)
-    .right(0.0)
     .dyn_style(move |s| {
         let p = pair.get();
-        let s = s.top(p.y - p.tall * 0.5 - ROOM).h(p.tall + 2.0 * ROOM);
+        let s = s.left(p.x - wide(&p)).w(2.0 * wide(&p)).top(p.y - p.tall * 0.5 - ROOM).h(p.tall + 2.0 * ROOM);
         if p.there <= 0.0 { s.hidden() } else { s }
     });
 
@@ -506,5 +540,6 @@ mod tests {
 #[cfg(test)]
 #[test]
 fn the_shaders_are_valid() {
+    anti_webui::wgpu::check_shader(&CLEAR).unwrap();
     anti_webui::wgpu::check_shader(&WATER).unwrap();
 }

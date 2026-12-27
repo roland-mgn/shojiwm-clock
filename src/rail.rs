@@ -40,6 +40,10 @@ struct FlatParams {
 
 static FLAT: Shader<FlatParams> = Shader::new("flat", include_str!("shaders/flat.wgsl"));
 
+pub fn preload() {
+    FLAT.preload();
+}
+
 /// The selected section, in the flat colour, with round ends. On its way to another it stretches a
 /// little: its front at `head`, what it leaves behind at `tail`, counted in sections. `at` says
 /// where a section is, the middle and half the size, also between two of them.
@@ -212,8 +216,6 @@ fn on_bar(p: &Palette) -> Color {
 
 /// The sections: the rail, or the bar it turns into.
 pub fn rail(ui: Ui) -> Div {
-    /// Room for the shadow, which is wider around the milky glass of the open rail.
-    const PAD: f32 = 60.0;
     let hovered = signal(false);
     let focus = signal(None::<Section>);
     // Pointed at with the pointer or with the keyboard. The bar at the bottom doesn't swell.
@@ -240,16 +242,19 @@ pub fn rail(ui: Ui) -> Div {
         tail: follow(chosen, flow.tail()),
     };
 
+    // Room for the shadow, which is wider around the milky glass of the open rail.
+    let pad = memo(move || if r.milk() > 0.0 { 60.0 } else { 30.0 });
     let water = water(ui, move || {
+        let pad = pad.get();
         let [_, _, w, h] = r.capsule();
         let (w, h) = (w * 0.5, h * 0.5);
-        let mut drops = Drops::one([PAD + w, PAD + h, w, h], r.light());
+        let mut drops = Drops::one([pad + w, pad + h, w, h], r.light());
         drops.corner[0] = RAIL * 0.5;
         drops.milk[0] = r.milk();
         drops
     })
     .absolute()
-    .inset(-PAD);
+    .dyn_style(move |s| s.inset(-pad.get()));
 
     let mut glass = div()
         .absolute()
