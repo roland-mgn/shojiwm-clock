@@ -1,100 +1,70 @@
-//! The edges that the cards scroll out at: their light scatters a little, more the closer they get,
-//! and it gets darker, under a fine grain.
+//! The edges that the cards scroll out at: they melt into the window there. Nothing is laid over them,
+//! as the ground is see-through and whatever is on it shows as a band.
 
 use crate::material::mix;
-use crate::metrics::TOOLBAR;
 use crate::ui::Ui;
 use anti_webui::prelude::*;
 
-/// How far an edge reaches in past the controls at the top, or past the bar at the bottom of a
+/// How far the top edge and the one at the bottom reach in, and how far past the bar at the bottom of a
 /// narrow window.
-const PAST: f32 = 8.0;
-const TOP: f32 = TOOLBAR + PAST;
-/// The one at the bottom where there is no bar.
-const BOTTOM: f32 = 36.0;
-/// The blur at the edge itself.
-const SIGMA: f32 = 7.0;
-/// How dark it gets at the edge, in the light theme and in the dark one.
-const SHADE: (f32, f32) = (0.2, 0.55);
-/// How strong the grain is there, times that of the frosted glass: in the light theme and in the
-/// dark one, as in that.
-const GRAIN: (f32, f32) = (0.3, 0.24);
+const REACH: f32 = 96.0;
+const PAST: f32 = 44.0;
 /// How far there is to scroll until an edge is all there. At the end of the list it is gone.
 const COMES: f32 = 28.0;
 
-#[derive(ShaderParams, Clone, Copy)]
-struct Params {
-    shade: [f32; 4],
-    sigma: f32,
-    grain: f32,
-    much: f32,
-    up: f32,
+/// See `melt.wgsl`.
+#[derive(ShaderParams, Clone, Copy, Debug, PartialEq)]
+pub struct Melt {
+    pub ends: [f32; 4],
+    pub much: [f32; 2],
 }
 
-static SIDEWAYS: Shader<Params> = Shader::new(
-    "scatter sideways",
+static MELT: Shader<Melt> = Shader::new(
+    "melt",
     concat!(
-        include_str!("shaders/scatter.wgsl"),
-        "fn paint(f: Frag) -> vec4<f32> { return sideways(f); }"
-    ),
-);
-static SCATTER: Shader<Params> = Shader::new(
-    "scatter",
-    concat!(
-        include_str!("shaders/scatter.wgsl"),
-        "fn paint(f: Frag) -> vec4<f32> { return finish(f); }"
+        include_str!("shaders/melt.wgsl"),
+        "fn paint(f: Frag) -> vec4<f32> {
+            return read0(f.px) * melt(f.px.y / aw_box.scale, params.ends, params.much);
+        }"
     ),
 );
 
 pub fn preload() {
-    SIDEWAYS.preload();
-    SCATTER.preload();
+    MELT.preload();
 }
 
-/// One edge, where `hidden` is how much of what scrolls is out of view behind it.
-fn edge(ui: Ui, bottom: bool, hidden: impl Fn() -> f32 + 'static) -> Div {
-    let much = memo(move || (hidden() / COMES).clamp(0.0, 1.0));
+impl Melt {
+    /// That of a list `tall` high in all and `scrolled` down this far, which starts at `from` in the
+    /// window and goes to the bottom of it.
+    pub fn of(ui: Ui, scrolled: f32, tall: f32, from: f32) -> Self {
+        let (h, low) = (ui.main().1, ui.low.get().clamp(0.0, 1.0));
+        let there = |hidden: f32| (hidden / COMES).clamp(0.0, 1.0);
+        Self {
+            // Under the ring there is less room for it than under the controls.
+            ends: [from, if from > 0.0 { PAST } else { REACH }, h, mix(REACH, ui.floor() + PAST, low)],
+            much: [there(scrolled), there(tall - h - scrolled)],
+        }
+    }
+}
+
+/// A list with its edges, in a box as big as the window. The filter is on that and not on the list:
+/// AntiWebUI keeps what it drew of a filter and of what scrolls by the element, and mixes the two up
+/// where they are the same one.
+pub fn melting(list: Div, melt: impl Fn() -> Melt + 'static) -> Div {
     div()
         .absolute()
-        .left(0.0)
-        .right(0.0)
-        .pointer_events_none()
-        .dyn_style(move |s| if much.get() > 0.0 { s } else { s.hidden() })
-        .fill(move || {
-            let dark = ui.pal.get().dark;
-            let params = Params {
-                shade: [0.0, 0.0, 0.0, mix(SHADE.0, SHADE.1, dark)],
-                sigma: SIGMA,
-                grain: ui.mats.get().frosted.grain / 100.0 * mix(GRAIN.0, GRAIN.1, dark),
-                much: much.get(),
-                up: if bottom { 1.0 } else { 0.0 },
-            };
-            // The furthest that is read, though little comes from past the edge's own box: it hardly
-            // spreads where it ends.
-            let reach = SIGMA * 3.0 + 1.0;
-            let sideways = Image::backdrop().through(&SIDEWAYS, params).reach(reach);
-            SCATTER.params(params).inputs([sideways]).reach(reach)
+        .inset(0.0)
+        .filter(move || {
+            // With nothing out of view it would change nothing, but be made again for all of the window
+            // with every change in the list.
+            let melt = melt();
+            (melt.much != [0.0; 2]).then(|| Image::content().through(&MELT, melt))
         })
-}
-
-/// Both edges of a list that is `tall` high in all and `scrolled` down this far.
-pub fn edges(ui: Ui, scrolled: Signal<f32>, tall: Memo<f32>) -> [Div; 2] {
-    let above = move || scrolled.get();
-    let below = move || tall.get() - ui.main().1 - scrolled.get();
-    [
-        edge(ui, false, above).top(0.0).h(TOP),
-        edge(ui, true, below)
-            .bottom(0.0)
-            .dyn_style(move |s| {
-                let low = ui.low.get().clamp(0.0, 1.0);
-                s.h(mix(BOTTOM, ui.floor() + PAST, low))
-            }),
-    ]
+        .child(list)
 }
 
 #[cfg(test)]
 #[test]
-fn the_shaders_are_valid() {
-    anti_webui::wgpu::check_shader(&SIDEWAYS).unwrap();
-    anti_webui::wgpu::check_shader(&SCATTER).unwrap();
+fn the_shader_is_valid() {
+    anti_webui::wgpu::check_shader(&MELT).unwrap();
 }

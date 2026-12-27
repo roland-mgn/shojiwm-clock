@@ -1,12 +1,12 @@
 //! The timers: flat cards, each with the soft dial of a kitchen timer, which clicks back to zero. In the
 //! first one a time is set. How they count is in `timers.rs`.
 
-use crate::bar;
-use crate::cards::{ABOVE, Grid, fit, margin, name_text, undoing};
+use crate::bar::{EDIT, Edits, FIRST, HEIGHT, STRIP, TOP, edit_buttons, edit_drops, layout};
+use crate::cards::{ABOVE, Grid, MARK, fit, margin, mark, name_text, undoing};
 use crate::controls::{Drops, Pair, Tint, drop_out, icon, press, ringed, split_button, swell, water};
-use crate::edges::edges;
-use crate::material::{hex, mix, step};
-use crate::metrics::{CONTROL, INSET};
+use crate::edges::{Melt, melting};
+use crate::material::{Flow, hex, mix, step};
+use crate::metrics::{GAP, INSET};
 use crate::rail::move_window;
 use crate::stopwatch::numbers;
 use crate::theme::colour;
@@ -92,8 +92,7 @@ pub struct Timers {
     wound: Signal<(u64, i64)>,
     wheels: [Wheel; 3],
     scrolled: Signal<f32>,
-    editing: Signal<bool>,
-    split: Animated<f32>,
+    picked: Signal<Vec<u64>>,
     /// What there was before some were deleted, until it can no longer be brought back.
     removed: Signal<Option<Vec<Timer>>>,
     /// The timer whose colour is being picked.
@@ -115,8 +114,7 @@ impl Timers {
                 Wheel::new("seconds", "s", 60, 0),
             ],
             scrolled: signal(0.0),
-            editing: signal(false),
-            split: animated(0.0),
+            picked: signal(Vec::new()),
             removed: signal(None),
             picking: signal(None),
             presets: signal(timers::presets()),
@@ -162,34 +160,33 @@ impl Timers {
         self.keep();
     }
 
-    fn remove(&self, id: u64) {
+    fn remove(&self, ids: &[u64]) {
         let now = self.list.get_untracked();
         // Several in a row come back together.
-        let mut before = self.removed.get_untracked().unwrap_or_else(|| now.clone());
-        for t in &now {
-            match before.iter_mut().find(|b| b.id == t.id) {
-                Some(b) => *b = t.clone(),
-                None => before.insert(0, t.clone()),
-            }
-        }
-        self.list.update(|l| l.retain(|t| t.id != id));
+        let before = self.removed.get_untracked().unwrap_or_else(|| now.clone());
+        let before = brought_back(before, now);
+        batch(|| {
+            self.list.update(|l| l.retain(|t| !ids.contains(&t.id)));
+            self.picked.set(Vec::new());
+            self.removed.set(Some(before));
+        });
         self.keep();
-        self.removed.set(Some(before));
-        if now.len() == 1 {
-            self.edit(false);
-        }
+    }
+
+    fn pick(&self, id: u64) {
+        self.picked.update(|l| match l.iter().position(|p| *p == id) {
+            Some(n) => {
+                l.remove(n);
+            }
+            None => l.push(id),
+        });
     }
 
     fn undo(&self, ui: Ui) {
-        let Some(mut before) = self.removed.get_untracked() else {
+        let Some(before) = self.removed.get_untracked() else {
             return;
         };
-        for t in self.list.get_untracked() {
-            match before.iter_mut().find(|b| b.id == t.id) {
-                Some(b) => *b = t,
-                None => before.insert(0, t),
-            }
-        }
+        let before = brought_back(before, self.list.get_untracked());
         batch(|| {
             self.list.set(before);
             self.removed.set(None);
@@ -198,24 +195,11 @@ impl Timers {
         self.keep();
     }
 
-    fn edit(&self, on: bool) {
-        self.editing.set_if_changed(on);
-        self.split.to(
-            if on { 1.0 } else { 0.0 },
-            Transition::ms(220).cubic_bezier(0.3, 0.0, 0.1, 1.0),
-        );
-    }
-
     /// Escape: ends what is open. Whether something was.
     pub fn escape(&self) -> bool {
-        if self.picking.get_untracked().is_some() {
-            self.picking.set(None);
-        } else if self.editing.get_untracked() {
-            self.edit(false);
-        } else {
-            return false;
-        }
-        true
+        let picks = self.picking.get_untracked().is_some();
+        self.picking.set_if_changed(None);
+        picks
     }
 }
 
@@ -256,9 +240,15 @@ pub fn follow_it(ui: Ui) {
         ui.section.get();
         untrack(|| {
             t.picking.set(None);
-            t.edit(false);
             beat(ui);
         });
+    });
+    effect(move || {
+        if ui.editing.get() {
+            t.picking.set(None);
+        } else {
+            t.picked.set(Vec::new());
+        }
     });
     // After the computer slept the wait for the next one is too long.
     effect(move || {
@@ -312,6 +302,18 @@ impl Places {
             w: mix(g.width, (self.room - 2.0 * margin).max(120.0), t),
             h: mix(g.height, high, t),
         }
+    }
+
+    /// Which of so many timers belongs where a card is held.
+    fn place(&self, (x, y): (f32, f32), count: usize) -> usize {
+        let y = y - ABOVE;
+        let n = if self.low > 0.5 {
+            ((y + LOW * 0.5 - LOW_FIRST - LOW_GAP) / (LOW + LOW_GAP)).max(0.0) as usize
+        } else {
+            // The first place is that of the card where a time is set.
+            self.grid.place((x, y), count + 1).saturating_sub(1)
+        };
+        n.min(count.saturating_sub(1))
     }
 
     /// How high this many cards are together.
@@ -381,6 +383,7 @@ static CARD: Shader<Params> = Shader::new("timer", include_str!("shaders/timer.w
 
 pub fn preload() {
     CARD.preload();
+    POUR.preload();
 }
 
 /// The empty part of a ring, in the light theme and in the dark one.
@@ -448,10 +451,20 @@ fn card(ui: Ui, first: Timer, places: Memo<Places>) -> Div {
     let from = untrack(|| if started() { places.get().at(0) } else { slot() });
     let at = animated((from.x, from.y));
     let seen_at = Cell::new(untrack(|| places.get()));
+    let held = signal(false);
+    let lift = follow(
+        move || if held.get() { 1.0 } else { 0.0 },
+        Flow::of(ui.mats.get_untracked().flat.flow).held(),
+    );
+    let picked = memo(move || all.picked.with(|p| p.contains(&id)));
+    let lighter = follow(
+        move || if picked.get() || held.get() { 1.0 } else { 0.0 },
+        Transition::ms(140).ease_out(),
+    );
     effect(move || {
         let p = places.get();
         let resized = seen_at.replace(p) != p;
-        if index.get().is_none() {
+        if index.get().is_none() || held.get() {
             return;
         }
         let to = slot();
@@ -509,10 +522,12 @@ fn card(ui: Ui, first: Timer, places: Memo<Places>) -> Div {
     let words = move |c: Color| c.mix(two(ui, ON), step(0.25, 0.6, spread.get()));
 
     let picking = memo(move || all.picking.get() == Some(id));
-    let open = follow(
-        move || if picking.get() { 1.0 } else { 0.0 },
-        Transition::ms(320).cubic_bezier(0.3, 0.0, 0.2, 1.0),
-    );
+    let open = animated(0.0_f32);
+    effect(move || {
+        let on = picking.get();
+        let ms = if on { POURS } else { POURS / BACK };
+        open.to(if on { 1.0 } else { 0.0 }, Transition::ms(ms as u64).linear());
+    });
     // In a low card the colours take the place of all but the dial.
     let clear = move || 1.0 - low() * step(0.0, 0.4, open.get());
 
@@ -521,7 +536,7 @@ fn card(ui: Ui, first: Timer, places: Memo<Places>) -> Div {
         CARD.params(Params {
             dial: [d.x, d.y, d.groove.0, d.groove.1],
             run: [turn().clamp(0.0, 1.0) * TAU, bright.get(), spread.get() * w.hypot(h), 0.0],
-            base: flat(p.card),
+            base: flat(p.card.mix(p.raised, lighter.get())),
             track: flat(two(ui, TRACK)),
             hue: flat(mine.get()),
         })
@@ -582,6 +597,7 @@ fn card(ui: Ui, first: Timer, places: Memo<Places>) -> Div {
         })
         .child(text(move || fit(&timer.with(Timer::named), name_room(), &name_text(NAME))))
         .access(move |a| a.role(Role::Button).label(format!("Rename {}", timer.with(Timer::named))))
+        .disabled(move || ui.editing.get())
         .on_pointer_down(|e| e.stop_propagation())
         .on_click(move |_| naming.set(true));
     let field = show(
@@ -666,27 +682,85 @@ fn card(ui: Ui, first: Timer, places: Memo<Places>) -> Div {
             .opacity(if naming.get() { 0.0 } else { (1.0 - t / 0.45).max(0.0) })
     });
 
+    let from = Cell::new((0.0, 0.0));
+    let ring = signal(false);
     div()
         .absolute()
         .overflow_hidden()
+        .on_focus_visible(move |v| ring.set(v))
         .dyn_style(move |s| {
-            let ((x, y), (w, h)) = (at.get(), size.get());
-            s.left(x).top(y).w(w).h(h).rounded(ui.mats.get().flat.radius())
+            let ((x, y), (w, h), t) = (at.get(), size.get(), lift.get());
+            let s = s.left(x).top(y).w(w).h(h).rounded(ui.mats.get().flat.radius());
+            let s = if ui.editing.get() { s.cursor(CursorIcon::Pointer) } else { s };
+            let s = if ring.get() { ringed(s, ui) } else { s };
+            if !held.get() && t <= 0.01 {
+                return s;
+            }
+            // As a city that is held. It goes over the first card too.
+            s.scale(1.0 + 0.025 * t).z_index(2).shadows(vec![BoxShadow {
+                offset_x: 0.0,
+                offset_y: 14.0 * t,
+                blur: 34.0 * t,
+                spread: 0.0,
+                color: Color::BLACK.with_alpha(0.3 * t),
+                inset: false,
+            }])
         })
         .fill(paint)
+        .on_pointer_down(|e| e.stop_propagation())
+        .on_click(move |_| {
+            if ui.editing.get_untracked() {
+                all.pick(id);
+            }
+        })
+        .on_grab(move |e| match e.phase {
+            GrabPhase::Start => {
+                from.set(at.get_untracked());
+                held.set(true);
+            }
+            GrabPhase::Move => {
+                let (x, y) = from.get();
+                let to = (x + e.total.x, y + e.total.y);
+                at.spring_to(to, Flow::of(ui.mats.get_untracked().flat.flow).held());
+                let n = untrack(|| places.get()).place(to, all.list.with_untracked(Vec::len));
+                if let Some(now) = untrack(|| index.get()).filter(|now| *now != n) {
+                    all.list.update(|l| {
+                        let t = l.remove(now);
+                        l.insert(n, t);
+                    });
+                }
+            }
+            GrabPhase::End | GrabPhase::Cancel => {
+                held.set(false);
+                all.keep();
+            }
+        })
         .child(knob(ui, id, timer, left, dial))
         .child(scale(timer, dial, move || words(ui.pal.get().muted), move || 1.0 - step(0.0, 0.5, open.get())))
         .child(number)
         .child(name)
         .child(field)
         .child(note)
-        .child(buttons(ui, id, timer, size, places, clear))
-        .child(colours(ui, id, timer, size, dial, places, (mine, open), words))
-        .child(away(ui, id, timer, size, places))
+        .child(buttons(ui, id, timer, size, places, clear).disabled(move || ui.editing.get()))
+        .child(colours(ui, id, timer, size, places, (mine, open), words))
+        .child(mark(
+            ui,
+            picked,
+            move || {
+                let (h, low) = (size.get().1, low());
+                (mix(12.0, (h - MARK) * 0.5, low), mix(12.0, 18.0, low))
+            },
+            move || {
+                let p = ui.pal.get();
+                (words(p.ink), words(p.accent), if spread.get() > 0.5 { mine.get() } else { p.ground })
+            },
+        ))
         .access(move |a| {
             let t = timer.get();
-            a.role(Role::Group).label(format!("{}, {} left", t.named(), says(left.get())))
+            let a = a.label(format!("{}, {} left", t.named(), says(left.get())));
+            if ui.editing.get() { a.role(Role::Checkbox).checked(picked.get()) } else { a.role(Role::Group) }
         })
+        .focusable()
 }
 
 /// What a dial is turned with: by its edge like that of a kitchen timer, or with the arrow keys.
@@ -712,6 +786,7 @@ fn knob(ui: Ui, id: u64, timer: Memo<Timer>, left: Memo<i64>, dial: Memo<Dial>) 
                 .value(left.get() as f64, 0.0, timer.with(|t| t.turn) as f64)
                 .value_text(says(left.get()))
         })
+        .disabled(move || ui.editing.get())
         .on_pointer_down(|e| e.stop_propagation())
         .grab_threshold(0.0)
         .on_grab(move |e| {
@@ -820,8 +895,8 @@ fn buttons(
         ui,
         move || {
             let ((w, h), low) = (size.get(), places.get().low);
-            // A low card has no room for them beside the cross.
-            pair(w, h, low, clear() * (1.0 - low * all.split.get()))
+            // A low card has no room for them beside the mark.
+            pair(w, h, low, clear() * (1.0 - low * ui.split.get().clamp(0.0, 1.0)))
         },
         apart,
         (
@@ -849,85 +924,141 @@ fn buttons(
     )
 }
 
-/// The dot in the colour of a timer, and those to pick another one: around the dial in place of its
-/// numbers, or in a row in a low card.
+/// The colours come out of the dot and out of each other: so long after the one before, each takes this
+/// long, and all together. Back they go `BACK` times as fast.
+const AFTER: f32 = 40.0;
+const FALLS: f32 = 200.0;
+const POURS: f32 = AFTER * COLOURS.len() as f32 + FALLS;
+const BACK: f32 = 1.3;
+/// The dot and all the colours.
+const POURED: usize = COLOURS.len() + 1;
+
+/// The dot in a card, and where the colours end up: in a line down from it, or in a row where the card
+/// is low. How far those are apart is what can be pressed of them.
+fn line_of(w: f32, h: f32, low: bool) -> ([(f32, f32); POURED], f32) {
+    if low {
+        let apart = ((w - 108.0 - 22.0) / (COLOURS.len() - 1) as f32).min(36.0);
+        let mut all = [(96.0, h * 0.5 + 15.0); POURED];
+        (1..POURED).for_each(|n| all[n] = (108.0 + (n - 1) as f32 * apart, h * 0.5));
+        return (all, apart);
+    }
+    // Down to the buttons, with room for the ring around the one that is picked.
+    let room = h - UNDER - 36.0 - PICK * 0.5 - 4.0 - 22.0;
+    let apart = (room / COLOURS.len() as f32).min(TOUCH);
+    (std::array::from_fn(|n| (w - 22.0, 22.0 + n as f32 * apart)), apart)
+}
+
+/// Where they are `open` of the way out, and how big, 0 to 1.
+fn poured(line: &[(f32, f32); POURED], open: f32) -> [(f32, f32, f32); POURED] {
+    let mut all = [(line[0].0, line[0].1, 1.0); POURED];
+    for n in 1..POURED {
+        let t = ((open * POURS - n as f32 * AFTER) / FALLS).clamp(0.0, 1.0);
+        let out = Easing::CubicBezier(0.35, 0.0, 0.2, 1.0).apply(t);
+        let (x, y, _) = all[n - 1];
+        all[n] = (
+            x + (line[n].0 - line[n - 1].0) * out,
+            y + (line[n].1 - line[n - 1].1) * out,
+            step(0.0, 0.6, t),
+        );
+    }
+    all
+}
+
+#[derive(ShaderParams, Clone, Copy, PartialEq)]
+struct Pour {
+    /// The middle of each drop, how big it is, and how far it reaches for the one that it came out of.
+    drops: [[f32; 4]; POURED],
+    inks: [[f32; 4]; POURED],
+}
+
+static POUR: Shader<Pour> = Shader::new("pour", include_str!("shaders/pick.wgsl"));
+
+/// The dot in the colour of a timer, and those to pick another one, which pour out of it.
 #[allow(clippy::too_many_arguments)]
 fn colours(
     ui: Ui,
     id: u64,
     timer: Memo<Timer>,
     size: Memo<(f32, f32)>,
-    dial: Memo<Dial>,
     places: Memo<Places>,
     (mine, open): (Animated<Color>, Animated<f32>),
     words: impl Fn(Color) -> Color + Copy + 'static,
 ) -> Div {
     let all = ui.timers;
-    let low = move || places.get().low;
-    let i = Interaction::new();
-    let bigger = follow(move || if i.hovered() { 1.0 } else { 0.0 }, Transition::ms(120).ease_out());
-    let dot = press(ui, div().interaction(i))
-        .absolute()
-        .size(TOUCH)
-        .rounded(TOUCH * 0.5)
-        .flex()
-        .items_center()
-        .justify_center()
-        .dyn_style(move |s| {
-            let ((w, _), d) = (size.get(), dial.get());
-            let (x, y) = if low() > 0.45 { (96.0, d.y + 15.0) } else { (w - 22.0, 22.0) };
-            // In a tall card the cross takes its place.
-            let there = if low() > 0.45 { 1.0 } else { 1.0 - step(0.0, 0.6, all.split.get()) };
-            let there = there * (1.0 - low() * step(0.0, 0.4, open.get()));
-            let s = s.left(x - TOUCH * 0.5).top(y - TOUCH * 0.5);
-            if there <= 0.0 { s.hidden() } else { s.opacity(there) }
+    let low = memo(move || places.get().low > 0.45);
+    let line = memo(move || {
+        let (w, h) = size.get();
+        line_of(w, h, low.get())
+    });
+    let at = memo(move || poured(&line.get().0, open.get()));
+    let hands: [Interaction; POURED] = std::array::from_fn(|_| Interaction::new());
+    let bigger = hands.map(|i| {
+        follow(move || if i.hovered() { 1.0 } else { 0.0 }, Transition::ms(120).ease_out())
+    });
+    // The mark of a picked card takes the place of the dot in a tall one. In a low one the colours do.
+    let there = move || {
+        if low.get() { 1.0 - step(0.0, 0.4, open.get()) } else { 1.0 - step(0.0, 0.6, ui.split.get()) }
+    };
+    let drops = shader(move || {
+        let (at, apart) = (at.get(), line.get().1);
+        POUR.params(Pour {
+            drops: std::array::from_fn(|n| {
+                let (x, y, much) = at[n];
+                if n == 0 {
+                    return [x, y, (DOT * 0.5 + bigger[0].get() * 1.5) * there(), 0.0];
+                }
+                let far = (x - at[n - 1].0).hypot(y - at[n - 1].1);
+                // It holds on to the one before until it is nearly there.
+                let neck = 12.0 * (1.0 - step(apart * 0.7, apart * 0.98, far));
+                [x, y, (PICK * 0.5 + bigger[n].get()) * much, neck]
+            }),
+            // On a card that is over the dot is written on its colour. The others show what they are.
+            inks: std::array::from_fn(|n| flat(if n == 0 { words(mine.get()) } else { hue(ui, n - 1) })),
         })
-        .child(div().dyn_style(move |s| {
-            let r = DOT * 0.5 + bigger.get() * 1.5;
-            s.size(2.0 * r).rounded(r).bg(words(mine.get()))
-        }))
+    })
+    .absolute()
+    .inset(0.0)
+    .pointer_events_none();
+    let touch = move |n: usize| {
+        press(ui, div().interaction(hands[n]))
+            .absolute()
+            .rounded(TOUCH * 0.5)
+            .flex()
+            .items_center()
+            .justify_center()
+            .pointer_events_auto()
+            .dyn_style(move |s| {
+                let ((x, y, _), apart) = (at.get()[n], line.get().1.min(TOUCH));
+                let (w, h) = match (n, low.get()) {
+                    (0, _) => (TOUCH, TOUCH),
+                    (_, true) => (apart, TOUCH),
+                    _ => (TOUCH, apart),
+                };
+                s.left(x - w * 0.5).top(y - h * 0.5).w(w).h(h)
+            })
+            .on_pointer_down(|e| e.stop_propagation())
+    };
+    let dot = touch(0)
+        .dyn_style(move |s| if there() <= 0.0 { s.hidden() } else { s })
+        .disabled(move || ui.editing.get())
         .access(move |a| {
             a.role(Role::Button)
                 .label(format!("Colour: {}", COLOURS[timer.with(|t| t.colour)].0))
                 .expanded(open.get() > 0.5)
         })
-        .on_pointer_down(|e| e.stop_propagation())
         .on_click(move |_| {
             let on = all.picking.get_untracked() != Some(id);
             all.picking.set(on.then_some(id));
         });
     let one = move |n: usize| {
-        let i = Interaction::new();
-        let bigger =
-            follow(move || if i.hovered() { 1.0 } else { 0.0 }, Transition::ms(120).ease_out());
         let picked = memo(move || timer.with(|t| t.colour) == n);
-        press(ui, div().interaction(i))
-            .absolute()
-            .size(TOUCH)
-            .rounded(TOUCH * 0.5)
-            .flex()
-            .items_center()
-            .justify_center()
-            .dyn_style(move |s| {
-                let ((w, _), d) = (size.get(), dial.get());
-                // They come one after the other, clockwise.
-                let late = n as f32 / COLOURS.len() as f32 * 0.55;
-                let there = step(late, late + 0.45, open.get());
-                let turn = n as f32 / COLOURS.len() as f32;
-                let (x, y) = if low() > 0.45 {
-                    let apart = ((w - 108.0 - 22.0) / (COLOURS.len() - 1) as f32).min(36.0);
-                    (108.0 + n as f32 * apart, d.y)
-                } else {
-                    d.number(turn)
-                };
-                let s = s.left(x - TOUCH * 0.5).top(y - TOUCH * 0.5);
-                if there <= 0.0 { s.hidden() } else { s.scale(there) }
-            })
-            .child(div().dyn_style(move |s| {
-                let r = PICK * 0.5 + bigger.get();
-                let s = s.size(2.0 * r).rounded(r).bg(words(hue(ui, n)));
+        touch(n + 1)
+            .dyn_style(move |s| if at.get()[n + 1].2 <= 0.0 { s.hidden() } else { s })
+            .child(div().flex_none().dyn_style(move |s| {
+                let (r, much) = (PICK * 0.5 + bigger[n + 1].get(), at.get()[n + 1].2);
+                let s = s.size(2.0 * r).rounded(r);
                 if picked.get() {
-                    s.outline(2.0_f32).outline_offset(2.0_f32).outline_color(words(ui.pal.get().ink))
+                    s.outline(1.5_f32).outline_offset(1.0_f32).outline_color(words(ui.pal.get().ink).with_alpha(much))
                 } else {
                     s
                 }
@@ -937,50 +1068,14 @@ fn colours(
                 a.role(Role::Radio).label(name).checked(picked.get())
             })
             .disabled(move || all.picking.get() != Some(id))
-            .on_pointer_down(|e| e.stop_propagation())
             .on_click(move |_| {
                 all.change(ui, id, |t, _| t.colour = n);
                 all.picking.set(None);
             })
     };
-    (0..COLOURS.len()).fold(div().absolute().inset(0.0).pointer_events_none(), |all, n| {
-        all.child(one(n).pointer_events_auto())
-    })
-    .child(dot.pointer_events_auto())
-}
-
-/// The cross that deletes a timer, while they are edited.
-fn away(
-    ui: Ui,
-    id: u64,
-    timer: Memo<Timer>,
-    size: Memo<(f32, f32)>,
-    places: Memo<Places>,
-) -> Div {
-    let all = ui.timers;
-    press(ui, div())
-        .absolute()
-        .size(TOUCH)
-        .rounded(TOUCH * 0.5)
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(icon(icons::CLOSE, 18.0))
-        .dyn_style(move |s| {
-            let ((w, h), low, t) = (size.get(), places.get().low, all.split.get());
-            let there = step(0.3, 1.0, t);
-            let p = ui.pal.get();
-            let s = s
-                .left(mix(w - 24.0, w - 28.0, low) - TOUCH * 0.5)
-                .top(mix(24.0, h * 0.5, low) - TOUCH * 0.5)
-                .bg(p.accent)
-                .text_color(p.ground);
-            if there <= 0.0 { s.hidden() } else { s.opacity(there).scale(0.6 + 0.4 * there) }
-        })
-        .access(move |a| a.role(Role::Button).label(format!("Delete {}", timer.with(Timer::named))))
-        .disabled(move || !all.editing.get())
-        .on_pointer_down(|e| e.stop_propagation())
-        .on_click(move |_| all.remove(id))
+    (0..COLOURS.len())
+        .fold(div().absolute().inset(0.0).pointer_events_none().child(drops), |all, n| all.child(one(n)))
+        .child(dot)
 }
 
 /// Does something when it is pressed, and again and again while it is held.
@@ -1309,8 +1404,7 @@ fn list(ui: Ui) -> Div {
                 )
                 .child(blank(ui, places)),
         );
-    let [top, bottom] = edges(ui, all.scrolled, tall);
-    div().absolute().inset(0.0).child(list).child(top).child(bottom)
+    melting(list, move || Melt::of(ui, all.scrolled.get(), tall.get(), 0.0))
 }
 
 /// The section.
@@ -1325,56 +1419,81 @@ pub fn panel(ui: Ui) -> Div {
         .child(list(ui))
 }
 
-/// The box of its glass, with room for the shadow.
-const EDIT: f32 = bar::EDIT + INSET + 30.0;
-
-/// Edit, where it is over the cities too.
+/// Edit, and what drops out of it, as over the cities.
 pub fn edit(ui: Ui) -> Show {
-    let all = ui.timers;
     show(
         move || ui.section.get() == Section::Timer,
         move || {
-            let at = move || (ui.main().0 - INSET - bar::EDIT, bar::EDIT);
-            let i = Interaction::new();
-            let swells = swell(ui, i);
-            // Without timers there is nothing to edit.
-            let there = follow(
-                move || if all.list.with(Vec::is_empty) { 0.0 } else { 1.0 },
-                Transition::ms(180).ease_in_out(),
-            );
+            let all = ui.timers;
+            // There is nothing else in the bar, so all up to the window buttons is free for them.
+            let at = memo(move || {
+                layout(ui.main().0, FIRST - 2.0 * (HEIGHT + GAP), ui.apart.get(), 0.0, 0.0)
+            });
+            let hands: [Interaction; 3] = std::array::from_fn(|_| Interaction::new());
+            let swells = hands.map(|i| swell(ui, i));
+            // All that glass covers is drawn again with any change in it, so it only gets wide for what
+            // drops out of Edit.
+            let left = memo(move || {
+                if ui.apart.get() > 0.0 { 0.0 } else { (ui.main().0 - INSET - EDIT - 30.0).max(0.0) }
+            });
             let glass = water(ui, move || {
-                let ((x, w), by, much) = (at(), swells.get(), there.get());
-                let half = CONTROL * 0.5;
-                let piece = [x - ui.main().0 + EDIT + w * 0.5, INSET + half, (w * 0.5 + by) * much, (half + by) * much];
-                Drops::one(piece, ui.pal.get().dark)
+                let mut drops = Drops {
+                    line: TOP + HEIGHT * 0.5,
+                    inks: [ui.pal.get().dark; 6],
+                    ..Drops::default()
+                };
+                edit_drops(ui, &at.get(), swells, 1.0, &mut drops);
+                for piece in &mut drops.pieces {
+                    piece[0] -= left.get();
+                }
+                drops
             })
             .absolute()
-            .right(0.0)
             .top(0.0)
-            .w(EDIT)
-            .h(bar::STRIP);
-            let button = bar::control(ui, i, move || ui.pal.get().dark, at)
-                .child(bar::middle().child("Edit").dyn_style(move |s| {
-                    s.opacity(1.0 - step(0.0, 0.35, all.split.get()))
-                }))
-                .child(bar::middle().child("End").dyn_style(move |s| {
-                    s.opacity(step(0.35, 0.8, all.split.get()))
-                }))
-                .dyn_style(move |s| if there.get() < 0.05 { s.hidden() } else { s.opacity(there.get()) })
-                .disabled(move || all.list.with(Vec::is_empty))
-                .access(move |a| {
-                    let on = all.editing.get();
-                    a.role(Role::Button).label(if on { "End editing" } else { "Edit the timers" })
-                })
-                .on_click(move |_| all.edit(!all.editing.get_untracked()));
+            .right(0.0)
+            .h(STRIP)
+            .dyn_style(move |s| s.left(left.get()));
+            let dark = follow(move || ui.pal.get().dark, Transition::ms(1));
+            let edits = Edits {
+                empty: memo(move || all.list.with(Vec::is_empty)),
+                picked: memo(move || all.picked.with(Vec::len)),
+                all_picked: memo(move || {
+                    all.list.with(|l| !l.is_empty() && l.len() == all.picked.with(Vec::len))
+                }),
+                pick_all: |ui| {
+                    let all = ui.timers;
+                    let ids: Vec<u64> =
+                        all.list.with_untracked(|l| l.iter().map(|t| t.id).collect());
+                    let every = all.picked.with_untracked(|p| p.len() == ids.len());
+                    all.picked.set(if every { Vec::new() } else { ids });
+                },
+                delete: |ui| {
+                    let all = ui.timers;
+                    all.remove(&all.picked.get_untracked());
+                    if all.list.with_untracked(Vec::is_empty) {
+                        ui.edit(false);
+                    }
+                },
+            };
             div()
                 .absolute()
                 .inset(0.0)
                 .pointer_events_none()
                 .child(glass)
-                .child(press(ui, button).pointer_events_auto())
+                .children(edit_buttons(ui, edits, hands, [dark; 3], at, animated(0.0)))
         },
     )
+}
+
+/// The timers in the order they had before some were removed, each as it is now. New ones are first.
+fn brought_back(mut before: Vec<Timer>, now: Vec<Timer>) -> Vec<Timer> {
+    for t in now {
+        match before.iter_mut().find(|b| b.id == t.id) {
+            Some(b) => *b = t,
+            None => before.insert(0, t),
+        }
+    }
+    before
 }
 
 /// Brings back what was just deleted.
@@ -1405,6 +1524,54 @@ mod tests {
     #[test]
     fn the_shader_is_valid() {
         anti_webui::wgpu::check_shader(&CARD).unwrap();
+        anti_webui::wgpu::check_shader(&POUR).unwrap();
+    }
+
+    #[test]
+    fn several_removed_come_back_in_their_order() {
+        let all = [3, 2, 1, 4].map(|id| Timer::new(id, 600, 0)).to_vec();
+        let ids = |l: &[Timer]| l.iter().map(|t| t.id).collect::<Vec<_>>();
+        let mut left: Vec<Timer> = all.iter().filter(|t| t.id == 2 || t.id == 4).cloned().collect();
+        left[1].length = 700;
+        left.insert(0, Timer::new(5, 600, 0));
+        let back = brought_back(all, left);
+        assert_eq!(ids(&back), [5, 3, 2, 1, 4]);
+        assert_eq!(back[4].length, 700);
+    }
+
+    #[test]
+    fn a_held_card_belongs_where_it_is() {
+        for room in [320, 375, 420, 600, 640, 760, 900, 1120, 1700] {
+            let all = places(room as f32);
+            for n in 0..8 {
+                let p = all.at(n + 1);
+                assert_eq!(all.place((p.x, p.y), 8), n, "{room}");
+                assert_eq!(all.place((p.x, p.y - 20.0), 8), n, "{room}");
+            }
+            let first = all.at(0);
+            assert_eq!(all.place((first.x, first.y), 8), 0);
+            assert_eq!(all.place((9000.0, 9000.0), 8), 7);
+        }
+    }
+
+    #[test]
+    fn the_colours_stay_in_the_card_and_off_the_buttons() {
+        for room in [320, 375, 420, 600, 640, 700, 760, 900, 1120, 1700] {
+            let all = places(room as f32);
+            let (p, low) = (all.at(1), all.low > 0.0);
+            let (line, apart) = line_of(p.w, p.h, low);
+            assert!(apart >= PICK, "{room} {apart}");
+            // All are out at the end, and none before.
+            for (a, b) in poured(&line, 1.0).iter().zip(line) {
+                assert!((a.0 - b.0).abs() < 0.1 && (a.1 - b.1).abs() < 0.1 && a.2 == 1.0);
+            }
+            assert!(poured(&line, 0.0)[1..].iter().all(|d| d.2 == 0.0));
+            let b = pair(p.w, p.h, all.low, 1.0);
+            for (x, y) in &line[1..] {
+                assert!(x + PICK * 0.5 + 3.0 <= p.w && y + PICK * 0.5 + 3.0 <= p.h, "{room}");
+                assert!(low || y + PICK * 0.5 + 3.0 <= b.y - b.tall * 0.5, "{room} {y} {b:?}");
+            }
+        }
     }
 
     fn places(room: f32) -> Places {

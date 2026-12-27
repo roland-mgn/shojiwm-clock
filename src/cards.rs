@@ -3,10 +3,10 @@
 
 use crate::cities::City;
 use crate::controls::{icon, press, ringed};
-use crate::edges::edges;
+use crate::edges::{Melt, melting};
 use crate::face::face;
 use crate::material::{Flow, mix, step};
-use crate::sky::{self, Place, Sky};
+use crate::sky::{self, Place};
 use crate::theme::on_sky;
 use crate::time::{Reading, read};
 use crate::metrics::{BESIDE_RAIL, CONTROL, TEXT, TOOLBAR};
@@ -28,7 +28,7 @@ const PAD: f32 = 12.0;
 const BESIDE: (f32, f32) = (14.0, 10.0);
 const END: (f32, f32) = (18.0, 14.0);
 /// The size of the mark of a picked card.
-const MARK: f32 = 24.0;
+pub const MARK: f32 = 24.0;
 /// How strong the thin light line along the edge of a card is.
 const EDGE: f32 = 0.1;
 /// Behind white words. The sky is light where they are by day, and with this they can still be read.
@@ -96,7 +96,7 @@ impl Grid {
     }
 
     /// Which place the middle of a card at this corner is over.
-    fn place(&self, (x, y): (f32, f32), count: usize) -> usize {
+    pub fn place(&self, (x, y): (f32, f32), count: usize) -> usize {
         let column = ((x - self.left + self.width * 0.5) / (self.width + self.gap)).floor();
         let row = ((y + self.height * 0.5) / (self.height + self.gap)).floor();
         let column = column.clamp(0.0, (self.columns - 1) as f32) as usize;
@@ -244,7 +244,6 @@ pub fn cards(ui: Ui) -> Div {
                 ),
         );
 
-    let [top, bottom] = edges(ui, ui.scrolled, tall);
     div()
         .absolute()
         .inset(0.0)
@@ -257,36 +256,49 @@ pub fn cards(ui: Ui) -> Div {
                 s
             }
         })
-        .child(list)
-        .child(top)
-        .child(bottom)
-        .child(show(
+        .child(melting(list, move || Melt::of(ui, ui.scrolled.get(), tall.get(), 0.0)))
+        .child(empty(
+            ui,
             move || ui.cities.get().is_empty() && !ui.world.get(),
-            move || {
-                div()
-                    .absolute()
-                    .inset(0.0)
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .justify_center()
-                    .gap(6.0_f32)
-                    .px(24.0_f32)
-                    .dyn_style(move |s| s.pb(ui.floor()))
-                    .pointer_events_none()
-                    .child(
-                        text("No cities yet")
-                            .text_size(22.0_f32)
-                            .font_weight(FontWeight::SEMIBOLD),
-                    )
-                    .child(
-                        text("Search for one above, then press Enter to add it.")
-                            .text_size(TEXT)
-                            .text_align(TextAlign::Center)
-                            .dyn_style(move |s| s.text_color(ui.pal.get().muted)),
-                    )
-            },
+            "No cities yet",
+            "Search for one above, then press Enter to add it.",
         ))
+}
+
+/// What a list says that has nothing in it.
+pub fn empty(
+    ui: Ui,
+    there: impl Fn() -> bool + 'static,
+    what: &'static str,
+    how: &'static str,
+) -> Show {
+    show(
+        there,
+        move || {
+            div()
+                .absolute()
+                .inset(0.0)
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(6.0_f32)
+                .px(24.0_f32)
+                .dyn_style(move |s| s.pb(ui.floor()))
+                .pointer_events_none()
+                .child(
+                    text(what)
+                        .text_size(22.0_f32)
+                        .font_weight(FontWeight::SEMIBOLD),
+                )
+                .child(
+                    text(how)
+                        .text_size(TEXT)
+                        .text_align(TextAlign::Center)
+                        .dyn_style(move |s| s.text_color(ui.pal.get().muted)),
+                )
+        },
+    )
 }
 
 /// The words of a card, for measuring them too.
@@ -580,7 +592,22 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
                     line(note_text(size), at, size).opacity(seen())
                 }),
         )
-        .child(mark(ui, picked, grid, over))
+        .child({
+            // In a tall card it is near the top, and in a low one in the middle.
+            let ink = sky::ink(move || over.get().ink(if ui.low.get() > 0.5 { 0.5 } else { 0.1 }));
+            mark(
+                ui,
+                picked,
+                move || {
+                    let (low, g) = (ui.low.get(), grid.get().low);
+                    (mix(12.0, (g.height - MARK) * 0.5, low), mix(12.0, g.words().1, low))
+                },
+                move || {
+                    let ink = ink.get();
+                    (on_sky(ink), ui.pal.get().accent_on_sky(ink), on_sky(1.0 - ink))
+                },
+            )
+        })
         .access(move |a| {
             let r = reading.get();
             let a = a.label(format!("{}, {}, {}", c.name, r.clock(), r.difference()));
@@ -642,14 +669,18 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
         })
 }
 
-/// Whether a card is picked, while cities can be.
-fn mark(ui: Ui, picked: Memo<bool>, grid: Memo<Grids>, over: Memo<Sky>) -> Div {
+/// Whether a card is picked, while cards can be. `at` is how far it is from the top and from the right,
+/// and `inks` are the colours of its line, of its ground once it is picked, and of the check on that.
+pub fn mark(
+    ui: Ui,
+    picked: Memo<bool>,
+    at: impl Fn() -> (f32, f32) + 'static,
+    inks: impl Fn() -> (Color, Color, Color) + 'static,
+) -> Div {
     let on = follow(
         move || if picked.get() { 1.0 } else { 0.0 },
         ui.home(),
     );
-    // In a tall card it is near the top, and in a low one in the middle.
-    let ink = sky::ink(move || over.get().ink(if ui.low.get() > 0.5 { 0.5 } else { 0.1 }));
     div()
         .absolute()
         .size(MARK)
@@ -660,19 +691,19 @@ fn mark(ui: Ui, picked: Memo<bool>, grid: Memo<Grids>, over: Memo<Sky>) -> Div {
         .justify_center()
         .pointer_events_none()
         .dyn_style(move |s| {
-            let (p, t) = (ui.pal.get(), ui.split.get());
+            let t = ui.split.get();
             if t <= 0.0 {
                 return s.hidden();
             }
             let k = on.get().clamp(0.0, 1.0);
-            let (low, g) = (ui.low.get(), grid.get().low);
-            s.top(mix(12.0, (g.height - MARK) * 0.5, low))
-                .right(mix(12.0, g.words().1, low))
+            let ((top, right), (line, ground, check)) = (at(), inks());
+            s.top(top)
+                .right(right)
                 .opacity(t)
                 .scale(0.6 + 0.4 * t)
-                .bg(p.accent_on_sky(ink.get()).with_alpha(k))
-                .border_color(on_sky(ink.get()).with_alpha(0.8).mix(p.accent_on_sky(ink.get()), k))
-                .text_color(on_sky(1.0 - ink.get()))
+                .bg(ground.with_alpha(k))
+                .border_color(line.with_alpha(0.8).mix(ground, k))
+                .text_color(check)
         })
         .child(icon(icons::CHECK, 16.0).dyn_style(move |s| {
             let k = on.get();

@@ -15,9 +15,6 @@ use crate::ui::Ui;
 use anti_webui::prelude::*;
 use anti_webui_symbols_outlined as icons;
 
-/// Between the button and the field.
-const NEAR: f32 = 8.0;
-
 pub fn bar(ui: Ui) -> Div {
     let all = ui.alarms;
     // In a narrow window the ring and the list are both there, so there is no button, and the field
@@ -26,9 +23,10 @@ pub fn bar(ui: Ui) -> Div {
         let left = if ui.narrow.get() { FIRST - HEIGHT - GAP } else { FIRST };
         layout(ui.main().0, left, ui.apart.get(), 0.0, 0.0)
     });
+    // Beside the window buttons, where the globe is over the cities.
     let view = memo(move || -> Span {
-        let (x, _) = at.get().search;
-        if ui.narrow.get() { (x, 0.0) } else { ((x - NEAR - HEIGHT).max(FIRST), HEIGHT) }
+        let (x, w) = at.get().globe;
+        if ui.narrow.get() { (x, 0.0) } else { (x, w) }
     });
     let hands: [Interaction; 4] = std::array::from_fn(|_| Interaction::new());
     let swells = hands.map(|i| swell(ui, i));
@@ -111,6 +109,25 @@ fn field(ui: Ui, at: impl Fn() -> Span + Copy + 'static) -> Div {
             all.add(ui, name, time, (x + w * 0.5, TOP + HEIGHT * 0.5));
         }
     };
+    // The plus turns into a cross that drops what was typed.
+    let writes = memo(move || !typed.with(String::is_empty));
+    let turned = follow(move || if writes.get() { 45.0 } else { 0.0 }, Transition::ms(160).ease_out());
+    let cancel = div()
+        .size(HEIGHT)
+        .rounded(HEIGHT * 0.5)
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icons::ADD, 20.0).dyn_style(move |s| s.rotate(turned.get())))
+        .dyn_style(move |s| if writes.get() { s.cursor(CursorIcon::Pointer) } else { s })
+        .disabled(move || !writes.get())
+        .access(|a| a.role(Role::Button).label("Cancel"))
+        .on_pointer_down(|e| e.stop_propagation())
+        .on_click(move |_| {
+            typed.set(String::new());
+            missed.set(false);
+            input.blur();
+        });
     div()
         .absolute()
         .top(TOP)
@@ -134,7 +151,7 @@ fn field(ui: Ui, at: impl Fn() -> Span + Copy + 'static) -> Div {
             }
             input.focus();
         })
-        .child(icon(icons::ADD, 20.0).ml((HEIGHT - 20.0) * 0.5))
+        .child(press(ui, cancel).flex_none())
         .child(
             div()
                 .absolute()
@@ -158,7 +175,7 @@ fn field(ui: Ui, at: impl Fn() -> Span + Copy + 'static) -> Div {
                 .value(typed)
                 .flex_1()
                 .min_w(0.0)
-                .ml(6.0)
+                .ml(-2.0)
                 .mr(12.0)
                 .text_size(TEXT)
                 .font_weight(FontWeight::MEDIUM)
