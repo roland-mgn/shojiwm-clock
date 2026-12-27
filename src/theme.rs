@@ -35,6 +35,9 @@ pub struct Palette {
     pub raised: Color,
     pub ink: Color,
     pub muted: Color,
+    /// The best and the worst of something.
+    pub good: Color,
+    pub bad: Color,
     /// The system colour, as readable on the ground.
     pub accent: Color,
     /// The system colour on a dark sky. On a pale one it is `deep`.
@@ -101,6 +104,8 @@ impl Palette {
             raised: two(light(l + 26.0), dark(d + 27.0)),
             ink: two(BLACK_INK, WHITE_INK),
             muted: two(hex(0x5a5b63), hex(0xb0b2bb)),
+            good: two(hex(0x0b7337), hex(0x7fe3a4)),
+            bad: two(hex(0xbb2a23), hex(0xff958d)),
             accent: two(deep, pale),
             on_sky: colour(pale, 1.0).mix(Color::WHITE, 0.35),
             day_sea: two(light(l + 28.0), light(l + 34.0)),
@@ -138,7 +143,9 @@ mod tests {
                 assert!(contrast(p.ink, under) >= 7.0, "ink {theme} {under:?}");
                 assert!(contrast(p.muted, under) >= 4.5, "muted {theme} {under:?}");
             }
-            assert!(contrast(p.accent, p.ground) >= 4.5, "accent {theme}");
+            for (name, c) in [("accent", p.accent), ("good", p.good), ("bad", p.bad)] {
+                assert!(contrast(c, p.ground) >= 4.5, "{name} {theme}");
+            }
         }
     }
 }

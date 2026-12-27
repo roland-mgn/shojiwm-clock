@@ -11,10 +11,12 @@ mod metrics;
 mod rail;
 mod shoji;
 mod sky;
+mod stopwatch;
 mod store;
 mod theme;
 mod time;
 mod ui;
+mod watch;
 mod world;
 
 use anti_webui::core::window::quit;

@@ -366,8 +366,36 @@ fn section(r: Rail, s: Section, n: f32) -> Div {
                 })
                 .child(s.name()),
         )
+        .child(show(
+            move || s == Section::Stopwatch,
+            move || orbit(ui, move || (icon_at(), glyph())),
+        ))
         .access(move |a| a.role(Role::Tab).label(s.name()).selected(on.get()))
         .on_click(move |_| ui.section.set(s))
+}
+
+/// The drop that circles the icon of the stopwatch while that runs and another section is open. `at`
+/// is the corner of the icon and its size.
+fn orbit(ui: Ui, at: impl Fn() -> ((f32, f32), f32) + 'static) -> Div {
+    /// The middle of the ring in the icon, its radius, and that of the drop, in parts of the icon.
+    const RING: (f32, f32, f32) = (0.5, 0.542, 0.342);
+    const DROP: f32 = 0.125;
+    let there = crate::stopwatch::elsewhere(ui);
+    div().absolute().pointer_events_none().dyn_style(move |st| {
+        let much = there.get().clamp(0.0, 1.0);
+        if much <= 0.0 {
+            return st.hidden();
+        }
+        let ((x, y), size) = at();
+        let (sin, cos) = ui.stopwatch.angle().sin_cos();
+        let r = size * DROP * much;
+        st.left(x + size * (RING.0 + RING.2 * sin) - r)
+            .top(y + size * (RING.1 - RING.2 * cos) - r)
+            .w(2.0 * r)
+            .h(2.0 * r)
+            .rounded(r)
+            .bg(ui.pal.get().accent)
+    })
 }
 
 /// What a press on a part of the window without anything in it does.
