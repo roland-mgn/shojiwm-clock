@@ -359,6 +359,29 @@ fn nudge(ui: Ui, by: f32) {
     push.spring_to(0.0, Spring::from_ratio(260.0, 0.5));
 }
 
+/// What the file says, where a command changed it.
+pub fn reload(ui: Ui) {
+    let (s, new) = (ui.stopwatch, watch::load());
+    let old = s.watch.get_untracked();
+    // On the way back to zero the file is there already.
+    if new == old || s.back.with_untracked(Option::is_some) {
+        return;
+    }
+    let runs = new.running();
+    if runs != old.running() {
+        s.pulled.set(0.0);
+        s.glow.to(if runs { GLOW.0 } else { GLOW.1 }, Transition::ms(500).ease_in_out());
+    }
+    s.open.spring_to(if new.laps.is_empty() { 0.0 } else { 1.0 }, Spring::from_ratio(120.0, 1.0));
+    crate::controls::drop_out(s.apart, !new.is_new());
+    batch(|| {
+        s.falls.update(Vec::clear);
+        s.now.set(watch::now());
+        s.watch.set(new);
+    });
+    wake(ui);
+}
+
 /// Start, Stop and Resume.
 pub fn start_or_stop(ui: Ui) {
     let s = ui.stopwatch;

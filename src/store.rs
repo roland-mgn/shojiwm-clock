@@ -62,6 +62,19 @@ pub fn follow(tell: impl Fn(String) + Send + 'static) {
     let _ = std::thread::Builder::new().name("store".into()).spawn(run);
 }
 
+/// Takes a file that only one program can have, for as long as what this gives is kept. `None` if another
+/// one has it.
+pub fn lock(file: &str) -> std::io::Result<Option<std::fs::File>> {
+    let path = path(file).ok_or(std::io::ErrorKind::NotFound)?;
+    std::fs::create_dir_all(path.parent().unwrap_or(&path))?;
+    let file = std::fs::File::create(path)?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+        Err(std::fs::TryLockError::Error(e)) => Err(e),
+    }
+}
+
 /// What is in one of the files, if it is there.
 pub fn read(file: &str) -> Option<String> {
     std::fs::read_to_string(path(file)?).ok()
