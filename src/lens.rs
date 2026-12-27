@@ -2,7 +2,7 @@
 //! track while it is held or on its way. It gets longer with speed and shorter as it arrives.
 //!
 //! AntiWebUI does what a switch and a slider do. This is what they look like, and what it doesn't have:
-//! dragging the toggle, pulling past an end and the wheel. The values are L36 in `notes.md`.
+//! dragging the toggle, pulling past an end and the wheel. The values are L38 in `notes.md`.
 //!
 //! Nothing here knows the window it is in, so that it can move to where the bar can use it as well.
 

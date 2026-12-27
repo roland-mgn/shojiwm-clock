@@ -90,8 +90,9 @@ fn air(when: f32, down: f32, stars: bool, p: vec2<f32>) -> vec3<f32> {
 
 // The window, the ring and the rows. Through the glass there are no stars: the lens would smear each
 // one into a crumb.
-fn behind(p: vec2<f32>, stars: bool) -> vec3<f32> {
-    var c = params.ground;
+fn drawn(p: vec2<f32>, stars: bool) -> vec4<f32> {
+    // The ground is see-through.
+    var c = vec4<f32>(0.0);
     let ring = params.ring;
     if (params.view.x < 1.0) {
         let v = p - ring.xy;
@@ -99,7 +100,7 @@ fn behind(p: vec2<f32>, stars: bool) -> vec3<f32> {
         let d = abs(r - ring.z) - ring.w;
         if (d < 1.0) {
             let sky = air(fract(atan2(v.x, -v.y) / TAU + 0.5), (ring.z + ring.w - r) / (2.0 * ring.w), stars, p);
-            c = mix(c, sky, covers(d) * (1.0 - params.view.x));
+            c = mix(c, vec4<f32>(sky, 1.0), covers(d) * (1.0 - params.view.x));
         }
     }
     let rows = i32(params.view.w);
@@ -115,9 +116,18 @@ fn behind(p: vec2<f32>, stars: bool) -> vec3<f32> {
         // The groove that its drop slides in.
         let groove = piece(p, vec4<f32>(b.x + b.z - 50.0, b.y - b.w + 34.0, 30.0, 17.0), 17.0);
         k = mix(k, mix(params.groove, params.accent, s.x), covers(groove) * smoothstep(0.75, 1.0, s.z));
-        c = mix(c, k, covers(piece(p, b, params.shape.x)) * seen);
+        c = mix(c, vec4<f32>(k, 1.0), covers(piece(p, b, params.shape.x)) * seen);
     }
     return c;
+}
+
+fn behind(p: vec2<f32>, stars: bool) -> vec3<f32> {
+    let c = drawn(p, stars);
+    return c.rgb + params.ground * (1.0 - c.a);
+}
+
+fn shaded(c: vec4<f32>, much: f32) -> vec4<f32> {
+    return vec4<f32>(c.rgb * (1.0 - much), 1.0 - (1.0 - c.a) * (1.0 - much));
 }
 
 fn field(p: vec2<f32>) -> f32 {
@@ -146,15 +156,15 @@ fn lens(t: f32, width: f32) -> f32 {
 
 fn paint(f: Frag) -> vec4<f32> {
     let px = 1.0 / aw_box.scale;
-    let p = f.px / aw_box.scale;
+    let p = f.px / aw_box.scale + params.shape.yz;
     let theme = params.sun.w;
     let d = field(p);
-    var c = behind(p, true);
+    var c = drawn(p, true);
     let line = max(0.5, px);
     if (d < 40.0) {
         // A soft shadow keeps clear glass off what is behind it, and there is a dark line around it.
-        c *= 1.0 - mix(0.12, 0.20, theme) * pow(smoothstep(22.0, -8.0, field(p - vec2<f32>(0.0, 6.0))), 1.7);
-        c *= 1.0 - params.look.w * mix(0.10, 0.30, theme) * clamp((line - d) * aw_box.scale + 0.5, 0.0, 1.0);
+        c = shaded(c, mix(0.12, 0.20, theme) * pow(smoothstep(22.0, -8.0, field(p - vec2<f32>(0.0, 6.0))), 1.7));
+        c = shaded(c, params.look.w * mix(0.10, 0.30, theme) * clamp((line - d) * aw_box.scale + 0.5, 0.0, 1.0));
     }
     let count = i32(params.view.z);
     if (d < px) {
@@ -188,7 +198,7 @@ fn paint(f: Frag) -> vec4<f32> {
         let need = 0.55 * mix(smoothstep(0.6, 0.1, own), smoothstep(0.4, 0.9, own), theme);
         let body = mix(vec3<f32>(0.985, 0.985, 0.99), vec3<f32>(0.055, 0.056, 0.064), theme);
         v = mix(v, body, 0.07 + need * 0.55);
-        v += (vec3<f32>(1.0) - v) * mix(0.42, 0.085, theme) * (1.0 - need);
+        v += (vec3<f32>(1.0) - v) * mix(0.42, 0.12, theme) * (1.0 - need);
         v *= mix(vec3<f32>(1.0), mix(mix(params.pale, vec3<f32>(1.0), 0.12), mix(params.pale, params.deep, 0.4) * 0.9, theme), params.look.z);
         let light = dot(-inward, LIGHT);
         let glint = 0.12 + 0.88 * pow(max(light, 0.0), 1.5) + 0.5 * pow(max(-light, 0.0), 1.5);
@@ -196,7 +206,7 @@ fn paint(f: Frag) -> vec4<f32> {
         v = 1.0 - (1.0 - clamp(v, vec3<f32>(0.0), vec3<f32>(1.0))) * (1.0 - shine * vec3<f32>(0.94, 0.97, 1.0));
         let inside = clamp((line + d) * aw_box.scale + 0.5, 0.0, 1.0);
         v = mix(v, vec3<f32>(1.0), inside * (0.45 + 0.55 * abs(light)) * coherence * params.look.w * mix(0.60, 0.24, theme));
-        c = mix(c, v, covers(d));
+        c = mix(c, vec4<f32>(v, 1.0), covers(d));
     }
     // What is in the drops: the system colour where one rings within a day. In a row, where it lies on
     // that colour, the ground.
@@ -205,11 +215,11 @@ fn paint(f: Frag) -> vec4<f32> {
             let b = params.drops[i];
             let far = length(p - b.xy);
             let ink = params.inks[i];
-            c = mix(c, mix(params.accent, params.on_accent, ink.y), covers(far - b.w) * min(b.w, 1.0));
+            c = mix(c, vec4<f32>(mix(params.accent, params.on_accent, ink.y), 1.0), covers(far - b.w) * min(b.w, 1.0));
             // The line around one that is picked.
-            c = mix(c, params.accent, covers(abs(far - b.z - 3.5) - 1.25) * ink.z);
+            c = mix(c, vec4<f32>(params.accent, 1.0), covers(abs(far - b.z - 3.5) - 1.25) * ink.z);
         }
     }
     // Without it the steps of the slow gradients show.
-    return vec4<f32>(c + (hash(f.ipx, 9u) - 0.5) / 255.0, 1.0);
+    return vec4<f32>(c.rgb + (hash(f.ipx, 9u) - 0.5) / 255.0 * c.a, c.a);
 }

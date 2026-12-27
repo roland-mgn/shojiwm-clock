@@ -24,10 +24,6 @@ use std::time::Duration;
 const WINDS: f32 = 800.0;
 /// How it goes on by a second or a click: quickly, with a little give.
 const TICK: (f32, f32) = (1100.0, 0.42);
-/// A knob rattles this long, every so often, for the first minute that its timer is over.
-const RATTLE: f32 = 750.0;
-const EVERY: u64 = 1500;
-const RATTLES: i64 = 60_000;
 /// The colour of a timer that is over spreads this long, and draws back.
 const SPREADS: (u64, u64) = (500, 300);
 
@@ -361,28 +357,23 @@ fn pair(w: f32, h: f32, low: f32, there: f32) -> Pair {
 
 #[derive(ShaderParams, Clone, Copy, PartialEq)]
 struct Params {
-    /// The middle of the dial, and how much lighter the lit side of a coloured card is.
+    /// The middle of the ring, and where it is from inside to outside.
     dial: [f32; 4],
-    /// The groove from inside to outside, the knob, and how big a dial it is.
-    rings: [f32; 4],
-    /// How far the groove is filled, in radians, and how visibly. Where the mark is, and how far the
-    /// colour has spread.
+    /// How far it is filled, in radians, and how visibly, and how far the colour has spread.
     run: [f32; 4],
-    /// Where the mark starts and ends from the edge of the knob, half its width, and what is left free
-    /// at the sides of the groove.
-    stroke: [f32; 4],
     base: [f32; 4],
-    hi: [f32; 4],
-    lo: [f32; 4],
+    track: [f32; 4],
     hue: [f32; 4],
-    words: [f32; 4],
 }
 
 static CARD: Shader<Params> = Shader::new("timer", include_str!("shaders/timer.wgsl"));
 
-/// The light and the shadow on a dial, in the light theme and in the dark one.
-const HI: (u32, u32) = (0xffffff, 0x3b404c);
-const LO: (u32, u32) = (0xbdbec8, 0x17191f);
+pub fn preload() {
+    CARD.preload();
+}
+
+/// The empty part of a ring, in the light theme and in the dark one.
+const TRACK: (u32, u32) = (0xe5e5ea, 0x3a3a3c);
 /// What is written on the colour of a timer.
 const ON: (u32, u32) = (0xffffff, 0x17131f);
 
@@ -499,20 +490,6 @@ fn card(ui: Ui, first: Timer, places: Memo<Places>) -> Div {
         move || if timer.with(Timer::runs) { 1.0 } else { 0.5 },
         Transition::ms(200).ease_out(),
     );
-    let rattle = animated(1.0_f32);
-    let again = signal(0_u32);
-    effect(move || {
-        again.get();
-        let State::Over(at) = timer.with(|t| t.state) else {
-            rattle.set(1.0);
-            return;
-        };
-        if timers::now() - at < RATTLES {
-            rattle.set(0.0);
-            rattle.to(1.0, Transition::ms(RATTLE as u64).linear());
-            set_timeout(Duration::from_millis(EVERY), move || again.update(|n| *n += 1));
-        }
-    });
     let mine = follow(
         move || hue(ui, timer.with(|t| t.colour)),
         Transition::ms(200).ease_out(),
@@ -530,25 +507,12 @@ fn card(ui: Ui, first: Timer, places: Memo<Places>) -> Div {
 
     let paint = move || {
         let ((w, h), d, p) = (size.get(), dial.get(), ui.pal.get());
-        let small = low();
-        let turn = turn();
-        let shake = rattle.get() * RATTLE / 1000.0;
-        let shake = (shake * 95.0).sin() * 0.1 * (rattle.get() * TAU * 0.5).sin();
         CARD.params(Params {
-            dial: [d.x, d.y, mix(0.26, 0.42, p.dark), 0.0],
-            rings: [d.groove.0, d.groove.1, d.knob, d.big],
-            run: [
-                turn.clamp(0.0, 1.0) * TAU,
-                bright.get(),
-                turn * TAU + shake,
-                spread.get() * w.hypot(h),
-            ],
-            stroke: [mix(12.0, 9.0, small), mix(4.0, 3.5, small), mix(2.5, 1.7, small), mix(2.0, 1.5, small)],
+            dial: [d.x, d.y, d.groove.0, d.groove.1],
+            run: [turn().clamp(0.0, 1.0) * TAU, bright.get(), spread.get() * w.hypot(h), 0.0],
             base: flat(p.card),
-            hi: flat(two(ui, HI)),
-            lo: flat(two(ui, LO)),
+            track: flat(two(ui, TRACK)),
             hue: flat(mine.get()),
-            words: flat(two(ui, ON)),
         })
     };
 
@@ -1096,7 +1060,7 @@ fn blank(ui: Ui, places: Memo<Places>) -> Div {
             s.left(l.left)
                 .w(3.0 * l.wide)
                 .top(l.middle() - BAND * 0.5)
-                .bg(Color::WHITE.mix(p.ground, p.dark))
+                .bg(p.ground)
         }))
         .access(|a| a.role(Role::Group).label("New timer"));
     for (n, w) in all.wheels.into_iter().enumerate() {
@@ -1312,6 +1276,9 @@ pub fn panel(ui: Ui) -> Div {
         .child(list(ui))
 }
 
+/// The box of its glass, with room for the shadow.
+const EDIT: f32 = bar::EDIT + INSET + 30.0;
+
 /// Edit, where it is over the cities too.
 pub fn edit(ui: Ui) -> Show {
     let all = ui.timers;
@@ -1329,13 +1296,13 @@ pub fn edit(ui: Ui) -> Show {
             let glass = water(ui, move || {
                 let ((x, w), by, much) = (at(), swells.get(), there.get());
                 let half = CONTROL * 0.5;
-                let piece = [x + w * 0.5, INSET + half, (w * 0.5 + by) * much, (half + by) * much];
+                let piece = [x - ui.main().0 + EDIT + w * 0.5, INSET + half, (w * 0.5 + by) * much, (half + by) * much];
                 Drops::one(piece, ui.pal.get().dark)
             })
             .absolute()
-            .left(0.0)
             .right(0.0)
             .top(0.0)
+            .w(EDIT)
             .h(bar::STRIP);
             let button = bar::control(ui, i, move || ui.pal.get().dark, at)
                 .child(bar::middle().child("Edit").dyn_style(move |s| {

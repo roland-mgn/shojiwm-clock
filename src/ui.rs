@@ -57,6 +57,8 @@ pub struct Ui {
     pub mats: Signal<Materials>,
     pub scheme: Signal<Scheme>,
     pub pal: Memo<Palette>,
+    /// ShojiWM draws frosted glass behind the window, so its ground is see-through.
+    pub glass: Signal<bool>,
 
     pub size: Signal<(f32, f32)>,
     pub section: Signal<Section>,
@@ -132,6 +134,7 @@ impl Ui {
             mats,
             scheme,
             pal,
+            glass: signal(false),
             size,
             section: signal(Section::Timezones),
             narrow,
@@ -347,11 +350,12 @@ fn tick(ui: Ui) {
     });
 }
 
-/// Shows what the helper changed: it answers what rings while the window is open.
+/// Shows what others changed: the helper answers what rings, and there are commands (`cli.rs`).
 fn watch_store(ui: Ui) {
     let changed = ui_channel(move |file: String| match &file[..] {
         alarms::FILE => alarm::reload(ui),
         timers::FILE => timer::reload(ui),
+        crate::watch::FILE => stopwatch::reload(ui),
         _ => {}
     });
     store::follow(move |file| changed.send(file));
@@ -381,19 +385,23 @@ fn watch_materials(ui: Ui) {
 }
 
 /// Tells ShojiWM the corners of the window, and hears about light, dark and the system colour from
-/// it. No part of the window is frosted glass of the compositor, so that is 0 wide.
+/// it. All of the window is frosted glass of the compositor, under its ground.
 fn ask(ui: Ui) {
     let shoji = Shoji::connect(move |news| {
-        if let News::Scheme(s) = news {
-            crate::shoji::keep(&s);
-            ui.scheme.set(s);
+        match news {
+            News::Scheme(s) => {
+                crate::shoji::keep(&s);
+                ui.scheme.set(s);
+            }
+            News::Glass => ui.glass.set_if_changed(true),
+            News::Gone => ui.glass.set_if_changed(false),
         }
     });
     effect(move || {
         let m = ui.mats.get();
         let radius = corner(ui);
         shoji.show(&Frost {
-            width: 0.0,
+            width: crate::shoji::ALL,
             radius,
             glass: m.frosted,
             hue: match m.hue {
@@ -403,6 +411,9 @@ fn ask(ui: Ui) {
         });
     });
 }
+
+/// How solid the ground is over the frosted glass, which has a body of its own.
+const GROUND: f32 = 0.72;
 
 /// The corners of the window. One on all of the screen has none; a maximized one keeps them, as
 /// ShojiWM leaves a gap around it.
@@ -423,7 +434,10 @@ fn main_section(ui: Ui) -> Div {
         .absolute()
         .inset(0.0)
         .overflow_hidden()
-        .dyn_style(move |s| s.rounded(corner(ui)).bg(ui.pal.get().ground))
+        .dyn_style(move |s| {
+            let much = if ui.glass.get() { GROUND } else { 1.0 };
+            s.rounded(corner(ui)).bg(ui.pal.get().ground.with_alpha(much))
+        })
         .child(show(timezones, move || cards::cards(ui)))
         .child(show(timezones, move || world::panel(ui)))
         .child(show(alarms, move || alarm::panel(ui)))
@@ -473,7 +487,20 @@ fn bench(ui: Ui) {
     set_timeout(Duration::from_secs(seconds), anti_webui::core::window::quit);
 }
 
+/// Has everything compiled before the first frame, so that no section is late when it is first opened.
+fn preload() {
+    crate::face::preload();
+    crate::sky::preload();
+    crate::controls::preload();
+    crate::edges::preload();
+    rail::preload();
+    stopwatch::preload();
+    alarm::preload();
+    timer::preload();
+}
+
 pub fn root() -> Div {
+    preload();
     let ui = Ui::new();
     tick(ui);
     watch_materials(ui);

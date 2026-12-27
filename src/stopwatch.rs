@@ -282,7 +282,7 @@ impl Stopwatch {
     }
 }
 
-/// Moves the shown moment on: with every frame while the stopwatch can be seen, five times a second
+/// Moves the shown moment on: with every frame while the stopwatch can be seen, once a second
 /// while only the drop in the rail shows it, and not at all while it stands still.
 fn beat(ui: Ui) {
     let s = ui.stopwatch;
@@ -327,7 +327,7 @@ fn beat(ui: Ui) {
     if moves || runs && ui.section.get_untracked() == Section::Stopwatch {
         request_frame(move |_| beat(ui));
     } else if runs {
-        let next = set_timeout(Duration::from_millis(200), move || beat(ui));
+        let next = set_timeout(Duration::from_millis(1001 - now.rem_euclid(1000) as u64), move || beat(ui));
         s.pause.update_untracked(|p| *p = Some(next));
     } else {
         s.beating.set(false);
@@ -357,6 +357,29 @@ fn nudge(ui: Ui, by: f32) {
     let push = ui.stopwatch.push;
     push.set(push.get_untracked() + by);
     push.spring_to(0.0, Spring::from_ratio(260.0, 0.5));
+}
+
+/// What the file says, where a command changed it.
+pub fn reload(ui: Ui) {
+    let (s, new) = (ui.stopwatch, watch::load());
+    let old = s.watch.get_untracked();
+    // On the way back to zero the file is there already.
+    if new == old || s.back.with_untracked(Option::is_some) {
+        return;
+    }
+    let runs = new.running();
+    if runs != old.running() {
+        s.pulled.set(0.0);
+        s.glow.to(if runs { GLOW.0 } else { GLOW.1 }, Transition::ms(500).ease_in_out());
+    }
+    s.open.spring_to(if new.laps.is_empty() { 0.0 } else { 1.0 }, Spring::from_ratio(120.0, 1.0));
+    crate::controls::drop_out(s.apart, !new.is_new());
+    batch(|| {
+        s.falls.update(Vec::clear);
+        s.now.set(watch::now());
+        s.watch.set(new);
+    });
+    wake(ui);
 }
 
 /// Start, Stop and Resume.
@@ -580,6 +603,8 @@ impl Place {
 
 #[derive(ShaderParams, Clone, Copy, PartialEq)]
 struct Params {
+    /// Where the box of the layer starts in the window.
+    origin: [f32; 2],
     /// The middle of the dial and half its size, and at which angle the lamp is.
     dial: [f32; 4],
     /// Where the drop is and how long its tail, in radians, how bright the lamp and how big the drop.
@@ -621,15 +646,49 @@ static DIAL_OVER: Shader<Params> = Shader::new(
     concat!(
         include_str!("shaders/stopwatch.wgsl"),
         "fn seen(p: vec2<f32>, milk: f32) -> vec3<f32> {
-            let at = p * aw_box.scale;
+            let at = (p - params.origin) * aw_box.scale;
             let clean = room(p);
             if (any(at < vec2<f32>(0.0)) || any(at > vec2<f32>(aw_box.size))) { return clean; }
-            let there = mix(read0(at).rgb, read1(at).rgb, milk) - clean;
+            let v = mix(read0(at), read1(at), milk);
+            let there = v.rgb + params.ground * (1.0 - v.a) - clean;
             return clean + there * mix(1.0, 0.5, milk);
         }
         fn paint(f: Frag) -> vec4<f32> { return dial_of(f); }"
     ),
 );
+static WET: Shader<Params> = Shader::new(
+    "stopwatch drops",
+    concat!(
+        include_str!("shaders/stopwatch.wgsl"),
+        "fn seen(p: vec2<f32>, milk: f32) -> vec3<f32> { return room(p); }
+        fn paint(f: Frag) -> vec4<f32> { return drops_of(f); }"
+    ),
+);
+
+pub fn preload() {
+    for shader in [&ROOM, &DIAL, &DIAL_OVER, &WET] {
+        shader.preload();
+    }
+}
+
+/// The lamp and the dial move on this often while only the drop runs, in milliseconds. The lamp takes
+/// that long for about a pixel, so it can't be seen, and all that is glass is over it.
+const CALM: i64 = 50;
+/// Boxes start and end on multiples of this, which are whole pixels at the usual scales.
+const GRID: f32 = 20.0;
+/// The shadow of the dial reaches this far.
+const SHADOW: f32 = 52.0;
+
+/// The smallest box on the grid around this one, given by its edges.
+pub fn on_grid([left, top, right, bottom]: [f32; 4]) -> [f32; 4] {
+    let (x, y) = ((left / GRID).floor() * GRID, (top / GRID).floor() * GRID);
+    [x, y, (right / GRID).ceil() * GRID - x, (bottom / GRID).ceil() * GRID - y]
+}
+
+pub fn boxed(s: Style, [x, y, w, h]: [f32; 4]) -> Style {
+    s.left(x).top(y).w(w).h(h)
+}
+
 /// The blur of the laps in the middle of the dial.
 const MILK: f32 = 5.0;
 
@@ -643,8 +702,8 @@ fn wet(ui: Ui) -> Color {
     colour(p.deep, 1.0).mix(p.on_sky, p.dark)
 }
 
-/// What both layers show.
-fn looks(ui: Ui) -> Params {
+/// What the layers show. That of the room and the dial moves on less often while only the drop runs.
+fn looks(ui: Ui, calm: bool) -> Params {
     let s = ui.stopwatch;
     {
         let place = Place::now(ui);
@@ -661,9 +720,16 @@ fn looks(ui: Ui) -> Params {
             }
         };
         let (falls, back) = (s.falls.get(), s.back.get());
-        let angle = s.angle();
+        let still = calm && falls.is_empty() && back.is_none();
+        let angle = if still {
+            let now = s.now.get();
+            let now = if s.watch.with(Watch::running) { now - now.rem_euclid(CALM) } else { now };
+            s.watch.with(|w| angle_of(w.total(now)))
+        } else {
+            s.angle()
+        };
         let mut lag = s.lag.get();
-        if !falls.is_empty() || back.is_some() {
+        if !calm && !falls.is_empty() || back.is_some() {
             let now = s.now.get();
             for f in &falls {
                 let t = ms(now - f.at) / FALL;
@@ -691,13 +757,14 @@ fn looks(ui: Ui) -> Params {
             }
         }
         Params {
+            origin: [0.0; 2],
             dial: [
                 place.middle.0,
                 place.middle.1,
                 r + 4.0 * s.push.get(),
                 angle + lag,
             ],
-            run: [angle, s.tail(), s.glow.get(), DROP * s.plump()],
+            run: if calm { [angle, 0.0, s.glow.get(), 0.0] } else { [angle, s.tail(), 0.0, DROP * s.plump()] },
             drops,
             sizes,
             // As the clocks of the cities, whose edge gathers the light around them, but less of it
@@ -730,12 +797,23 @@ fn floor(looks: Memo<Params>) -> Div {
         .inset(0.0)
 }
 
-/// The dial and the drops, over them.
+/// The dial, over them.
 fn dial(ui: Ui, looks: Memo<Params>) -> Div {
     // Reading the window costs a little, so only where a lap can be under the glass.
     let over = memo(move || ui.low.get() > 0.0 && ui.stopwatch.scrolled.get() > 0.0);
+    // The glass over laps reads far around it.
+    let area = memo(move || {
+        if over.get() {
+            let (w, h) = ui.main();
+            return [0.0, 0.0, w, h];
+        }
+        let [x, y, r, _] = looks.with(|l| l.dial);
+        let r = r + SHADOW;
+        on_grid([x - r, y - r, x + r, y + r])
+    });
     shader(move || {
-        let looks = looks.get();
+        let [x, y, ..] = area.get();
+        let looks = Params { origin: [x, y], ..looks.get() };
         if !over.get() {
             return DIAL.params(looks);
         }
@@ -745,7 +823,38 @@ fn dial(ui: Ui, looks: Memo<Params>) -> Div {
             .inputs([back.clone(), back.blur(MILK)])
     })
     .absolute()
-    .inset(0.0)
+    .dyn_style(move |s| boxed(s, area.get()))
+    .pointer_events_none()
+}
+
+/// The running drop, and over the whole window while others are on their way.
+fn drops(ui: Ui) -> Div {
+    let s = ui.stopwatch;
+    let looks = memo(move || looks(ui, false));
+    let area = memo(move || {
+        if !s.falls.with(Vec::is_empty) || s.back.with(Option::is_some) {
+            let (w, h) = ui.main();
+            return [0.0, 0.0, w, h];
+        }
+        let place = Place::now(ui);
+        let l = looks.get();
+        let [angle, tail, _, own] = l.run;
+        // A few points along the tail are enough: it is short, and there is room around it.
+        let points = [0.0, 0.5, 1.0].map(|u| place.on_rim(angle - tail * u, RIM));
+        let room = l.dial[2] * own + 6.0;
+        let (mut a, mut b) = ((f32::MAX, f32::MAX), (f32::MIN, f32::MIN));
+        for (x, y) in points {
+            a = (a.0.min(x), a.1.min(y));
+            b = (b.0.max(x), b.1.max(y));
+        }
+        on_grid([a.0 - room, a.1 - room, b.0 + room, b.1 + room])
+    });
+    shader(move || {
+        let [x, y, ..] = area.get();
+        WET.params(Params { origin: [x, y], ..looks.get() })
+    })
+    .absolute()
+    .dyn_style(move |s| boxed(s, area.get()))
     .pointer_events_none()
 }
 
@@ -1036,7 +1145,7 @@ pub fn panel(ui: Ui) -> Div {
     let s = ui.stopwatch;
     let runs = memo(move || s.watch.with(Watch::running));
     let any = memo(move || s.watch.with(|w| !w.is_new()));
-    let looks = memo(move || looks(ui));
+    let looks = memo(move || looks(ui, true));
     div()
         .absolute()
         .inset(0.0)
@@ -1046,6 +1155,7 @@ pub fn panel(ui: Ui) -> Div {
         .child(floor(looks))
         .child(laps(ui))
         .child(dial(ui, looks))
+        .child(drops(ui))
         .child(time(ui))
         .child(
             split_button(
@@ -1124,7 +1234,7 @@ mod tests {
 
     #[test]
     fn the_shader_is_valid() {
-        for shader in [&ROOM, &DIAL, &DIAL_OVER] {
+        for shader in [&ROOM, &DIAL, &DIAL_OVER, &WET] {
             anti_webui::wgpu::check_shader(shader).unwrap();
         }
     }

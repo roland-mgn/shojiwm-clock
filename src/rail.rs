@@ -4,7 +4,7 @@
 //! buttons, and what moves the window.
 
 use crate::controls::{Drops, icon, press, ringed, water};
-use crate::material::{Flow, hex, mix};
+use crate::material::{Flow, mix};
 use crate::metrics::{
     BESIDE_RAIL, CONTROL, GLYPH, INSET, LIGHT, LIGHT_GAP, LIGHT_INSET, RAIL, RAIL_IN, RAIL_LEAST,
     RAIL_OPEN, RAIL_PAD, RAIL_PITCH, RAIL_TEXT, TAB, TAB_GLYPH, TAB_INSET, TABS, TOOLBAR,
@@ -39,6 +39,10 @@ struct FlatParams {
 }
 
 static FLAT: Shader<FlatParams> = Shader::new("flat", include_str!("shaders/flat.wgsl"));
+
+pub fn preload() {
+    FLAT.preload();
+}
 
 /// The selected section, in the flat colour, with round ends. On its way to another it stretches a
 /// little: its front at `head`, what it leaves behind at `tail`, counted in sections. `at` says
@@ -202,7 +206,7 @@ impl Rail {
 
 /// What is written on the filled part of the rail.
 fn on_accent(p: &Palette) -> Color {
-    colour([1.0; 3], 1.0).mix(colour(hex(0x1c1e24), 1.0), p.dark)
+    colour([1.0; 3], 1.0).mix(colour([0.0; 3], 1.0), p.dark)
 }
 
 /// The bar is over the main section, so in the dark the shade of that would hardly show on it.
@@ -212,8 +216,6 @@ fn on_bar(p: &Palette) -> Color {
 
 /// The sections: the rail, or the bar it turns into.
 pub fn rail(ui: Ui) -> Div {
-    /// Room for the shadow, which is wider around the milky glass of the open rail.
-    const PAD: f32 = 60.0;
     let hovered = signal(false);
     let focus = signal(None::<Section>);
     // Pointed at with the pointer or with the keyboard. The bar at the bottom doesn't swell.
@@ -240,16 +242,19 @@ pub fn rail(ui: Ui) -> Div {
         tail: follow(chosen, flow.tail()),
     };
 
+    // Room for the shadow, which is wider around the milky glass of the open rail.
+    let pad = memo(move || if r.milk() > 0.0 { 60.0 } else { 30.0 });
     let water = water(ui, move || {
+        let pad = pad.get();
         let [_, _, w, h] = r.capsule();
         let (w, h) = (w * 0.5, h * 0.5);
-        let mut drops = Drops::one([PAD + w, PAD + h, w, h], r.light());
+        let mut drops = Drops::one([pad + w, pad + h, w, h], r.light());
         drops.corner[0] = RAIL * 0.5;
         drops.milk[0] = r.milk();
         drops
     })
     .absolute()
-    .inset(-PAD);
+    .dyn_style(move |s| s.inset(-pad.get()));
 
     let mut glass = div()
         .absolute()

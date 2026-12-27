@@ -98,7 +98,7 @@ pub fn full(ms: i64) -> String {
     clock(ms) + &hundredths(ms)
 }
 
-const FILE: &str = "stopwatch.json";
+pub const FILE: &str = "stopwatch.json";
 
 pub fn load() -> Watch {
     crate::store::read(FILE)

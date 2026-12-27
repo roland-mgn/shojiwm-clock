@@ -59,13 +59,13 @@ impl Scale {
 /// the system, which has no values here.
 pub const COLOURS: [(&str, u32, u32); 8] = [
     ("System", 0, 0),
-    ("Red", 0xc0303a, 0xff9a94),
-    ("Orange", 0xb8480f, 0xffb27d),
-    ("Yellow", 0x856200, 0xf2d266),
-    ("Green", 0x2a7535, 0x8ee08a),
-    ("Teal", 0x0f766e, 0x5fdccf),
-    ("Blue", 0x1f6fd0, 0x7db8ff),
-    ("Pink", 0xc02f6c, 0xff9cc0),
+    ("Red", 0xd70015, 0xff4245),
+    ("Orange", 0xb84300, 0xff9230),
+    ("Yellow", 0x856200, 0xffd600),
+    ("Green", 0x0b7337, 0x30d158),
+    ("Teal", 0x0f766e, 0x00d2e0),
+    ("Blue", 0x0064d2, 0x0091ff),
+    ("Pink", 0xd30f45, 0xff375f),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -174,6 +174,12 @@ impl Timer {
         if let State::Runs(ends) = self.state {
             self.state = State::Over(ends);
             self.turn = Scale::of(self.length).turn;
+        }
+    }
+
+    pub fn ring_if_due(&mut self, now: i64) {
+        if self.is_due(now) {
+            self.ring();
         }
     }
 

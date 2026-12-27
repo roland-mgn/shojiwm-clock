@@ -1,6 +1,6 @@
-// The stopwatch in two layers, with the laps between them: the window with a lamp behind the glass,
-// and over it the dial of water glass and the drop that glides round its rim, with those that come off
-// it and go back into it. The first layer is known at every point, so the glass asks for the colour
+// The stopwatch in three layers: the window with a lamp behind the glass, over the laps the dial of water
+// glass, and over that the drop that glides round its rim, with those that come off it and go back into
+// it. Only the last one is drawn with every frame, and it is small most of the time. The first layer is known at every point, so the glass asks for the colour
 // where the light comes from. Only what laps are under it, `seen` has to read from the window; that is
 // added in `stopwatch.rs`, as is `paint`.
 //
@@ -37,17 +37,20 @@ fn lens(t: f32, width: f32) -> f32 {
     return (top - sqrt(max(1.0 - x * x, 0.0) + e)) / (top - sqrt(e));
 }
 
-// The window, and the lamp on the side of the running drop.
-fn room(p: vec2<f32>) -> vec3<f32> {
+// The light of the lamp on the side of the running drop, and how much of it there is.
+fn lamp(p: vec2<f32>) -> vec4<f32> {
     let r = params.dial.z;
     let d = length(p - params.dial.xy - along(params.dial.w) * r * 0.8) / r;
     let near = exp(-d * d * 3.6);
-    let far = exp(-d * 1.75);
-    let much = params.run.z * (near * 0.62 + far * 0.30);
-    let tint = mix(params.deep, params.pale, mix(0.18, 0.5, near));
-    let dark = params.ground + (tint - params.ground * 0.4) * much * 0.82;
-    let light = mix(params.ground, mix(params.pale, vec3<f32>(1.0), 0.12), much * 0.95);
-    return mix(dark, light, params.look.w);
+    let much = params.run.z * (near * 0.62 + exp(-d * 1.75) * 0.30);
+    let dark = vec4<f32>(mix(params.deep, params.pale, mix(0.18, 0.5, near)), much * 0.82);
+    return mix(dark, vec4<f32>(mix(params.pale, vec3<f32>(1.0), 0.12), much * 0.95), params.look.w);
+}
+
+// The window with that.
+fn room(p: vec2<f32>) -> vec3<f32> {
+    let light = lamp(p);
+    return mix(params.ground, light.rgb, light.a);
 }
 
 // A drop with a thinner end. Where the ends are too close for that, the big one covers the small one.
@@ -76,13 +79,16 @@ fn grain(f: Frag) -> f32 {
 }
 
 fn floor_of(f: Frag) -> vec4<f32> {
-    return vec4<f32>(room(f.px / aw_box.scale) + grain(f), 1.0);
+    // Only the light: the ground is see-through.
+    let light = lamp(f.px / aw_box.scale + params.origin);
+    let a = clamp(light.a + grain(f), 0.0, 1.0);
+    return vec4<f32>(light.rgb * a, a);
 }
 
 fn dial_of(f: Frag) -> vec4<f32> {
     let scale = aw_box.scale;
     let px = 1.0 / scale;
-    let p = f.px / scale;
+    let p = f.px / scale + params.origin;
     let r = params.dial.z;
     let pale = params.look.w;
     let v = p - params.dial.xy;
@@ -112,7 +118,7 @@ fn dial_of(f: Frag) -> vec4<f32> {
         } else {
             g = seen(p, milk);
         }
-        g += (vec3<f32>(1.0) - g) * mix(0.055, 0.42, pale);
+        g += (vec3<f32>(1.0) - g) * mix(0.11, 0.42, pale);
         let glint = 0.12 + 0.88 * pow(max(light, 0.0), 1.5) + 0.5 * pow(max(-light, 0.0), 1.5);
         let shine = clamp(params.look.x * glint * (1.2 * exp(-t / 2.0) + 0.3 * lens(t, width)), 0.0, 1.0);
         g = 1.0 - (1.0 - clamp(g, vec3<f32>(0.0), vec3<f32>(1.0))) * (1.0 - shine * vec3<f32>(0.94, 0.97, 1.0));
@@ -127,6 +133,17 @@ fn dial_of(f: Frag) -> vec4<f32> {
         c = over(c, g + grain(f), clamp(0.5 - d * scale, 0.0, 1.0));
     }
 
+    return c;
+}
+
+// The running drop and those that come off it and go back into it.
+fn drops_of(f: Frag) -> vec4<f32> {
+    let scale = aw_box.scale;
+    let p = f.px / scale + params.origin;
+    let r = params.dial.z;
+    let pale = params.look.w;
+    let v = p - params.dial.xy;
+    let len = length(v);
     // The running drop. Its tail is a row of cones along the rim, so a point grows out of the round
     // drop as it gets longer.
     let own = r * params.run.w;
@@ -152,5 +169,5 @@ fn dial_of(f: Frag) -> vec4<f32> {
     }
     let up = clamp(-wet / max(own, 1.0), 0.0, 1.0);
     let water = mix(params.wet, vec3<f32>(1.0), mix(0.30, 0.10, pale) * up);
-    return over(c, water, clamp(0.5 - wet * scale, 0.0, 1.0));
+    return vec4<f32>(water, 1.0) * clamp(0.5 - wet * scale, 0.0, 1.0);
 }
