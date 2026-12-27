@@ -163,13 +163,8 @@ impl Timers {
     fn remove(&self, ids: &[u64]) {
         let now = self.list.get_untracked();
         // Several in a row come back together.
-        let mut before = self.removed.get_untracked().unwrap_or_else(|| now.clone());
-        for t in &now {
-            match before.iter_mut().find(|b| b.id == t.id) {
-                Some(b) => *b = t.clone(),
-                None => before.insert(0, t.clone()),
-            }
-        }
+        let before = self.removed.get_untracked().unwrap_or_else(|| now.clone());
+        let before = brought_back(before, now);
         batch(|| {
             self.list.update(|l| l.retain(|t| !ids.contains(&t.id)));
             self.picked.set(Vec::new());
@@ -188,15 +183,10 @@ impl Timers {
     }
 
     fn undo(&self, ui: Ui) {
-        let Some(mut before) = self.removed.get_untracked() else {
+        let Some(before) = self.removed.get_untracked() else {
             return;
         };
-        for t in self.list.get_untracked() {
-            match before.iter_mut().find(|b| b.id == t.id) {
-                Some(b) => *b = t,
-                None => before.insert(0, t),
-            }
-        }
+        let before = brought_back(before, self.list.get_untracked());
         batch(|| {
             self.list.set(before);
             self.removed.set(None);
@@ -1487,6 +1477,17 @@ pub fn edit(ui: Ui) -> Show {
     )
 }
 
+/// The timers in the order they had before some were removed, each as it is now. New ones are first.
+fn brought_back(mut before: Vec<Timer>, now: Vec<Timer>) -> Vec<Timer> {
+    for t in now {
+        match before.iter_mut().find(|b| b.id == t.id) {
+            Some(b) => *b = t,
+            None => before.insert(0, t),
+        }
+    }
+    before
+}
+
 /// Brings back what was just deleted.
 pub fn undo(ui: Ui) -> Show {
     let all = ui.timers;
@@ -1516,6 +1517,18 @@ mod tests {
     fn the_shader_is_valid() {
         anti_webui::wgpu::check_shader(&CARD).unwrap();
         anti_webui::wgpu::check_shader(&POUR).unwrap();
+    }
+
+    #[test]
+    fn several_removed_come_back_in_their_order() {
+        let all = [3, 2, 1, 4].map(|id| Timer::new(id, 600, 0)).to_vec();
+        let ids = |l: &[Timer]| l.iter().map(|t| t.id).collect::<Vec<_>>();
+        let mut left: Vec<Timer> = all.iter().filter(|t| t.id == 2 || t.id == 4).cloned().collect();
+        left[1].length = 700;
+        left.insert(0, Timer::new(5, 600, 0));
+        let back = brought_back(all, left);
+        assert_eq!(ids(&back), [5, 3, 2, 1, 4]);
+        assert_eq!(back[4].length, 700);
     }
 
     #[test]

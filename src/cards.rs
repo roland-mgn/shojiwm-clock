@@ -273,32 +273,32 @@ pub fn empty(
     how: &'static str,
 ) -> Show {
     show(
-            there,
-            move || {
-                div()
-                    .absolute()
-                    .inset(0.0)
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .justify_center()
-                    .gap(6.0_f32)
-                    .px(24.0_f32)
-                    .dyn_style(move |s| s.pb(ui.floor()))
-                    .pointer_events_none()
-                    .child(
-                        text(what)
-                            .text_size(22.0_f32)
-                            .font_weight(FontWeight::SEMIBOLD),
-                    )
-                    .child(
-                        text(how)
-                            .text_size(TEXT)
-                            .text_align(TextAlign::Center)
-                            .dyn_style(move |s| s.text_color(ui.pal.get().muted)),
-                    )
-            },
-        )
+        there,
+        move || {
+            div()
+                .absolute()
+                .inset(0.0)
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(6.0_f32)
+                .px(24.0_f32)
+                .dyn_style(move |s| s.pb(ui.floor()))
+                .pointer_events_none()
+                .child(
+                    text(what)
+                        .text_size(22.0_f32)
+                        .font_weight(FontWeight::SEMIBOLD),
+                )
+                .child(
+                    text(how)
+                        .text_size(TEXT)
+                        .text_align(TextAlign::Center)
+                        .dyn_style(move |s| s.text_color(ui.pal.get().muted)),
+                )
+        },
+    )
 }
 
 /// The words of a card, for measuring them too.
