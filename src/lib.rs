@@ -11,10 +11,10 @@ mod cities;
 mod controls;
 mod edges;
 mod face;
-mod fall;
 mod material;
 mod metrics;
 mod rail;
+mod ring;
 mod ringer;
 mod shoji;
 mod sky;
@@ -43,11 +43,6 @@ pub fn root() -> Div {
     ui::root()
 }
 
-/// What is shown when something rings.
-pub fn ring() -> Div {
-    fall::root()
-}
-
 /// How big the window opens. `SHOJIWM_CLOCK_SIZE=420x560` tries another size.
 fn size() -> (i32, i32) {
     std::env::var("SHOJIWM_CLOCK_SIZE")
@@ -64,9 +59,9 @@ pub fn wait() -> Result<(), Box<dyn std::error::Error>> {
     ringer::run()
 }
 
-/// Shows what rings now, until it is answered.
+/// Rings what rings now, until it is answered.
 pub fn show_ring() -> Result<(), Box<dyn std::error::Error>> {
-    fall::run()
+    ring::run()
 }
 
 /// Opens the window and stays until it is closed.

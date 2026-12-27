@@ -1,8 +1,8 @@
 fn main() {
     let (result, what) = match std::env::args().nth(1).as_deref() {
-        // The helper that rings while the window is closed, and what it shows.
+        // The helper that rings while the window is closed, and what rings.
         Some("--ringer") => (shojiwm_clock::wait(), "wait for alarms"),
-        Some("--ring") => (shojiwm_clock::show_ring(), "show what rings"),
+        Some("--ring") => (shojiwm_clock::show_ring(), "ring"),
         _ => (shojiwm_clock::run(), "open the window"),
     };
     if let Err(e) = result {

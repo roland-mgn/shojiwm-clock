@@ -7,7 +7,7 @@
 use crate::alarm::{self, Alarms};
 use crate::cities::City;
 use crate::material::{Flow, Hue, Materials};
-use crate::metrics::{INSET, NARROW, TABS, TEXT, TOOLBAR};
+use crate::metrics::{INSET, NARROW, TABS, TOOLBAR};
 use crate::shoji::{Frost, News, Shoji};
 use crate::stopwatch::{self, Stopwatch};
 use crate::theme::{Palette, Scheme};
@@ -25,16 +25,14 @@ pub enum Section {
     Alarm,
     Stopwatch,
     Timer,
-    Pomodoro,
 }
 
 impl Section {
-    pub const ALL: [Section; 5] = [
+    pub const ALL: [Section; 4] = [
         Section::Timezones,
         Section::Alarm,
         Section::Stopwatch,
         Section::Timer,
-        Section::Pomodoro,
     ];
 
     pub fn name(self) -> &'static str {
@@ -43,7 +41,6 @@ impl Section {
             Section::Alarm => "Alarm",
             Section::Stopwatch => "Stopwatch",
             Section::Timer => "Timer",
-            Section::Pomodoro => "Pomodoro",
         }
     }
 }
@@ -432,10 +429,6 @@ fn main_section(ui: Ui) -> Div {
         .child(show(alarms, move || alarm::panel(ui)))
         .child(show(stopwatch, move || stopwatch::panel(ui)))
         .child(show(timers, move || timer::panel(ui)))
-        .child(show(
-            move || !timezones() && !alarms() && !stopwatch() && !timers(),
-            move || not_yet(ui),
-        ))
         // Over the cards and over the map, the window moves by its top edge.
         .child(
             div()
@@ -456,31 +449,28 @@ fn main_section(ui: Ui) -> Div {
         .child(timer::undo(ui))
 }
 
-/// A section that is still to come.
-fn not_yet(ui: Ui) -> Div {
-    div()
-        .absolute()
-        .inset(0.0)
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(6.0_f32)
-        .px(24.0_f32)
-        .dyn_style(move |s| s.pb(ui.floor()))
-        .on_pointer_down(rail::move_window)
-        .child(
-            text(move || ui.section.get().name())
-                .text_size(22.0_f32)
-                .font_weight(FontWeight::SEMIBOLD)
-                .font_axis(b"wdth", 112.0),
-        )
-        .child(
-            text("Not built yet. The other sections work.")
-                .text_size(TEXT)
-                .text_align(TextAlign::Center)
-                .dyn_style(move |s| s.text_color(ui.pal.get().muted)),
-        )
+/// `SHOJIWM_CLOCK_BENCH=stopwatch:10` opens a section, has things move there for so many seconds and
+/// ends, so that `ANTIWEBUI_FRAME_STATS` tells what the frames took.
+fn bench(ui: Ui) {
+    let Ok(say) = std::env::var("SHOJIWM_CLOCK_BENCH") else {
+        return;
+    };
+    let (name, seconds) = say.split_once(':').unwrap_or((&say, "10"));
+    let Some(section) = Section::ALL.into_iter().find(|s| s.name().eq_ignore_ascii_case(name)) else {
+        return;
+    };
+    ui.section.set(section);
+    if section == Section::Alarm {
+        fn turn(ui: Ui) {
+            set_timeout(Duration::from_millis(900), move || {
+                ui.alarms.turn();
+                turn(ui);
+            });
+        }
+        turn(ui);
+    }
+    let seconds = seconds.parse().unwrap_or(10);
+    set_timeout(Duration::from_secs(seconds), anti_webui::core::window::quit);
 }
 
 pub fn root() -> Div {
@@ -492,6 +482,7 @@ pub fn root() -> Div {
     stopwatch::follow_it(ui);
     timer::follow_it(ui);
     ask(ui);
+    bench(ui);
     // Undo is there for as long as it takes to notice a mistake.
     effect(move || {
         if ui.deleted.get().is_some() {
