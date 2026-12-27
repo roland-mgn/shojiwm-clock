@@ -233,6 +233,15 @@ fn beat(ui: Ui) {
     }
 }
 
+/// What the file says, where the helper changed it.
+pub fn reload(ui: Ui) {
+    let (t, list) = (ui.timers, timers::load());
+    if t.list.with_untracked(|l| *l != list) {
+        t.list.set(list);
+        beat(ui);
+    }
+}
+
 /// Goes on counting where the window was closed, and follows whether the section is open.
 pub fn follow_it(ui: Ui) {
     let t = ui.timers;

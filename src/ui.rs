@@ -13,7 +13,7 @@ use crate::stopwatch::{self, Stopwatch};
 use crate::theme::{Palette, Scheme};
 use crate::timer::{self, Timers};
 use crate::world::Camera;
-use crate::{alarm_bar, bar, cards, rail, store, time, world};
+use crate::{alarm_bar, alarms, bar, cards, rail, store, time, timers, world};
 use anti_webui::prelude::*;
 use std::time::Duration;
 
@@ -350,6 +350,16 @@ fn tick(ui: Ui) {
     });
 }
 
+/// Shows what the helper changed: it answers what rings while the window is open.
+fn watch_store(ui: Ui) {
+    let changed = ui_channel(move |file: String| match &file[..] {
+        alarms::FILE => alarm::reload(ui),
+        timers::FILE => timer::reload(ui),
+        _ => {}
+    });
+    store::follow(move |file| changed.send(file));
+}
+
 /// Reads the materials file again when it changes, so that values can be tried without a build.
 fn watch_materials(ui: Ui) {
     let Some(path) = crate::material::path() else {
@@ -378,6 +388,7 @@ fn watch_materials(ui: Ui) {
 fn ask(ui: Ui) {
     let shoji = Shoji::connect(move |news| {
         if let News::Scheme(s) = news {
+            crate::shoji::keep(&s);
             ui.scheme.set(s);
         }
     });
@@ -476,6 +487,7 @@ pub fn root() -> Div {
     let ui = Ui::new();
     tick(ui);
     watch_materials(ui);
+    watch_store(ui);
     alarm::follow_it(ui);
     stopwatch::follow_it(ui);
     timer::follow_it(ui);

@@ -154,6 +154,15 @@ pub fn day(at: Timestamp, (lat, lon): (f32, f32)) -> [f32; 3] {
     ]
 }
 
+/// Where this computer is, as far as its time zone tells: the city of that, or a place that has its time
+/// from the sun.
+pub fn here() -> (f32, f32) {
+    let zone = crate::time::here();
+    let hours = crate::time::now().to_zoned(zone.clone()).offset().seconds() as f32 / 3600.0;
+    let city = zone.iana_name().and_then(crate::cities::of_zone);
+    city.map_or((45.0, hours * 15.0), |c| (c.lat, c.lon))
+}
+
 /// The luminance of a colour in Oklab.
 fn luminance(c: Lab) -> f32 {
     let l = (c[0] + 0.396_337_78 * c[1] + 0.215_803_76 * c[2]).powi(3);
@@ -222,6 +231,11 @@ impl Sky {
         let t = down.clamp(0.0, 1.0) * (COLOURS - 1) as f32;
         let i = (t as usize).min(COLOURS - 2);
         luminance(between(self.colours[i], self.colours[i + 1], t - i as f32))
+    }
+
+    /// Its colours in Oklab from the top down, and the magnitude of the faintest star.
+    pub fn rows(&self) -> ([[f32; 4]; COLOURS], f32) {
+        (self.colours.map(|[l, a, b]| [l, a, b, 0.0]), self.faintest)
     }
 
     /// Whether what is written this far down has to be dark: 1 if so, and 0 for white. In the dark

@@ -46,21 +46,33 @@ const STARTS: (i64, i64) = (60, 26);
 
 /// Something on a spring.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Spot {
-    at: f32,
+pub struct Spot {
+    pub at: f32,
     v: f32,
-    to: f32,
+    pub to: f32,
 }
 
 impl Spot {
-    fn new(at: f32) -> Self {
+    pub fn new(at: f32) -> Self {
         Self { at, v: 0.0, to: at }
     }
     fn jump(&mut self) {
         (self.at, self.v) = (self.to, 0.0);
     }
+    /// Makes it faster, by so much a second.
+    pub fn push(&mut self, by: f32) {
+        self.v += by;
+    }
     /// Moves it on by so many milliseconds. Whether it still moves.
-    fn step(&mut self, ms: f32, stiff: f32, ratio: f32) -> bool {
+    pub fn step(&mut self, ms: f32, stiff: f32, ratio: f32) -> bool {
+        self.go(ms, stiff, ratio, 0.02)
+    }
+    /// The same for something that only goes from 0 to 1.
+    pub fn step_fine(&mut self, ms: f32, stiff: f32, ratio: f32) -> bool {
+        self.go(ms, stiff, ratio, 0.002)
+    }
+    /// It is there when it is this near.
+    fn go(&mut self, ms: f32, stiff: f32, ratio: f32, near: f32) -> bool {
         let damp = 2.0 * ratio * stiff.sqrt();
         let count = (ms / 4.0).ceil().max(1.0);
         let h = ms / count / 1000.0;
@@ -68,7 +80,7 @@ impl Spot {
             self.v += (stiff * (self.to - self.at) - damp * self.v) * h;
             self.at += self.v * h;
         }
-        if (self.to - self.at).abs() < 0.02 && self.v.abs() < 0.5 {
+        if (self.to - self.at).abs() < near && self.v.abs() < near * 25.0 {
             self.jump();
             return false;
         }
@@ -497,7 +509,7 @@ impl Stage {
     fn step(&mut self, now: i64, held: Option<u64>, rows: bool) -> bool {
         let ms = (now - self.last).clamp(1, 34) as f32;
         self.last = now;
-        let mut moves = self.view.step(ms, 200.0, 1.0);
+        let mut moves = self.view.step_fine(ms, 200.0, 1.0);
         for b in &mut self.bodies {
             if now < b.hold {
                 moves = true;
@@ -509,17 +521,17 @@ impl Stage {
                 (_, true) => (120.0, 0.86),
                 _ => (260.0, 0.86),
             };
-            let mut on = b.near.step(ms, 90.0, 1.0);
-            on |= b.row.step(ms, if rows { 170.0 } else { 520.0 }, 1.0);
+            let mut on = b.near.step_fine(ms, 90.0, 1.0);
+            on |= b.row.step_fine(ms, if rows { 170.0 } else { 520.0 }, 1.0);
             on |= b.x.step(ms, own, soft);
             on |= b.y.step(ms, own, soft);
             on |= b.r.step(ms, 260.0, 0.82);
-            on |= b.lit.step(ms, 90.0, 1.0);
+            on |= b.lit.step_fine(ms, 90.0, 1.0);
             on |= b.name.step(ms, if held { 900.0 } else { 320.0 }, 1.0);
             on |= b.top.step(ms, 260.0, 0.95);
             on |= b.high.step(ms, 260.0, 0.95);
-            on |= b.hot.step(ms, 400.0, 1.0);
-            on |= b.picked.step(ms, 400.0, 1.0);
+            on |= b.hot.step_fine(ms, 400.0, 1.0);
+            on |= b.picked.step_fine(ms, 400.0, 1.0);
             b.fresh &= on;
             moves |= on;
         }
@@ -942,17 +954,14 @@ fn paint(ui: Ui, sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>) -> ShaderPaint {
     })
 }
 
-/// How the sun goes over this place today. That is the place of the city of the time zone, or one on
-/// the line of it.
+/// How the sun goes over this place today.
 fn sun(ui: Ui) -> Memo<([f32; 3], [[f32; 4]; sky::TABLE])> {
     let day = memo(move || {
         ui.minute.get();
         let zone = time::here();
         let today = ui.now.get_untracked().to_zoned(zone.clone());
         let start = today.start_of_day().map_or(today.timestamp(), |d| d.timestamp());
-        let city = zone.iana_name().and_then(crate::cities::of_zone);
-        let hours = today.offset().seconds() as f32 / 3600.0;
-        sky::day(start, city.map_or((45.0, hours * 15.0), |c| (c.lat, c.lon)))
+        sky::day(start, sky::here())
     });
     memo(move || (day.get(), sky::table(ui.pal.get().dark)))
 }
