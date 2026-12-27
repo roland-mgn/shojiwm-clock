@@ -89,6 +89,12 @@ pub fn keep(file: &str, text: &str) {
     }
 }
 
+pub fn forget(file: &str) {
+    if let Some(path) = path(file) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
 fn replace(path: &Path, text: &str) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;

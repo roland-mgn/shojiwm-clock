@@ -1,13 +1,16 @@
 //! What happens when an alarm or a timer rings, whether the window is open or not: a program of its own
-//! without a window, `shojiwm-clock --ring`, which the helper starts. It plays the sound and shows a
-//! notification with the buttons. It goes by the files that the window writes and answers in them, so it
+//! without a window, `shojiwm-clock --ring`, which the helper starts. It plays the sound, and shoji-bar-4
+//! shows what rings, from `ringing.json`. Without that bar it is a notification with the same buttons. It goes by the files that the window writes and answers in them, so it
 //! is gone as soon as the alarm was answered somewhere else.
 
 use crate::alarms::{self, LATE, Sound, clock};
 use crate::sound::{self, Playing};
 use crate::timers::{self, State};
 use crate::{store, time};
+use serde_json::json;
 use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixStream;
 use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, Instant};
 use zbus::blocking::{Connection, Proxy};
@@ -134,6 +137,48 @@ struct Notes(Connection);
 
 const NOTES: &str = "org.freedesktop.Notifications";
 
+/// What is kept while something rings, for the bar.
+const RINGING: &str = "ringing.json";
+/// How often the bar is asked whether it is still there.
+const ASKS: Duration = Duration::from_secs(3);
+
+/// Whether shoji-bar-4 is there and shows what rings.
+fn bar_shows() -> bool {
+    let ask = || -> Option<bool> {
+        let folder = std::path::PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
+        let display = std::env::var("WAYLAND_DISPLAY").ok()?;
+        let mut bar = UnixStream::connect(folder.join(format!("shoji-bar-4.{display}.sock"))).ok()?;
+        bar.set_read_timeout(Some(Duration::from_secs(1))).ok()?;
+        writeln!(bar, "clock").ok()?;
+        let mut answer = String::new();
+        BufReader::new(bar).read_line(&mut answer).ok()?;
+        Some(answer.trim() == "ok")
+    };
+    ask().unwrap_or(false)
+}
+
+/// What is said of one that rings: a note under its name, and what its second button does.
+fn words(due: &Due, now: i64) -> (String, Option<String>) {
+    match (ago(now - due.at).filter(|_| now - due.at > LATE), due.which, due.nap) {
+        (Some(ago), ..) => (format!("Missed, {ago}"), None),
+        (_, Which::Timer(_), _) => (String::new(), Some(String::from("Repeat"))),
+        (_, _, nap) => (String::new(), nap.map(|nap| format!("Snooze {nap} min"))),
+    }
+}
+
+fn keep(due: &Due, now: i64) {
+    let (note, other) = words(due, now);
+    let v = json!({
+        "key": format!("{:?}:{}", due.which, due.at),
+        "name": due.name,
+        "time": due.time,
+        "note": note,
+        "other": other,
+        "timer": matches!(due.which, Which::Timer(_)),
+    });
+    store::keep(RINGING, &v.to_string());
+}
+
 impl Notes {
     fn proxy(bus: &Connection) -> zbus::Result<Proxy<'static>> {
         Proxy::new(bus, NOTES, "/org/freedesktop/Notifications", NOTES)
@@ -163,16 +208,12 @@ impl Notes {
     }
 
     fn show(&self, due: &Due, now: i64) -> zbus::Result<u32> {
-        let missed = now - due.at > LATE;
-        let body = match ago(now - due.at).filter(|_| missed) {
-            Some(ago) => format!("{}. Missed, {ago}", due.time),
-            None if matches!(due.which, Which::Timer(_)) => String::from("Time is up"),
-            None => due.time.clone(),
-        };
-        let other = match (missed, due.which, due.nap) {
-            (true, ..) => None,
-            (_, Which::Timer(_), _) => Some(String::from("Repeat")),
-            (_, _, nap) => nap.map(|nap| format!("Snooze {nap} min")),
+        let (note, other) = words(due, now);
+        let missed = !note.is_empty();
+        let body = match due.which {
+            _ if missed => format!("{}. {note}", due.time),
+            Which::Timer(_) => String::from("Time is up"),
+            Which::Alarm(_) => due.time.clone(),
         };
         let mut actions = vec!["stop", if missed { "OK" } else { "Stop" }];
         if let Some(other) = &other {
@@ -215,8 +256,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut note = None;
     // It came while the computer slept, and is only shown.
     let mut missed = false;
+    // The window was opened for it, as nothing else could show it.
+    let mut opened = false;
     let mut playing: Option<Playing> = None;
     let mut beat = Instant::now();
+    let mut ask = Instant::now();
     loop {
         let now = timers::now();
         let next = front(&due(now), there.as_ref().map(|t| t.which), now);
@@ -229,11 +273,20 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             if let (Some(notes), Some(id)) = (&notes, note.take()) {
                 notes.close(id);
             }
-            note = notes.as_ref().and_then(|n| n.show(&next, now).ok());
-            if note.is_none() && there.is_none() {
-                open_window();
-            }
+            keep(&next, now);
+            (ask, opened) = (Instant::now(), false);
             beat = Instant::now() + Duration::from_millis(SOUND);
+        }
+        // The bar may also go while it shows it.
+        if note.is_none() && !opened && Instant::now() >= ask {
+            ask = Instant::now() + ASKS;
+            if !bar_shows() {
+                note = notes.as_ref().and_then(|n| n.show(&next, now).ok());
+                opened = note.is_none();
+                if opened {
+                    open_window();
+                }
+            }
         }
         let sounds = !missed && now - next.at < QUIET;
         if sounds && Instant::now() >= beat {
@@ -261,6 +314,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     if let (Some(notes), Some(id)) = (&notes, note) {
         notes.close(id);
     }
+    store::forget(RINGING);
     Ok(())
 }
 

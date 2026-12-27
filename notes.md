@@ -6,7 +6,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 
 | | Current |
 |---|---|
-| Look | L31, L30 and L29 on L27 and L26: a solid window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and in a narrow window the bar at the bottom is water glass too. The cards scroll out in a short, dark, grainy blur. Materials of L22, with the corners, edges and little flow of L23. The stopwatch is L32: a big dial of water glass with a violet lamp behind it, and glass buttons in green and red. The timer is L33: flat cards with the soft dial of a kitchen timer in each. The alarms are L34: the day as a ring of sky with a drop of water glass on it for each, and what rings is a notification (F20). |
+| Look | L31, L30 and L29 on L27 and L26: a solid window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and in a narrow window the bar at the bottom is water glass too. The cards scroll out in a short, dark, grainy blur. Materials of L22, with the corners, edges and little flow of L23. The stopwatch is L32: a big dial of water glass with a violet lamp behind it, and glass buttons in green and red. The timer is L33: flat cards with the soft dial of a kitchen timer in each. The alarms are L34: the day as a ring of sky with a drop of water glass on it for each, and what rings opens the island of the clock in the bar (F23), or else is a notification (F20). |
 | Layout | S12, built: the droplet rail, and the search bar in the middle of the top. Below 640 the rail comes down as a bar of icons at the bottom (S6) and the cards are wide and low (S7). The stopwatch is S13: the dial alone in the middle, and with laps beside its list, which scrolls under the glass in narrow windows. The rail and the bar have four sections (S16). The timer is S14: a grid of cards like that of the cities, with the one to set a time in first. The alarms are S15: the ring in the middle or a list, and in narrow windows a small ring with the list under it. |
 | Features | F1 (Timezones, with the search of F13 and the sky of F15), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built, and so are F2 (Alarm), F3 (Stopwatch) and F4 (Timer, with the colours of F17), the last two with the buttons of F16. A small helper rings alarms and timers with the window closed (F18), with the sounds of F19. F5 was never built and is dropped. There are commands (F21), and only one window (F22). |
 
@@ -1223,9 +1223,10 @@ To bring it back, add `Pomodoro` to `Section` in `src/ui.rs` and `icons::NUTRITI
 | F17 | A colour for each timer | Current, built (pull request 16) |
 | F18 | A helper that rings with the window closed | Current, built (pull request 17). What it shows is replaced by F20. |
 | F19 | Six sounds made for the clock, and any file | Current, built (pull request 17) |
-| F20 | What rings is a notification | Current, built (pull request 18) |
+| F20 | What rings is a notification | Current, built (pull request 18), where the bar doesn't show it (F23) |
 | F21 | Commands | Current, built (pull request 20) |
 | F22 | One window only | Current, built (pull request 20) |
+| F23 | Live activity in the bar | Current, built (pull request 21, and `ed1dd43` in shoji-bar-4) |
 
 ### F1: Timezones
 
@@ -1540,6 +1541,18 @@ The stopwatch of an open window follows them without the drops of F3.
 
 Built in pull request 20. A second start brings the window that is open to the front, through ShojiWM's `workspaces.get` and `windows.activate`, and ends. Two windows wrote over what the other kept. The open one holds `window.lock` in `~/.local/state/shojiwm-clock`.
 
+### F23: live activity in the bar
+
+Built in pull request 21 here, and on the branch `feat/clock-activity` of shoji-bar-4 (`src/clock_activity.rs`).
+
+![The pill, its island, and one that rings](docs/app/2026-12-27-bar-island.jpg)
+
+- **The bar works out the times itself** from the files of the clock, so the clock can be closed. The buttons run the commands of F21.
+- **Pill:** 60 long as the others, a ring of 15 that is 2.5 thick and empties in the colour of the timer (F17, dark), and the time, "6:10" or "1h04". That of the stopwatch fills once a minute, in the system colour. In front is what rings, then the timer that ends next, then paused ones and the stopwatch.
+- **Island:** a row for each with a ring of 40, 5 thick, the name, and the time at 26 px, weight 600. Pause and 1 min, or Resume and Stop. The stopwatch has Stop and Lap, or Resume and Reset for 20 s after it was stopped.
+- **When something rings** the island opens after 180 ms, on the overlay layer and without the keyboard. Clicks elsewhere go where they should, and it stays until it is answered. The ring is `#ffc069`.
+- **How the two talk:** `--ring` writes `ringing.json` (`key`, `name`, `time`, `note`, `other`, `timer`) and removes it at the end. It asks the bar with `clock` on its socket, and again every 3 s. Without an "ok" it sends the notification of F20.
+
 ## Speed
 
 Measured with `SHOJIWM_CLOCK_BENCH`, 9 s a section, in a window of 1120 x 800 on a screen of 3840 x 2160 at 60 Hz, scale 1.3, with a Radeon 780M. From the start of a frame until the graphics card is done with it, in ms. There are 16.7 for each.
@@ -1566,6 +1579,7 @@ What pull request 19 changed. It looks as before, but for the seconds drop of th
 Newest first.
 
 ### 27 December 2026
+- Pull request 21: what rings opens the island of the clock in the bar, which has a pill for timers and the stopwatch now (F23).
 - Pull request 20: commands for timers, the stopwatch and alarms (F21), and a second start brings the open window back (F22).
 - Pull request 19: every section draws in a fraction of the time, with the same look. What changed and what it takes is under Speed.
 - Pull request 18: the drop of L35 is gone and what rings is a notification (F20). Pomodoro (F5) is dropped, which leaves four sections (S16). `SHOJIWM_CLOCK_BENCH` measures the sections.
@@ -1605,7 +1619,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (after L35, S16, F22).
+1. Give it the next free ID (after L35, S16, F23).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.
