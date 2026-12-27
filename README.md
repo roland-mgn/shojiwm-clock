@@ -12,6 +12,7 @@ A system clock app for [ShojiWM](https://github.com/roland-mgn/ShojiWM), and the
 - **Stopwatch:** a big dial of water glass. A drop glides round its rim once a minute with a violet lamp behind it, a lap falls off it into the list, and a reset has everything flow back. It keeps counting while the window is closed. Built.
 - **Timer:** several at once, each a flat card with the soft dial of a kitchen timer that clicks back to zero. Set a time with wheels or arrows, twist a dial to change it, and give each one a name and a colour. They keep counting while the window is closed. Built.
 - **Alarm:** the day as a ring of sky, with a drop of water glass on it for each alarm. Press the ring to add one, drag it to another time, or type "15:30 stretch". The ring turns into a list and back. Each has its own days, sound and snooze. When one rings, a notification has Stop and Snooze, also with the window closed. Built.
+- **Commands:** `shojiwm-clock timer 10m tea`, `timer pause`, `stopwatch start`, `alarm 7:30 wake up`, `stop`, `snooze`. They work without the window. `shojiwm-clock help` has them all. Built.
 
 The sections are in the droplet rail at the left. Pointed at, it swells open with the names. In a narrow window it is a bar of icons at the bottom.
 

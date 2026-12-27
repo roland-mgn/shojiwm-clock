@@ -8,6 +8,7 @@ mod bar;
 mod cards;
 mod choose;
 mod cities;
+mod cli;
 mod controls;
 mod edges;
 mod face;
@@ -64,8 +65,15 @@ pub fn show_ring() -> Result<(), Box<dyn std::error::Error>> {
     ring::run()
 }
 
-/// Opens the window and stays until it is closed.
+pub use cli::{is_one as is_command, run as command};
+
+/// Opens the window and stays until it is closed. Where one is open already that comes to the front.
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+    // Two would write over what the other keeps. It is held until the program ends.
+    let lock = store::lock("window.lock");
+    if matches!(lock, Ok(None)) {
+        return shoji::activate();
+    }
     let size = size();
     ringer::see_to_it();
     App::new().app_id(shoji::APP_ID).run_shell(move || {

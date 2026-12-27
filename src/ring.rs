@@ -98,6 +98,17 @@ fn answer(which: Which, other: bool) {
     }
 }
 
+/// Answers what rings now, and says what that was.
+pub fn press(other: bool) -> Option<String> {
+    let now = timers::now();
+    let due = front(&due(now), None, now)?;
+    if other && due.nap.is_none() && matches!(due.which, Which::Alarm(_)) {
+        return Some(format!("{} doesn't snooze", due.name));
+    }
+    answer(due.which, other);
+    Some(format!("{}  {}", due.time, due.name))
+}
+
 /// How long ago that was, in words, from a minute on.
 fn ago(ms: i64) -> Option<String> {
     let minutes = ms / 60_000;

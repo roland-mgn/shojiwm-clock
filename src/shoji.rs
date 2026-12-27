@@ -142,6 +142,46 @@ fn news(line: &str) -> Vec<News> {
     }
 }
 
+/// The windows of the clock in what ShojiWM says about its workspaces.
+fn own_windows(v: &Value, ids: &mut Vec<String>) {
+    match v {
+        Value::Array(all) => all.iter().for_each(|v| own_windows(v, ids)),
+        Value::Object(o) => {
+            if o.get("appId").and_then(Value::as_str) == Some(APP_ID)
+                && let Some(id) = o.get("id").and_then(Value::as_str)
+            {
+                ids.push(id.to_string());
+            }
+            o.values().for_each(|v| own_windows(v, ids));
+        }
+        _ => {}
+    }
+}
+
+/// Brings the window that is open to the front.
+pub fn activate() -> Result<(), Box<dyn std::error::Error>> {
+    const OPEN: &str = "it is open already, and only ShojiWM can bring it to the front";
+    let mut stream = UnixStream::connect(socket().ok_or(OPEN)?).map_err(|_| OPEN)?;
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    let mut lines = BufReader::new(stream.try_clone()?).lines();
+    // Events come in between the answers.
+    let mut ask = |id: u64, method: &str, params: Value| -> Result<Value, Box<dyn std::error::Error>> {
+        writeln!(stream, "{}", json!({ "id": id, "method": method, "params": params }))?;
+        for line in lines.by_ref().take(100) {
+            let v: Value = serde_json::from_str(&line?)?;
+            if v.get("id").and_then(Value::as_u64) == Some(id) {
+                return Ok(v);
+            }
+        }
+        Err(OPEN.into())
+    };
+    let mut ids = Vec::new();
+    own_windows(&ask(1, "workspaces.get", json!({}))?, &mut ids);
+    let id = ids.first().ok_or(OPEN)?;
+    ask(2, "windows.activate", json!({ "windowId": id }))?;
+    Ok(())
+}
+
 impl Shoji {
     /// Connects, and connects again whenever ShojiWM comes back.
     pub fn connect(on_news: impl Fn(News) + 'static) -> Self {
@@ -223,6 +263,15 @@ mod tests {
         assert_eq!(v["method"], "clock.glass");
         assert_eq!(v["params"]["deep"], "#6750a4");
         assert_eq!(v["params"]["width"], 294.0);
+    }
+
+    #[test]
+    fn finds_its_own_window() {
+        let v = json!({ "result": { "monitors": [{ "workspaces": [{ "windows": [
+            { "id": "0x0", "appId": "zen" }, { "id": "0x3", "appId": "shojiwm-clock" } ] }] }] } });
+        let mut ids = Vec::new();
+        own_windows(&v, &mut ids);
+        assert_eq!(ids, ["0x3"]);
     }
 
     #[test]

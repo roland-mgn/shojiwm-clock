@@ -347,11 +347,12 @@ fn tick(ui: Ui) {
     });
 }
 
-/// Shows what the helper changed: it answers what rings while the window is open.
+/// Shows what others changed: the helper answers what rings, and there are commands (`cli.rs`).
 fn watch_store(ui: Ui) {
     let changed = ui_channel(move |file: String| match &file[..] {
         alarms::FILE => alarm::reload(ui),
         timers::FILE => timer::reload(ui),
+        crate::watch::FILE => stopwatch::reload(ui),
         _ => {}
     });
     store::follow(move |file| changed.send(file));

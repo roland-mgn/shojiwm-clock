@@ -177,6 +177,12 @@ impl Timer {
         }
     }
 
+    pub fn ring_if_due(&mut self, now: i64) {
+        if self.is_due(now) {
+            self.ring();
+        }
+    }
+
     /// How long until what it shows changes, or until it is over where that doesn't matter.
     pub fn next(&self, now: i64, seen: bool) -> Option<i64> {
         if !self.runs() {
