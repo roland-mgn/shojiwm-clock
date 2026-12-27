@@ -153,8 +153,9 @@ impl Camera {
     }
 }
 
-/// How long the world view takes to open, in milliseconds. `Ui::coming` counts them.
+/// How far `Ui::coming` counts while the world view opens, and how many milliseconds that takes.
 pub const LAND: f32 = 1080.0;
+pub const TAKES: u64 = 520;
 /// It closes by fading, and nothing in it moves.
 pub const FADE: Transition = Transition::ms(320).cubic_bezier(0.3, 0.0, 0.4, 1.0);
 /// The switch between the globe and the map comes last.

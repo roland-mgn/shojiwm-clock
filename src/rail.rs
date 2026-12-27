@@ -221,8 +221,8 @@ pub fn rail(ui: Ui) -> Div {
     // Pointed at with the pointer or with the keyboard. The bar at the bottom doesn't swell.
     let wanted = memo(move || !ui.narrow.get() && (hovered.get() || focus.get().is_some()));
     let much = move || if wanted.get() { 1.0 } else { 0.0 };
-    let open = follow(much, Transition::ms(500).cubic_bezier(0.2, 1.15, 0.3, 1.0));
-    let names = follow(much, Transition::ms(250).ease_out());
+    let open = follow(much, Transition::ms(240).cubic_bezier(0.2, 1.15, 0.3, 1.0));
+    let names = follow(much, Transition::ms(160).ease_out());
     // What is behind the glass where it is when shut, standing or lying.
     let over = ink(ui, move || {
         capsule(ui.size.get(), 0.0, ui.low.get().clamp(0.0, 1.0))

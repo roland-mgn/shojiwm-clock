@@ -300,6 +300,8 @@ impl Pair {
 const OUT: f32 = 300.0;
 const OPENS: f32 = 170.0;
 pub const APART: f32 = OPENS + 320.0;
+/// How long all of that takes when it is played, as it is quicker than it was drawn up.
+const TAKES: f32 = 240.0;
 /// How much faster it goes back.
 const BACK: f32 = 1.3;
 /// Room for the shadow around the glass.
@@ -309,7 +311,7 @@ const ROOM: f32 = 30.0;
 /// shows.
 pub fn drop_out(apart: Animated<f32>, on: bool) {
     let to = if on { APART } else { 0.0 };
-    let way = (to - apart.get_untracked()).abs() / if on { 1.0 } else { BACK };
+    let way = (to - apart.get_untracked()).abs() / APART * TAKES / if on { 1.0 } else { BACK };
     apart.to(to, Transition::ms(way as u64).linear());
 }
 

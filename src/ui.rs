@@ -18,6 +18,8 @@ use anti_webui::prelude::*;
 use std::time::Duration;
 
 pub const FONT: &str = "Roboto Flex";
+/// The big numbers of the stopwatch, the timers and the alarms.
+pub const NUMERALS: &str = "Clock Numerals";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Section {
@@ -232,7 +234,8 @@ impl Ui {
         self.split
             .to(if on { 1.0 } else { 0.0 }, self.flow().split());
         let to = if on { bar::APART } else { 0.0 };
-        let way = (to - self.apart.get_untracked()).abs() / if on { 1.0 } else { bar::BACK };
+        let way = (to - self.apart.get_untracked()).abs() / bar::APART * bar::TAKES
+            / if on { 1.0 } else { bar::BACK };
         self.apart.to(to, Transition::ms(way as u64).linear());
         // Cities are picked in the list, which the world view is over.
         if on {
@@ -311,7 +314,7 @@ impl Ui {
         self.coming.set(0.0);
         self.there.set(1.0);
         self.coming
-            .to(world::LAND, Transition::ms(world::LAND as u64).linear());
+            .to(world::LAND, Transition::ms(world::TAKES).linear());
     }
 
     /// What a city that was found is for: a look at it on the open map, or a new clock.

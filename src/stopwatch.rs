@@ -7,7 +7,7 @@ use crate::material::{Flow, mix, step};
 use crate::metrics::{INSET, RAIL, TABS, TOOLBAR};
 use crate::rail::move_window;
 use crate::theme::colour;
-use crate::ui::{FONT, Section, Ui, corner};
+use crate::ui::{NUMERALS, Section, Ui, corner};
 use crate::watch::{self, Watch};
 use anti_webui::core::animation::{Timeout, request_frame};
 use anti_webui::prelude::*;
@@ -39,13 +39,16 @@ const SIDES: f32 = 190.0;
 const UNDER: f32 = 54.0;
 const UNDER_LOW: f32 = 42.0;
 
+/// How fast a lap goes into the list, so that its drop is there after 420 ms. The times of it below are
+/// those at a speed of 1.
+const LAPS: f32 = 1.81;
 /// How long a drop falls, in milliseconds, and until its row is only a row.
 const FALL: f32 = 760.0;
 const LANDED: f32 = 1360.0;
 /// How long the laps take to make room for it.
 const MAKES_ROOM: f32 = 720.0;
 /// How long the list takes back to its start for that.
-const UNROLL: f32 = 460.0;
+const UNROLL: f32 = 255.0;
 /// How long a row takes to become a drop again, and how long that flows back.
 const SHRINK: f32 = 180.0;
 const FLOW: f32 = 420.0;
@@ -62,6 +65,12 @@ struct Fall {
     lap: usize,
     at: i64,
     angle: f32,
+}
+
+impl Fall {
+    fn age(&self, now: i64) -> f32 {
+        ms(now - self.at) * LAPS
+    }
 }
 
 /// Everything on its way back into the drop.
@@ -290,9 +299,9 @@ fn beat(ui: Ui) {
     let now = watch::now();
     s.now.set(now);
     if s.falls
-        .with_untracked(|f| f.iter().any(|f| ms(now - f.at) > LANDED))
+        .with_untracked(|f| f.iter().any(|f| f.age(now) > LANDED))
     {
-        s.falls.update(|f| f.retain(|f| ms(now - f.at) <= LANDED));
+        s.falls.update(|f| f.retain(|f| f.age(now) <= LANDED));
     }
     if s.back
         .with_untracked(|b| b.as_ref().is_some_and(|b| b.swept(now) >= 1.0))
@@ -732,7 +741,7 @@ fn looks(ui: Ui, calm: bool) -> Params {
         if !calm && !falls.is_empty() || back.is_some() {
             let now = s.now.get();
             for f in &falls {
-                let t = ms(now - f.at) / FALL;
+                let t = f.age(now) / FALL;
                 if t < 1.0 {
                     let behind = place.falling(f.angle, (t - 0.06).max(0.0));
                     let thin = mix(0.8, 0.4, glide(((t - 0.2) / 0.4).clamp(0.0, 1.0)));
@@ -864,10 +873,9 @@ const NUMBERS_LONG: f32 = 0.265;
 
 pub fn numbers(size: f32) -> Style {
     Style::default()
-        .font_family(FONT)
+        .font_family(NUMERALS)
         .text_size(size)
-        .font_weight(FontWeight(760))
-        .font_axis(b"wdth", 122.0)
+        .font_weight(FontWeight::BOLD)
 }
 
 fn time(ui: Ui) -> Div {
@@ -880,10 +888,9 @@ fn time(ui: Ui) -> Div {
     let part = memo(move || watch::hundredths(s.shown()));
     let laps = memo(move || s.watch.with(|w| w.laps.len()));
     let numbers_as = move |st: Style, much: f32| {
-        let n = numbers((size() * much).round());
-        st.text_size((size() * much).round())
-            .font_weight(n.font_weight.unwrap_or(FontWeight::BOLD))
-            .font_axis(b"wdth", 122.0)
+        st.font_family(NUMERALS)
+            .text_size((size() * much).round())
+            .font_weight(FontWeight::BOLD)
     };
     div()
         .absolute()
@@ -944,8 +951,8 @@ fn row(ui: Ui, n: usize, took: i64) -> Div {
     let age = memo(move || {
         let at = s
             .falls
-            .with(|f| f.iter().find(|f| f.lap == n).map(|f| f.at));
-        at.map_or(LANDED, |at| ms(s.now.get() - at))
+            .with(|f| f.iter().find(|f| f.lap == n).copied());
+        at.map_or(LANDED, |f| f.age(s.now.get()))
     });
     // How far it has turned into a drop again.
     let gone = memo(move || {
@@ -1101,7 +1108,7 @@ fn to_come(ui: Ui) -> f32 {
     let s = ui.stopwatch;
     s.falls.with(|f| {
         f.iter()
-            .map(|f| ROW * (1.0 - glide((ms(s.now.get() - f.at) / MAKES_ROOM).clamp(0.0, 1.0))))
+            .map(|f| ROW * (1.0 - glide((f.age(s.now.get()) / MAKES_ROOM).clamp(0.0, 1.0))))
             .sum()
     })
 }
@@ -1283,6 +1290,7 @@ mod tests {
 
     #[test]
     fn the_numbers_fit_between_the_marks() {
+        crate::font();
         let r = 200.0;
         for (whole, much) in [
             ("00:00", NUMBERS),

@@ -1,6 +1,6 @@
 [package]
 name = "shojiwm-clock"
-version = "0.1.0"
+version = "0.2.0-beta.1"
 edition = "2024"
 description = "A clock app for ShojiWM, built on AntiWebUI"
 publish = false

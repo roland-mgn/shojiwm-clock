@@ -46,6 +46,7 @@ pub fn run(words: &[String]) -> Result<String, String> {
             timer.name = name;
             let said = line(&timer, now);
             list.insert(0, timer);
+            timers::used(length);
             timers::save(&list);
             Ok(said)
         }

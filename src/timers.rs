@@ -318,9 +318,66 @@ pub fn save(list: &[Timer]) {
     crate::store::keep(FILE, &write(list));
 }
 
+const PRESETS: &str = "presets.json";
+/// Until there are enough that were used.
+const FIRST: [i64; 4] = [60, 300, 600, 1500];
+
+/// How often each length was started, as `{ "300": 4 }`. Those that were never are left out.
+fn uses(text: &str) -> Vec<(i64, u64)> {
+    let all: Value = serde_json::from_str(text).unwrap_or_default();
+    let all = all.as_object().into_iter().flatten();
+    all.filter_map(|(length, n)| Some((length.parse().ok()?, n.as_u64()?)))
+        .filter(|(length, n)| (1..=MOST).contains(length) && *n > 0)
+        .collect()
+}
+
+/// The four lengths that were started most, the shortest first.
+fn favourites(mut uses: Vec<(i64, u64)>) -> [i64; 4] {
+    uses.sort_by_key(|(length, n)| (std::cmp::Reverse(*n), *length));
+    let mut all: Vec<i64> = uses.into_iter().map(|(length, _)| length).collect();
+    all.extend(FIRST.iter().filter(|l| !all.contains(l)).collect::<Vec<_>>());
+    let mut four = [all[0], all[1], all[2], all[3]];
+    four.sort_unstable();
+    four
+}
+
+pub fn presets() -> [i64; 4] {
+    favourites(uses(&crate::store::read(PRESETS).unwrap_or_default()))
+}
+
+/// Counts one that was started.
+// shortcut: old habits count as much as new ones, let counts fade if the chips ever feel out of date
+pub fn used(length: i64) {
+    let mut all = uses(&crate::store::read(PRESETS).unwrap_or_default());
+    match all.iter_mut().find(|(l, _)| *l == length) {
+        Some((_, n)) => *n += 1,
+        None => all.push((length, 1)),
+    }
+    let all: serde_json::Map<_, _> = all.into_iter().map(|(l, n)| (l.to_string(), json!(n))).collect();
+    crate::store::keep(PRESETS, &format!("{:#}", Value::from(all)));
+}
+
+/// So many seconds, as short as it fits on a chip.
+pub fn brief(seconds: i64) -> String {
+    match (seconds / 3600, seconds / 60 % 60, seconds % 60) {
+        (_, 0, 0) | (0, _, 0) | (0, 0, _) => says(seconds),
+        _ => clock(seconds),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_times_used_most_come_up() {
+        assert_eq!(favourites(uses("")), FIRST);
+        assert_eq!(favourites(uses(r#"{"420": 1}"#)), [60, 300, 420, 600]);
+        let many = r#"{"90": 5, "240": 9, "5400": 2, "60": 1, "420": 3, "x": 7, "0": 9, "30": 0}"#;
+        assert_eq!(favourites(uses(many)), [90, 240, 420, 5400]);
+        assert_eq!(uses("[1]"), []);
+        assert_eq!([45, 300, 7200, 5400, 90].map(brief), ["45 s", "5 min", "2 h", "1:30:00", "1:30"]);
+    }
 
     #[test]
     fn counts_down_to_zero_and_not_before() {
