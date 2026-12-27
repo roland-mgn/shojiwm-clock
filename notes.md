@@ -943,7 +943,7 @@ Built in pull request 23. Asked for as "the blur looks off, and i dont like that
 
 - The 14 px strip in the colour of the ground under the small ring of the alarms is gone. On the see-through window of L36 it was a dark line.
 - **In AntiWebUI** the filter has to be on a box around the list. On the list itself, what it drew of the filter and of what scrolls get mixed up, and the list is cut off.
-- **Cost:** under Speed. Any change in a list has its edges drawn again over all of the window.
+- **Cost:** under Speed. Any change in a list has its edges drawn again over all of the window. Since 28 December 2026 only while something is out of view at either end: a list that fits has no filter, which looks the same.
 
 The code is `src/edges.rs` and `src/shaders/melt.wgsl`, which the alarms use too. `src/shaders/scatter.wgsl` is gone.
 
@@ -1745,6 +1745,17 @@ Pull request 23 against the beta of 22, on the same day on a screen at 165 Hz, o
 | Pull request 22 | 3.2 to 4.0, 6.0 to 8.6 (45 to 69) | 4.5, 6.9 (294) | 3.6, 5.6 to 6.0 (72 to 75) |
 | Pull request 23 | 4.3 to 5.0, 7.3 to 8.4 (54 to 76) | 4.7, 7.9 (295) | **4.8, 8.0 to 8.3 (121)** |
 
+Then the timers were brought back to what they took in pull request 22, with the same look (28 December 2026). The screen was at 60 Hz that day, so these don't compare with the table above. Two or three runs of 6 to 7 s each, median and in brackets how long the graphics card was busy, in ms a second. They vary a lot from run to run, so the timers were also measured with the frames of 3 s drawn 10 times without a pause, off the screen at 1120 x 800 and scale 1.3: median and 95% in ms, and how much of the window changes in a frame.
+
+| | Timezones | Alarm | Timer, two running | Timer, off the screen | Timer, 9 of them, off the screen |
+|---|---|---|---|---|---|
+| Pull request 22 | not measured | not measured | 2.4 to 4.5 (24 to 40) | 1.12, 1.16 to 1.22 (520k pixels) | 1.50, 1.61 (674k) |
+| Pull request 23, before | 1.7 to 3.7 (33 to 41) | 5.0 to 5.2 (171 to 173) | 3.0 to 4.6 (30 to 37) | 1.52 to 1.56, 1.69 (780k) | 1.74 to 1.79, 1.93 to 2.10 (780k) |
+| Pull request 23, after | 1.5 to 3.7 (30 to 47) | 4.9 to 5.1 (169 to 170) | **2.4 to 3.4 (29 to 30)** | **1.17, 1.23 to 1.24 (520k)** | 1.73 to 1.76, 1.91 to 1.94 (674k) |
+
+- **Glass of Edit in the timers:** its box was as wide as the window since F25, so every tick had the top of the window drawn again. It is **INSET + 56 + 30** wide at the right edge now, as in pull request 22, and as wide as the window only while Select all and Delete are out.
+- **Edges (L38):** no filter while nothing is out of view. With more timers than fit it is there, and costs about 0.25 of those ms a frame.
+
 What pull request 19 changed. It looks as before, but for the seconds drop of the city clocks, which can be half a pixel off.
 
 - **Parameters of a shader** are read where they are, which AntiWebUI does since [its pull request 2](https://github.com/roland-mgn/AntiWebUI/pull/2). Every pixel copied all of them before, 4.8 KB for the ring of the alarms.
@@ -1758,6 +1769,9 @@ What pull request 19 changed. It looks as before, but for the seconds drop of th
 ## Change log
 
 Newest first.
+
+### 28 December 2026
+- Pull request 23, too: running timers draw about as fast as in the first beta again, with the same look. What changed and what it takes is under Speed.
 
 ### 27 December 2026
 - Pull request 23, from notes on a canvas of the screens: L38 lets lists melt at their edges, L39 puts lines in the list of alarms, L40 pours the colours of a timer out in a line, S18 moves the button of the alarms, and F25 to F27 are picking and dragging timers, and cancelling an alarm.

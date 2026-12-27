@@ -1,12 +1,12 @@
 //! The timers: flat cards, each with the soft dial of a kitchen timer, which clicks back to zero. In the
 //! first one a time is set. How they count is in `timers.rs`.
 
-use crate::bar::{Edits, FIRST, HEIGHT, STRIP, TOP, edit_buttons, edit_drops, layout};
+use crate::bar::{EDIT, Edits, FIRST, HEIGHT, STRIP, TOP, edit_buttons, edit_drops, layout};
 use crate::cards::{ABOVE, Grid, MARK, fit, margin, mark, name_text, undoing};
 use crate::controls::{Drops, Pair, Tint, drop_out, icon, press, ringed, split_button, swell, water};
 use crate::edges::{Melt, melting};
 use crate::material::{Flow, hex, mix, step};
-use crate::metrics::GAP;
+use crate::metrics::{GAP, INSET};
 use crate::rail::move_window;
 use crate::stopwatch::numbers;
 use crate::theme::colour;
@@ -1431,6 +1431,11 @@ pub fn edit(ui: Ui) -> Show {
             });
             let hands: [Interaction; 3] = std::array::from_fn(|_| Interaction::new());
             let swells = hands.map(|i| swell(ui, i));
+            // All that glass covers is drawn again with any change in it, so it only gets wide for what
+            // drops out of Edit.
+            let left = memo(move || {
+                if ui.apart.get() > 0.0 { 0.0 } else { (ui.main().0 - INSET - EDIT - 30.0).max(0.0) }
+            });
             let glass = water(ui, move || {
                 let mut drops = Drops {
                     line: TOP + HEIGHT * 0.5,
@@ -1438,13 +1443,16 @@ pub fn edit(ui: Ui) -> Show {
                     ..Drops::default()
                 };
                 edit_drops(ui, &at.get(), swells, 1.0, &mut drops);
+                for piece in &mut drops.pieces {
+                    piece[0] -= left.get();
+                }
                 drops
             })
             .absolute()
-            .left(0.0)
             .top(0.0)
             .right(0.0)
-            .h(STRIP);
+            .h(STRIP)
+            .dyn_style(move |s| s.left(left.get()));
             let dark = follow(move || ui.pal.get().dark, Transition::ms(1));
             let edits = Edits {
                 empty: memo(move || all.list.with(Vec::is_empty)),

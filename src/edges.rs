@@ -54,7 +54,12 @@ pub fn melting(list: Div, melt: impl Fn() -> Melt + 'static) -> Div {
     div()
         .absolute()
         .inset(0.0)
-        .filter(move || Image::content().through(&MELT, melt()))
+        .filter(move || {
+            // With nothing out of view it would change nothing, but be made again for all of the window
+            // with every change in the list.
+            let melt = melt();
+            (melt.much != [0.0; 2]).then(|| Image::content().through(&MELT, melt))
+        })
         .child(list)
 }
 
