@@ -287,7 +287,7 @@ impl Timer {
     }
 }
 
-const FILE: &str = "timers.json";
+pub const FILE: &str = "timers.json";
 
 fn parse(text: &str) -> Option<Vec<Timer>> {
     let list: Value = serde_json::from_str(text).ok()?;

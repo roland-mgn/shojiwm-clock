@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alarm layouts</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,80..115,300..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL@20,500,0..1&icon_names=add,alarm,hourglass_bottom,nutrition,schedule,timer&display=block">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d9d0ee,#17131f);--ink:light-dark(#1b1626,#f1edf8);--soft:light-dark(#4d4560,#b9b0cb);--on:light-dark(#4b3a80,#d0bcff);--onink:light-dark(#fff,#1b1626)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Roboto Flex",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1168px;margin:auto;padding:24px clamp(16px,2vw,24px) 48px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.08;font-weight:650;font-stretch:110%;margin:0 0 14px}
+button,input{font:inherit;color:inherit}
+#tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+#tabs button{min-height:44px;padding:0 18px;border:0;border-radius:22px;background:none;font-weight:600;cursor:pointer}
+#tabs button:hover{background:light-dark(#0000000f,#ffffff14)}
+#tabs button[aria-pressed=true]{background:var(--on);color:var(--onink)}
+.foot{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:start;justify-content:space-between;margin-top:20px}
+.foot p{margin:0;max-width:68ch;color:var(--soft)}
+#again{min-height:44px;padding:0 18px;border:0;border-radius:22px;background:light-dark(#0000000f,#ffffff14);font-weight:600;cursor:pointer}
+:focus-visible{outline:3px solid #a78bf0;outline-offset:1px}
+.scroll{overflow-x:auto;border-radius:20px}
+#stage{position:relative;width:100%;min-width:640px;aspect-ratio:1120/800}
+#win{position:absolute;left:0;top:0;width:1120px;height:800px;transform-origin:0 0;border-radius:20px;overflow:hidden;background:#1c1e24;color:#f4f4f7;font-size:13px;line-height:1.3;font-weight:500;font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none;box-shadow:0 0 0 .5px #0008}
+#win:after{content:"";position:absolute;inset:0;border-radius:20px;box-shadow:inset 0 0 0 1px #ffffff21;pointer-events:none}
+canvas{position:absolute;inset:0;width:1120px;height:800px}
+.dots{position:absolute;left:19px;top:19px;display:flex;gap:9px}.dots i{width:14px;height:14px;border-radius:50%}
+.i{font-family:"Material Symbols Outlined";font-size:20px;line-height:1;font-weight:500;width:1em;height:1em;overflow:hidden;font-feature-settings:"liga"}
+#rail{position:absolute;left:8px;top:286px;width:52px;height:228px;padding:4px 0;display:grid;place-items:center}
+#rail span{width:40px;height:40px;border-radius:50%;display:grid;place-items:center}
+#rail .at{background:#d0bcff;color:#1c1e24}#rail .at .i{font-variation-settings:"FILL" 1}
+#edit{position:absolute;right:8px;top:8px;width:56px;height:36px;display:grid;place-items:center}
+#new{position:absolute;left:400px;top:8px;width:320px;height:36px;display:flex;align-items:center;gap:6px;padding:0 12px 0 10px;margin:0}
+#new input{flex:1;height:36px;border:0;padding:0;background:none;outline:0;font-size:13px;font-weight:500;caret-color:#d0bcff;user-select:text;-webkit-user-select:text}
+#new input::placeholder{color:#f4f4f7;opacity:.8}
+#over{position:absolute;inset:0;transition:opacity .2s}
+#over>*{position:absolute;left:0;top:0}
+.hit{border:0;padding:0;background:none;border-radius:50%;cursor:pointer;touch-action:none}
+.can .hit{cursor:grab}.can .hit:active{cursor:grabbing}
+.off{opacity:.62}
+.t{white-space:nowrap;pointer-events:none}
+.t b{display:block;font-weight:500}.t span{display:block;font-weight:600}.t small{display:block;font-size:13px;color:#b9bbc5}
+/* A */
+.A .t{width:128px;margin-left:-64px;text-align:center}
+.A .t b{line-height:1;font-size:21px;font-weight:650;font-stretch:112%;text-shadow:0 1px 6px #0006}
+.A .t span{font-size:15px;white-space:normal;line-height:1.15;margin-bottom:2px}
+/* B */
+.B .t{width:120px;margin-left:-60px;text-align:center;text-shadow:0 1px 5px #0009}
+.B .t b{font-size:15px;font-weight:650}.B .t small{color:#eceef4}
+.tick{color:#e6e8f0;font-size:12px;width:40px;margin-left:-20px;text-align:center;pointer-events:none;text-shadow:0 1px 4px #000a}
+.rows{left:72px!important;top:324px!important;width:1028px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;grid-auto-flow:row}
+.row{height:84px;border-radius:20px;background:#2a2d36;display:flex;align-items:center;gap:20px;padding:0 20px 0 24px;transition:background .2s}
+.row:hover{background:#353944}
+.row b{font-size:30px;font-weight:650;font-stretch:112%;letter-spacing:-.01em;width:100px}
+.row p{flex:1;margin:0}.row p span{display:block;font-size:15px;font-weight:600}.row p small{font-size:13px;color:#b0b2bb}
+.sw{position:relative;width:52px;height:30px;flex:none;border:0;border-radius:15px;background:#ffffff1f;cursor:pointer;transition:background .25s}
+.sw:after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#f4f4f7;transition:left .32s cubic-bezier(.1,.9,.2,1),width .32s cubic-bezier(.1,.9,.2,1)}
+.sw:active:after{width:30px}.sw[aria-checked=true]{background:#d0bcff}.sw[aria-checked=true]:after{left:25px;background:#1c1e24}.sw[aria-checked=true]:active:after{left:19px}
+/* C */
+.C .t b{font-size:46px;line-height:1;font-weight:650;font-stretch:112%;letter-spacing:-.015em;margin-bottom:18px}
+.C .t span{font-size:17px}.C .t small{color:#eceef4}
+.C .t{text-shadow:0 1px 6px #0005}.C .hit{border-radius:20px}
+/* D */
+.D .t{width:130px}.D .t b{font-size:17px;font-weight:650}.D .t span{font-weight:500;color:#d5d7df}.D .t small{display:none}
+.hero{left:586px!important;top:428px!important;width:360px;margin:-98px 0 0 -180px;text-align:center;pointer-events:none}
+.hero span{display:block;font-size:19px;font-weight:600;font-stretch:108%}
+.hero b{display:block;font-size:92px;line-height:1.2;font-weight:680;font-stretch:112%;letter-spacing:-.02em}
+.hero small{font-size:16px;color:#b0b2bb}
+</style>
+</head>
+<body>
+<main>
+<h1>Four layouts for the alarms</h1>
+<div id="tabs"></div>
+<div class="scroll"><div id="stage"><div id="win">
+  <canvas id="c"></canvas>
+  <div class="dots"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+  <div id="rail" aria-hidden="true"><span><i class="i" style="font-style:normal">schedule</i></span><span class="at"><i class="i" style="font-style:normal">alarm</i></span><span><i class="i" style="font-style:normal">timer</i></span><span><i class="i" style="font-style:normal">hourglass_bottom</i></span><span><i class="i" style="font-style:normal">nutrition</i></span></div>
+  <div id="over"></div>
+  <form id="new"><span class="i">add</span><input id="say" placeholder="New alarm, like 15:30 stretch" aria-label="New alarm" autocomplete="off" spellcheck="false"></form>
+  <div id="edit" aria-hidden="true">Edit</div>
+</div></div></div>
+<div class="foot"><p id="about"></p><button id="again">Start over</button></div>
+</main>
+<script src="sky.js"></script>
+<script src="glass.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

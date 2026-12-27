@@ -112,16 +112,55 @@ fn column(keys: &[(f32, Column); 9], height: f32) -> Column {
 /// The same for a sun that is on its way down by `evening`, from 0 in the morning to 1, and for a
 /// theme that is `dark` at 1 and light at 0.
 fn colours(height: f32, evening: f32, dark: f32) -> Column {
-    static KEYS: OnceLock<[[(f32, Column); 9]; 4]> = OnceLock::new();
-    let keys = KEYS.get_or_init(|| {
-        [PALE_MORNING, PALE_EVENING, MORNING, EVENING].map(|k| k.map(|(h, row)| (h, row.map(lab))))
-    });
+    let keys = keys();
     let of = |n: usize| {
         let (a, b) = (column(&keys[n], height), column(&keys[n + 1], height));
         std::array::from_fn(|i| between(a[i], b[i], evening))
     };
     let (pale, deep): (Column, Column) = (of(0), of(2));
     std::array::from_fn(|i| between(pale[i], deep[i], dark))
+}
+
+fn keys() -> &'static [[(f32, Column); 9]; 4] {
+    static KEYS: OnceLock<[[(f32, Column); 9]; 4]> = OnceLock::new();
+    KEYS.get_or_init(|| {
+        [PALE_MORNING, PALE_EVENING, MORNING, EVENING].map(|k| k.map(|(h, row)| (h, row.map(lab))))
+    })
+}
+
+/// All of the colours for a shader that has the sky of a whole day in it: those of the morning and then
+/// those of the evening, by the height of the sun, which is the fourth number of each.
+pub const TABLE: usize = 2 * 9 * COLOURS;
+
+pub fn table(dark: f32) -> [[f32; 4]; TABLE] {
+    let keys = keys();
+    std::array::from_fn(|n| {
+        let (when, key, c) = (n / (9 * COLOURS), n / COLOURS % 9, n % COLOURS);
+        let (height, pale) = keys[when][key];
+        let [l, a, b] = between(pale[c], keys[when + 2][key].1[c], dark);
+        [l, a, b, height]
+    })
+}
+
+/// How the sun goes over a place on the day that starts `at`: the sine of its height is the first
+/// number and the second times the cosine of its angle, which starts at the third and goes round once.
+pub fn day(at: Timestamp, (lat, lon): (f32, f32)) -> [f32; 3] {
+    let (down, over) = sun(at + jiff::SignedDuration::from_hours(12));
+    let (lat, down) = (lat.to_radians(), down.to_radians());
+    [
+        lat.sin() * down.sin(),
+        lat.cos() * down.cos(),
+        (lon - over).to_radians() + std::f32::consts::PI,
+    ]
+}
+
+/// Where this computer is, as far as its time zone tells: the city of that, or a place that has its time
+/// from the sun.
+pub fn here() -> (f32, f32) {
+    let zone = crate::time::here();
+    let hours = crate::time::now().to_zoned(zone.clone()).offset().seconds() as f32 / 3600.0;
+    let city = zone.iana_name().and_then(crate::cities::of_zone);
+    city.map_or((45.0, hours * 15.0), |c| (c.lat, c.lon))
 }
 
 /// The luminance of a colour in Oklab.
@@ -192,6 +231,11 @@ impl Sky {
         let t = down.clamp(0.0, 1.0) * (COLOURS - 1) as f32;
         let i = (t as usize).min(COLOURS - 2);
         luminance(between(self.colours[i], self.colours[i + 1], t - i as f32))
+    }
+
+    /// Its colours in Oklab from the top down, and the magnitude of the faintest star.
+    pub fn rows(&self) -> ([[f32; 4]; COLOURS], f32) {
+        (self.colours.map(|[l, a, b]| [l, a, b, 0.0]), self.faintest)
     }
 
     /// Whether what is written this far down has to be dark: 1 if so, and 0 for white. In the dark
@@ -347,6 +391,21 @@ mod tests {
         let night = Sky::new(at("2026-12-26T21:00:00Z"), ROME, 1.0);
         assert_eq!(night.colours, NIGHT.map(lab));
         assert_eq!(night.colours, Sky::new(at("2026-12-27T03:00:00Z"), ROME, 1.0).colours);
+    }
+
+    #[test]
+    fn a_day_in_a_shader_is_the_same_day() {
+        let start = at("2026-12-25T23:00:00Z");
+        let [a, b, from] = day(start, ROME);
+        let table = table(1.0);
+        for hour in 0..24 {
+            let when = start + jiff::SignedDuration::from_hours(hour);
+            let turn = from + hour as f32 / 24.0 * std::f32::consts::TAU;
+            let height = sun_height(sun(when), ROME.0, ROME.1);
+            assert!((a + b * turn.cos() - height).abs() < 0.01, "{hour}");
+        }
+        assert_eq!(table[5][..3], lab(NIGHT[5]));
+        assert_eq!(table[9 * COLOURS + 3 * COLOURS], [lab(DUSK[0])[0], lab(DUSK[0])[1], lab(DUSK[0])[2], -3.1]);
     }
 
     #[test]

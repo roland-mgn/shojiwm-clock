@@ -1,8 +1,12 @@
 //! What the app keeps, in `~/.local/state/shojiwm-clock`: the cities that were picked in `cities.json`,
-//! and what others write there with `keep`.
+//! and what others write there with `keep`. The window and the helper that rings are two programs that
+//! share these files, so each hears of what the other writes.
 
 use crate::cities::{self, City};
+use rustix::event::{PollFd, PollFlags, poll};
+use rustix::fs::inotify;
 use serde_json::{Value, json};
+use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 
 /// What a new clock starts with, after the city of this computer's own time zone.
@@ -16,11 +20,46 @@ const FIRST: [(&str, &str); 5] = [
 
 const CITIES: &str = "cities.json";
 
-fn path(file: &str) -> Option<PathBuf> {
+/// The folder that all of it is in.
+pub fn folder() -> Option<PathBuf> {
     let base = std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state")))?;
-    Some(base.join("shojiwm-clock").join(file))
+    Some(base.join("shojiwm-clock"))
+}
+
+fn path(file: &str) -> Option<PathBuf> {
+    Some(folder()?.join(file))
+}
+
+/// Tells of files that are written in a folder or moved into it, as an inotify watch that can be polled
+/// and doesn't block.
+pub fn changes(folder: &Path) -> rustix::io::Result<OwnedFd> {
+    use inotify::{CreateFlags, WatchFlags};
+    let watch = inotify::init(CreateFlags::CLOEXEC | CreateFlags::NONBLOCK)?;
+    inotify::add_watch(&watch, folder, WatchFlags::CLOSE_WRITE | WatchFlags::MOVED_TO)?;
+    Ok(watch)
+}
+
+/// Calls this from another thread with the name of each file that is written from now on, as the window
+/// and the helper both change them.
+pub fn follow(tell: impl Fn(String) + Send + 'static) {
+    let Some(folder) = folder() else { return };
+    let run = move || -> std::io::Result<()> {
+        std::fs::create_dir_all(&folder)?;
+        let watch = changes(&folder)?;
+        let mut buffer = [std::mem::MaybeUninit::uninit(); 4096];
+        loop {
+            poll(&mut [PollFd::new(&watch, PollFlags::IN)], None)?;
+            let mut names = inotify::Reader::new(&watch, &mut buffer);
+            while let Ok(event) = names.next() {
+                if let Some(name) = event.file_name().and_then(|n| n.to_str().ok()) {
+                    tell(name.to_string());
+                }
+            }
+        }
+    };
+    let _ = std::thread::Builder::new().name("store".into()).spawn(run);
 }
 
 /// What is in one of the files, if it is there.
@@ -42,7 +81,7 @@ fn replace(path: &Path, text: &str) -> std::io::Result<()> {
         std::fs::create_dir_all(dir)?;
     }
     // Written beside it first, so a crash never leaves half a file.
-    let new = path.with_extension("new");
+    let new = path.with_extension(format!("{}.new", std::process::id()));
     std::fs::write(&new, text)?;
     std::fs::rename(new, path)
 }

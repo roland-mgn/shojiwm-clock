@@ -9,12 +9,16 @@ publish = false
 # The same fork as shoji-bar-4, at the commit that paints each damaged pixel once
 # (https://github.com/roland-mgn/AntiWebUI/commit/8758b87), without which shadows and fine lines
 # flicker. Both have to name the same commit.
-anti-webui = { git = "https://github.com/roland-mgn/AntiWebUI.git", rev = "8758b87aba9d3d008f58c7367d6ef3f6485cc5c9" }
+anti-webui = { git = "https://github.com/roland-mgn/AntiWebUI.git", rev = "8758b87aba9d3d008f58c7367d6ef3f6485cc5c9", features = ["wayland-shell"] }
 # Only the icons that are used end up in the program.
 anti-webui-symbols-outlined = { git = "https://github.com/roland-mgn/AntiWebUI.git", rev = "8758b87aba9d3d008f58c7367d6ef3f6485cc5c9" }
 jiff = "0.2"
 png = "0.18"
+# Waits for a moment of the clock and for changed files.
+rustix = { version = "1", features = ["event", "fs", "process", "time"] }
 serde_json = "1"
+# Asks the desktop for its window to pick a file in.
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 
 [profile.dev]
 opt-level = 1

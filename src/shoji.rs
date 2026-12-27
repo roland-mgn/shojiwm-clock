@@ -7,6 +7,7 @@
 //! ShojiWM, or with a configuration that doesn't know the method, the window has its own colours.
 
 use crate::material::{Glass, hex, pair_from};
+use crate::store;
 use crate::theme::Scheme;
 use anti_webui::prelude::*;
 use serde_json::{Value, json};
@@ -74,6 +75,25 @@ fn scheme(v: &Value) -> Option<Scheme> {
         pale,
     })
 }
+
+/// The colours that ShojiWM told last, for the drop, which doesn't ask itself.
+pub fn kept() -> Scheme {
+    let read = || {
+        let v: Value = serde_json::from_str(&store::read(COLOURS)?).ok()?;
+        let (deep, pale) = (read_hex(v.get("deep")?)?, read_hex(v.get("pale")?)?);
+        Some(Scheme { dark: v.get("dark")?.as_bool()?, deep, pale })
+    };
+    read().unwrap_or_default()
+}
+
+pub fn keep(s: &Scheme) {
+    if *s != kept() {
+        let v = json!({ "dark": s.dark, "deep": write_hex(s.deep), "pale": write_hex(s.pale) });
+        store::keep(COLOURS, &v.to_string());
+    }
+}
+
+const COLOURS: &str = "colours";
 
 fn request(f: &Frost) -> String {
     let g = &f.glass;
