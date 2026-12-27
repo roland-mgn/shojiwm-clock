@@ -46,6 +46,11 @@ static SCATTER: Shader<Params> = Shader::new(
     ),
 );
 
+pub fn preload() {
+    SIDEWAYS.preload();
+    SCATTER.preload();
+}
+
 /// One edge, where `hidden` is how much of what scrolls is out of view behind it.
 fn edge(ui: Ui, bottom: bool, hidden: impl Fn() -> f32 + 'static) -> Div {
     let much = memo(move || (hidden() / COMES).clamp(0.0, 1.0));

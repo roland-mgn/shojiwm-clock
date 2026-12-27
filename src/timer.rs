@@ -380,6 +380,10 @@ struct Params {
 
 static CARD: Shader<Params> = Shader::new("timer", include_str!("shaders/timer.wgsl"));
 
+pub fn preload() {
+    CARD.preload();
+}
+
 /// The light and the shadow on a dial, in the light theme and in the dark one.
 const HI: (u32, u32) = (0xffffff, 0x3b404c);
 const LO: (u32, u32) = (0xbdbec8, 0x17191f);
@@ -1312,6 +1316,9 @@ pub fn panel(ui: Ui) -> Div {
         .child(list(ui))
 }
 
+/// The box of its glass, with room for the shadow.
+const EDIT: f32 = bar::EDIT + INSET + 30.0;
+
 /// Edit, where it is over the cities too.
 pub fn edit(ui: Ui) -> Show {
     let all = ui.timers;
@@ -1329,13 +1336,13 @@ pub fn edit(ui: Ui) -> Show {
             let glass = water(ui, move || {
                 let ((x, w), by, much) = (at(), swells.get(), there.get());
                 let half = CONTROL * 0.5;
-                let piece = [x + w * 0.5, INSET + half, (w * 0.5 + by) * much, (half + by) * much];
+                let piece = [x - ui.main().0 + EDIT + w * 0.5, INSET + half, (w * 0.5 + by) * much, (half + by) * much];
                 Drops::one(piece, ui.pal.get().dark)
             })
             .absolute()
-            .left(0.0)
             .right(0.0)
             .top(0.0)
+            .w(EDIT)
             .h(bar::STRIP);
             let button = bar::control(ui, i, move || ui.pal.get().dark, at)
                 .child(bar::middle().child("Edit").dyn_style(move |s| {

@@ -473,7 +473,20 @@ fn bench(ui: Ui) {
     set_timeout(Duration::from_secs(seconds), anti_webui::core::window::quit);
 }
 
+/// Has everything compiled before the first frame, so that no section is late when it is first opened.
+fn preload() {
+    crate::face::preload();
+    crate::sky::preload();
+    crate::controls::preload();
+    crate::edges::preload();
+    rail::preload();
+    stopwatch::preload();
+    alarm::preload();
+    timer::preload();
+}
+
 pub fn root() -> Div {
+    preload();
     let ui = Ui::new();
     tick(ui);
     watch_materials(ui);

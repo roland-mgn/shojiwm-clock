@@ -1432,7 +1432,7 @@ Built in pull request 15. It looks as L32, laid out as S13.
 - **Reset:** every row in view draws together into a drop in 180 ms, the lowest first, and flows back in 420 ms, faster and faster. The drop goes the short way to the top in 440 ms and 110 ms more for each radian, with its tail reaching to where it was 70 ms ago and the lamp 95 ms behind. The numbers run to zero with it.
 - **Fastest and slowest** lap in green and red, from two laps on.
 - **It keeps counting** in another section, with the window closed, and after a restart. It is kept by the time of day in `~/.local/state/shojiwm-clock/stopwatch.json`: `since` (milliseconds since 1970, or null while it stands still), `before` (what it had counted until then) and `laps`.
-- **In another section** a small drop circles the icon in the rail, 0.125 of the icon in radius, five times a second.
+- **In another section** a small drop circles the icon in the rail, 0.125 of the icon in radius, five times a second, and once a second since pull request 19.
 - **Keys:** Space starts and stops, L takes a lap, R resets.
 - **Turned down:** laps as bars or as differences, stopping when the window closes.
 
@@ -1526,12 +1526,26 @@ Measured with `SHOJIWM_CLOCK_BENCH`, 9 s a section, in a window of 1120 x 800 on
 | | Timezones | Stopwatch, running with 3 laps | Alarm, from the ring to the list and back | Timer, two running |
 |---|---|---|---|---|
 | Pull request 18, median and 95% | 11.8, 19.6 | 59.3, 75.2 | 499.9, 516.1 | 11.2, 20.6 |
+| With AntiWebUI at `07d907a` | 11.7, 18.4 | 9.3, 12.5 | 9.3, 15.9 | 11.6, 19.8 |
+| Pull request 19 | **1.8, 4.9** | **3.5, 4.6** | **3.2, 5.1** | **3.3, 6.7** |
+| Graphics card busy, ms a second: pull request 18, 19 | 160, **24** | 1359, **109** | 1606, **106** | 138, **40** |
+
+What pull request 19 changed. It looks as before, but for the seconds drop of the city clocks, which can be half a pixel off.
+
+- **Parameters of a shader** are read where they are, which AntiWebUI does since [its pull request 2](https://github.com/roland-mgn/AntiWebUI/pull/2). Every pixel copied all of them before, 4.8 KB for the ring of the alarms.
+- **Glass:** whatever changes within what a piece of glass reads has all of that drawn again. So clear glass has one blur of **4** in place of two of 0.7 and 14, the one of 14 is only there while glass is milky, and the boxes of the rail, the split buttons and the Edit of the timers end **30** around the glass. They were 60 around the rail and as wide as the window.
+- **Stopwatch:** the running drop is a layer of its own, on a grid of 20, and covers the window only while other drops are on their way. The lamp and the dial move on every **50 ms**, in which the lamp gets about a pixel further.
+- **The drop at the icon of the stopwatch** in the rail (F3) moves once a second. It was five times.
+- **City clocks:** the seconds drop has a small box, and the hands and the sky stay as they are.
+- **Alarms:** without the list only the ring is drawn, and 60 around it.
+- All shaders are compiled before the first frame.
 
 ## Change log
 
 Newest first.
 
 ### 27 December 2026
+- Pull request 19: every section draws in a fraction of the time, with the same look. What changed and what it takes is under Speed.
 - Pull request 18: the drop of L35 is gone and what rings is a notification (F20). Pomodoro (F5) is dropped, which leaves four sections (S16). `SHOJIWM_CLOCK_BENCH` measures the sections.
 - Pull request 17: F2 is the alarm, a ring of the day's sky with a drop of water glass for each (L34), which turns into a list and back (S15). F18 rings alarms and timers with the window closed, as a drop that falls out of the bar (L35), and F19 has the sounds for that.
 - Pull request 16: F4 is the timer, with the soft kitchen timer dials of L33 on the flat cards of S14, and F17 gives each one a colour from a list. The buttons of F16 get Apple's green, orange and red, also in the stopwatch.

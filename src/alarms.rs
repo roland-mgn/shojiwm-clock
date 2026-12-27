@@ -361,7 +361,7 @@ pub fn read_typed(text: &str, now: i16) -> Option<(String, i16)> {
             _ => continue,
         };
         if let Ok(count) = count.parse::<i16>()
-            && (1..=i16::from(DAY) / scale).contains(&count)
+            && (1..=DAY / scale).contains(&count)
         {
             found = Some((n..end, (now + count * scale) % DAY));
             break;

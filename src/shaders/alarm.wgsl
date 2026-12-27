@@ -146,7 +146,7 @@ fn lens(t: f32, width: f32) -> f32 {
 
 fn paint(f: Frag) -> vec4<f32> {
     let px = 1.0 / aw_box.scale;
-    let p = f.px / aw_box.scale;
+    let p = f.px / aw_box.scale + params.shape.yz;
     let theme = params.sun.w;
     let d = field(p);
     var c = behind(p, true);
