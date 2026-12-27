@@ -1,7 +1,7 @@
 //! What the buttons are made of.
 
 use crate::material::{Flow, mix, step};
-use crate::theme;
+use crate::theme::{self, Palette};
 use crate::ui::Ui;
 use anti_webui::core::animation::set_timeout;
 use anti_webui::prelude::*;
@@ -46,9 +46,13 @@ pub fn press(ui: Ui, d: Div) -> Div {
 
 /// The ring around what the keyboard is at.
 pub fn ringed(s: Style, ui: Ui) -> Style {
+    outlined(s, &ui.pal.get())
+}
+
+pub fn outlined(s: Style, p: &Palette) -> Style {
     s.outline(3.0_f32)
         .outline_offset(1.0_f32)
-        .outline_color(ui.pal.get().accent.with_alpha(0.75))
+        .outline_color(p.accent.with_alpha(0.75))
 }
 
 pub const PIECES: usize = 6;
