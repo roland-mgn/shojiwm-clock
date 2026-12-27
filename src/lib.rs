@@ -15,6 +15,8 @@ mod stopwatch;
 mod store;
 mod theme;
 mod time;
+mod timer;
+mod timers;
 mod ui;
 mod watch;
 mod world;

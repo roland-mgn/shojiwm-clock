@@ -72,10 +72,10 @@ fn edge(ui: Ui, bottom: bool, hidden: impl Fn() -> f32 + 'static) -> Div {
         })
 }
 
-/// Both edges of a list that is `tall` high in all.
-pub fn edges(ui: Ui, tall: Memo<f32>) -> [Div; 2] {
-    let above = move || ui.scrolled.get();
-    let below = move || tall.get() - ui.main().1 - ui.scrolled.get();
+/// Both edges of a list that is `tall` high in all and `scrolled` down this far.
+pub fn edges(ui: Ui, scrolled: Signal<f32>, tall: Memo<f32>) -> [Div; 2] {
+    let above = move || scrolled.get();
+    let below = move || tall.get() - ui.main().1 - scrolled.get();
     [
         edge(ui, false, above).top(0.0).h(TOP),
         edge(ui, true, below)

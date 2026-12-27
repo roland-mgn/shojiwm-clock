@@ -18,11 +18,11 @@ const TOP: f32 = INSET;
 const HEIGHT: f32 = CONTROL;
 /// Edit and End are the same button and equally wide, so nothing about it changes when the others
 /// come out of it.
-const EDIT: f32 = 56.0;
+pub const EDIT: f32 = 56.0;
 const ALL: f32 = 92.0;
 const DELETE: f32 = 92.0;
 /// The tallest the glass and its shadow get.
-const STRIP: f32 = TOOLBAR + 40.0;
+pub const STRIP: f32 = TOOLBAR + 40.0;
 const SEARCH: f32 = 320.0;
 /// The globe comes after the window buttons.
 const FIRST: f32 = AFTER_LIGHTS;
@@ -63,7 +63,7 @@ const CORNER: f32 = HEIGHT * 0.5;
 const RULE: f32 = 15.0;
 
 /// The left edge and the width of a control. One without a width isn't there.
-type Span = (f32, f32);
+pub type Span = (f32, f32);
 
 /// One of the buttons that drop out of Edit.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -192,7 +192,12 @@ fn boxed((x, w): Span) -> [f32; 4] {
 }
 
 /// A control without its glass: where it is pressed and what is on it.
-fn control(ui: Ui, i: Interaction, ink: Animated<f32>, at: impl Fn() -> Span + 'static) -> Div {
+pub fn control(
+    ui: Ui,
+    i: Interaction,
+    ink: impl Fn() -> f32 + 'static,
+    at: impl Fn() -> Span + 'static,
+) -> Div {
     // It would show where one button ends while they are still in one piece.
     let hover = follow(
         move || {
@@ -218,13 +223,13 @@ fn control(ui: Ui, i: Interaction, ink: Animated<f32>, at: impl Fn() -> Span + '
         .dyn_style(move |s| span(s, at()))
         .on_pointer_down(|e| e.stop_propagation())
         .dyn_style(move |s| {
-            let words = theme::ink(ink.get());
+            let words = theme::ink(ink());
             s.text_color(words).bg(words.with_alpha(hover.get()))
         })
 }
 
 /// One of the things that a control shows in turn, in its middle.
-fn middle() -> Div {
+pub fn middle() -> Div {
     div()
         .absolute()
         .inset(0.0_f32)
@@ -377,7 +382,7 @@ pub fn bar(ui: Ui) -> Div {
         move || if ui.world.get() { 1.0 } else { 0.0 },
         ui.home(),
     );
-    let globe = control(ui, hands[0], inks[0], move || at.get().globe)
+    let globe = control(ui, hands[0], move || inks[0].get(), move || at.get().globe)
         .child(
             middle().child(icon(icons::PUBLIC, GLYPH)).dyn_style(move |s| {
                 let t = open.get();
@@ -402,7 +407,7 @@ pub fn bar(ui: Ui) -> Div {
         .on_click(move |_| ui.open_world(!ui.world.get_untracked()))
         .dyn_style(move |s| s.opacity(rest()));
 
-    let end = control(ui, hands[2], inks[2], move || at.get().end)
+    let end = control(ui, hands[2], move || inks[2].get(), move || at.get().end)
         .child(
             middle()
                 .child("Edit")
@@ -436,7 +441,7 @@ pub fn bar(ui: Ui) -> Div {
             .gap(5.0_f32)
             .dyn_style(move |s| s.opacity(step(0.55, 0.95, part(&at.get()).open)))
     };
-    let all = control(ui, hands[3], inks[3], move || at.get().all.span())
+    let all = control(ui, hands[3], move || inks[3].get(), move || at.get().all.span())
         .child(
             words(|l| l.all)
                 .child(
@@ -459,7 +464,7 @@ pub fn bar(ui: Ui) -> Div {
         .on_click(move |_| ui.pick_all());
 
     let nothing = memo(move || ui.picked.get().is_empty());
-    let delete = control(ui, hands[4], inks[4], move || at.get().delete.span())
+    let delete = control(ui, hands[4], move || inks[4].get(), move || at.get().delete.span())
         .child(
             words(|l| l.delete)
                 .child(

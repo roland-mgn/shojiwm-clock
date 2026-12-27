@@ -82,6 +82,7 @@ fn paint(f: Frag) -> vec4<f32> {
     var milk = 0.0;
     var tint = vec4<f32>(0.0);
     var sum = 1e-6;
+    var wet = 1e-6;
     for (var i = 0; i < 6; i++) {
         if (params.pieces[i].w > 0.5) {
             let w = exp(-max(piece(p, i), 0.0) / 6.0);
@@ -89,15 +90,17 @@ fn paint(f: Frag) -> vec4<f32> {
             thick += min(min(params.pieces[i].z, params.pieces[i].w), select(1e4, own, own > 0.0)) * w;
             theme += params.inks[i].x * w;
             milk += params.inks[i].w * w;
-            // Colours meet in a neck, but stay out of the middle of the next piece.
-            tint += params.tints[i] * w;
+            // Colours meet in a neck, but stay out of the next piece.
+            let near = exp(-max(piece(p, i), 0.0) / 1.6);
+            tint += params.tints[i] * near;
+            wet += near;
             sum += w;
         }
     }
     thick /= sum;
     theme /= sum;
     milk /= sum;
-    tint /= sum;
+    tint /= wet;
 
     // A soft shadow keeps clear glass off what is behind it. That of a sheet is wider.
     var shade = 0.0;

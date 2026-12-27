@@ -18,7 +18,7 @@ use anti_webui_symbols_outlined as icons;
 
 const NARROWEST: f32 = 232.0;
 /// Where the first row starts.
-const ABOVE: f32 = TOOLBAR + 8.0;
+pub const ABOVE: f32 = TOOLBAR + 8.0;
 
 /// Around the clock in a low card.
 const PAD: f32 = 12.0;
@@ -33,24 +33,24 @@ const EDGE: f32 = 0.1;
 const SHADE: f32 = 0.8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Grid {
+pub struct Grid {
     /// Where they start, and what is left free at the right.
-    left: f32,
+    pub left: f32,
     margin: f32,
     gap: f32,
     columns: usize,
-    width: f32,
+    pub width: f32,
     disc: f32,
-    height: f32,
+    pub height: f32,
 }
 
-fn margin(room: f32) -> f32 {
+pub fn margin(room: f32) -> f32 {
     if room < 400.0 { 12.0 } else { 20.0 }
 }
 
 impl Grid {
     /// Tall cards, with the clock above the words. They are next to the rail.
-    fn tall(room: f32) -> Self {
+    pub fn tall(room: f32) -> Self {
         let (margin, gap) = (margin(room), 16.0);
         let left = BESIDE_RAIL;
         let inner = (room - left - margin).max(120.0);
@@ -84,7 +84,7 @@ impl Grid {
         }
     }
 
-    fn at(&self, n: usize) -> (f32, f32) {
+    pub fn at(&self, n: usize) -> (f32, f32) {
         let (column, row) = (n % self.columns, n / self.columns);
         (
             self.left + column as f32 * (self.width + self.gap),
@@ -101,7 +101,7 @@ impl Grid {
     }
 
     /// How high this many cards are together.
-    fn all(&self, count: usize) -> f32 {
+    pub fn all(&self, count: usize) -> f32 {
         let rows = count.div_ceil(self.columns) as f32;
         (rows * (self.height + self.gap) - self.gap).max(0.0)
     }
@@ -241,7 +241,7 @@ pub fn cards(ui: Ui) -> Div {
                 ),
         );
 
-    let [top, bottom] = edges(ui, tall);
+    let [top, bottom] = edges(ui, ui.scrolled, tall);
     div()
         .absolute()
         .inset(0.0)
@@ -287,7 +287,7 @@ pub fn cards(ui: Ui) -> Div {
 }
 
 /// The words of a card, for measuring them too.
-fn name_text(size: f32) -> Style {
+pub fn name_text(size: f32) -> Style {
     Style::default()
         .font_family(FONT)
         .text_size(size)
@@ -310,7 +310,7 @@ fn note_text(size: f32) -> Style {
 }
 
 /// As much of `text` as there is room for.
-fn fit(text: &str, room: f32, style: &Style) -> String {
+pub fn fit(text: &str, room: f32, style: &Style) -> String {
     if measure_text(text, style).0 <= room {
         return text.to_string();
     }
@@ -683,8 +683,26 @@ pub fn undo(ui: Ui) -> Show {
         let (before, now) = (ui.deleted.get().unwrap_or_default(), ui.cities.get());
         before.iter().filter(|c| !has(&now, c)).count()
     };
-    show(
+    undoing(
+        ui,
         move || ui.deleted.get().is_some(),
+        move || match count() {
+            1 => "1 city removed".to_string(),
+            n => format!("{n} cities removed"),
+        },
+        move || ui.undo(),
+    )
+}
+
+/// The offer to undo something while `there`.
+pub fn undoing(
+    ui: Ui,
+    there: impl Fn() -> bool + 'static,
+    says: impl Fn() -> String + Copy + 'static,
+    undo: impl Fn() + Copy + 'static,
+) -> Show {
+    show(
+        there,
         move || {
             let b = div()
                 .h(28.0)
@@ -699,7 +717,7 @@ pub fn undo(ui: Ui) -> Show {
                 })
                 .child("Undo")
                 .access(|a| a.role(Role::Button))
-                .on_click(move |_| ui.undo());
+                .on_click(move |_| undo());
             div()
                 .absolute()
                 .left(0.0)
@@ -730,10 +748,7 @@ pub fn undo(ui: Ui) -> Show {
                             inset: false,
                         })
                         .dyn_style(move |s| s.bg(ui.pal.get().raised))
-                        .child(text(move || match count() {
-                            1 => "1 city removed".to_string(),
-                            n => format!("{n} cities removed"),
-                        }))
+                        .child(text(says))
                         .child(press(ui, b)),
                 )
         },
