@@ -5,16 +5,15 @@
 
 use crate::alarm_set as set;
 use crate::alarms::{self, Alarm, clock};
-use crate::cards::{fit, undoing};
+use crate::cards::{empty, fit, undoing};
 use crate::controls::press;
-use crate::edges::edges;
+use crate::edges::{Melt, melting};
 use crate::material::mix;
 use crate::metrics::{INSET, RAIL, TOOLBAR};
 use crate::rail::move_window;
 use crate::sky;
 use crate::sound::Playing;
 use crate::stopwatch::{boxed, on_grid};
-use crate::theme::colour;
 use crate::ui::{FONT, NUMERALS, Section, Ui, corner};
 use crate::{time, timers};
 use anti_webui::core::animation::request_frame;
@@ -29,7 +28,7 @@ const DAY: f32 = alarms::DAY as f32;
 /// A row of the list, one that is open, and what is between them.
 pub const ROW: f32 = 68.0;
 const OPEN: f32 = 254.0;
-const APART: f32 = 8.0;
+const APART: f32 = 0.0;
 /// Over the first row of a day, with its name.
 const HEAD: f32 = 48.0;
 /// The middle of the switch of a row from its right edge, how far the drop goes to each side of it, and
@@ -254,6 +253,13 @@ struct Body {
     gone: bool,
 }
 
+impl Body {
+    /// How much of a card its row has: open, picked or under the pointer.
+    fn card(&self) -> f32 {
+        self.hot.at.max(self.picked.at).clamp(0.0, 1.0)
+    }
+}
+
 /// What `Stage::arrange` goes by.
 struct Shown<'a> {
     list: &'a [Alarm],
@@ -294,6 +300,13 @@ fn by_time(list: &[Alarm]) -> Vec<&Alarm> {
 impl Stage {
     fn body(&self, id: u64) -> Option<&Body> {
         self.bodies.iter().find(|b| b.id == id)
+    }
+
+    /// How much of the line under a row there is: none next to a row that has a card.
+    fn line(&self, b: &Body) -> f32 {
+        let end = b.top.to + b.high.to;
+        let next = self.bodies.iter().find(|n| !n.gone && (n.top.to - end).abs() < 0.5);
+        (1.0 - b.card().max(next.map_or(0.0, Body::card))).max(0.0)
     }
 
     /// Says where everything goes.
@@ -817,7 +830,8 @@ const ROWS: usize = 32;
 struct Params {
     /// The middle of the ring, its radius and half as wide as it is.
     ring: [f32; 4],
-    /// How far it has become a list, where that is cut off, and how many drops and rows there are.
+    /// How far it has become a list, where that is cut off in a narrow window, and how many drops and
+    /// rows there are.
     view: [f32; 4],
     /// How the sun goes, see `sky::day`, and the theme.
     sun: [f32; 4],
@@ -843,23 +857,31 @@ struct Params {
     rows: [[f32; 4]; ROWS],
     states: [[f32; 4]; ROWS],
     keys: [[f32; 4]; sky::TABLE],
+    /// As in `melt.wgsl`.
+    ends: [f32; 4],
+    much: [f32; 2],
 }
 
 /// The shadows of the drops, and how far one that is dragged or grows sticks out of the ring.
 const AROUND: f32 = 60.0;
 
-static RING: Shader<Params> = Shader::new("alarm", include_str!("shaders/alarm.wgsl"));
+static RING: Shader<Params> =
+    Shader::new("alarm", concat!(include_str!("shaders/melt.wgsl"), include_str!("shaders/alarm.wgsl")));
 
 pub fn preload() {
     RING.preload();
-    FADE.preload();
 }
 
 fn rgb3(c: Color) -> [f32; 3] {
     [c.r, c.g, c.b]
 }
 
-fn paint(ui: Ui, sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>, from: (f32, f32)) -> ShaderPaint {
+fn paint(
+    ui: Ui,
+    sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>,
+    from: (f32, f32),
+    melt: Memo<Melt>,
+) -> ShaderPaint {
     let all = ui.alarms;
     let (m, p) = (ui.mats.get().water, ui.pal.get());
     let (low, rows_on) = (ui.narrow.get(), all.rows.get());
@@ -935,9 +957,11 @@ fn paint(ui: Ui, sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>, from: (f32, f32)
     }
     let dark = p.dark;
     let (day, keys) = sun.get();
+    // The ring doesn't go under the edges, only what it turns into.
+    let (melt, listed) = (melt.get(), if low { 1.0 } else { view });
     RING.params(Params {
         ring: [place.x, place.y, place.r, place.half],
-        view: [view, if low { place.from + 4.0 } else { -100.0 }, count as f32, lines as f32],
+        view: [view, if low { place.from } else { -100.0 }, count as f32, lines as f32],
         sun: [day[0], day[1], day[2], dark],
         lens: [m.bend(), m.rim(), m.split(), m.softness_px()],
         look: [m.highlight / 100.0, m.frost / 100.0, m.hint(), m.border / 100.0],
@@ -955,6 +979,8 @@ fn paint(ui: Ui, sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>, from: (f32, f32)
         rows,
         states,
         keys,
+        ends: melt.ends,
+        much: melt.much.map(|m| m * listed),
     })
 }
 
@@ -1307,7 +1333,8 @@ fn hero(ui: Ui) -> Div {
         .pointer_events_none()
         .child(
             text(move || {
-                let name = who.with(|w| w.as_ref().map_or("No alarm is on".into(), |w| w.0.clone()));
+                let none = if all.list.with(Vec::is_empty) { "No alarms yet" } else { "No alarm is on" };
+                let name = who.with(|w| w.as_ref().map_or(none.into(), |w| w.0.clone()));
                 let room = place().r * 2.0 - place().half * 2.0;
                 fit(&name, room * if ui.narrow.get() { 0.72 } else { 0.8 }, &small(big(19.0, 14.0), 600))
             })
@@ -1376,7 +1403,7 @@ fn middle(ui: Ui) -> Show {
 }
 
 /// The list: the words of its rows, which are drawn with the drops.
-fn rows(ui: Ui) -> Div {
+fn rows(ui: Ui, melt: Memo<Melt>) -> Div {
     let all = ui.alarms;
     let there = memo(move || {
         ui.narrow.get() || all.rows.get() || all.stage.with(|s| s.bodies.iter().any(|b| b.row.at > 0.7))
@@ -1419,7 +1446,7 @@ fn rows(ui: Ui) -> Div {
             .exit(|s| s.opacity(0.0_f32))
             .transition(Transition::ms(120).ease_out()),
         );
-    div()
+    let list = div()
         .absolute()
         .left(0.0)
         .bottom(0.0)
@@ -1431,7 +1458,8 @@ fn rows(ui: Ui) -> Div {
             let s = s.top(from()).w(ui.main().0);
             if there.get() { s } else { s.hidden() }
         })
-        .child(inside)
+        .child(inside);
+    melting(list, move || melt.get())
 }
 
 fn row(ui: Ui, id: u64) -> Div {
@@ -1466,6 +1494,12 @@ fn row(ui: Ui, id: u64) -> Div {
                 .child(set::head(ui, id, alarm, open))
                 .child(show(move || open.get(), move || set::more(ui, id, alarm))),
         )
+        // The line to the next one, as between the laps of the stopwatch.
+        .child(div().absolute().right(20.0).bottom(0.0).h(1.0).pointer_events_none().dyn_style(move |s| {
+            let (wide, seen) = all.stage.with(|s| (s.place.wide, s.body(id).map_or(0.0, |b| s.line(b))));
+            let start = if ui.narrow.get() { 16.0 } else { 24.0 };
+            s.w((wide - start - 20.0).max(0.0)).bg(ui.pal.get().ink.with_alpha(0.1 * seen))
+        }))
         .on_hover(move |on| {
             if on {
                 all.hover.set_if_changed(Some(id));
@@ -1475,33 +1509,6 @@ fn row(ui: Ui, id: u64) -> Div {
         })
         .on_pointer_down(|e| e.stop_propagation())
 }
-
-/// Where the list goes under the small ring its words fade out as its rows do.
-fn fade(ui: Ui) -> Div {
-    const HIGH: f32 = 14.0;
-    shader(move || {
-        let c = ui.pal.get().ground;
-        FADE.params(Fade { ground: colour([c.r, c.g, c.b], 1.0) })
-    })
-    .absolute()
-    .left(0.0)
-    .right(0.0)
-    .h(HIGH)
-    .pointer_events_none()
-    .dyn_style(move |s| {
-        let from = ui.alarms.stage.with(|s| s.place.from);
-        if ui.narrow.get() { s.top(from) } else { s.hidden() }
-    })
-}
-
-#[derive(ShaderParams, Clone, Copy, PartialEq)]
-struct Fade {
-    ground: Color,
-}
-static FADE: Shader<Fade> = Shader::new(
-    "alarm fade",
-    "fn paint(f: Frag) -> vec4<f32> { return params.ground * (1.0 - smoothstep(0.0, 1.0, f.px.y / f32(aw_box.size.y))); }",
-);
 
 /// The section.
 pub fn panel(ui: Ui) -> Div {
@@ -1551,7 +1558,10 @@ pub fn panel(ui: Ui) -> Div {
     // Only the list goes under the controls at the top.
     let listed = memo(move || all.rows.get() && !ui.narrow.get());
     let tall = memo(move || if listed.get() || ui.narrow.get() { all.stage.with(|s| s.tall) + 12.0 + ui.floor() } else { 0.0 });
-    let [top, bottom] = edges(ui, all.scrolled, tall);
+    let melt = memo(move || {
+        let from = all.stage.with(|s| s.place.from);
+        Melt::of(ui, all.scrolled.get(), tall.get(), from)
+    });
     let each = move |f: fn(Ui, u64) -> Div| {
         for_each(move || all.list.with(|l| l.iter().map(|a| a.id).collect::<Vec<_>>()), |id| *id, move |id| f(ui, id))
     };
@@ -1567,7 +1577,7 @@ pub fn panel(ui: Ui) -> Div {
         .child(
             shader(move || {
                 let [x, y, ..] = area.get();
-                paint(ui, sun, (x, y))
+                paint(ui, sun, (x, y), melt)
             })
             .absolute()
             .pointer_events_none()
@@ -1579,10 +1589,13 @@ pub fn panel(ui: Ui) -> Div {
         .child(each(name))
         .child(each(hit))
         .child(middle(ui))
-        .child(rows(ui))
-        .child(fade(ui))
-        .child(top.dyn_style(move |s| if listed.get() { s } else { s.hidden() }))
-        .child(bottom)
+        .child(rows(ui, melt))
+        .child(empty(
+            ui,
+            move || listed.get() && all.list.with(Vec::is_empty) && all.stage.with(|s| s.view.at > 0.9),
+            "No alarms yet",
+            "Type one above, like 15:30 stretch, then press Enter.",
+        ))
 }
 
 /// Brings back what was just deleted.
@@ -1610,7 +1623,6 @@ mod tests {
     #[test]
     fn the_shaders_are_valid() {
         anti_webui::wgpu::check_shader(&RING).unwrap();
-        anti_webui::wgpu::check_shader(&FADE).unwrap();
     }
 
     fn stage(times: &[&str], size: (f32, f32), low: bool, rows: bool) -> Stage {
