@@ -1,0 +1,449 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Water-drop toggle and slider</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#6750a4}a:hover{color:#4f3b86}
+[data-ring]{opacity:0}
+[data-keyed] [data-ring]{opacity:1}
+</style>
+</head><body><template id="t">
+<div ref="{{ root }}" style="width: 1280px; height: 1096px; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'Roboto Flex', system-ui, sans-serif; font-size: 15px; font-weight: 500; user-select: none; overflow: hidden">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))">
+<sc-for list="{{ themes }}" as="t" hint-placeholder-count="2">
+<section aria-label="{{ t.name }}" style="background: {{ t.ground }}; color: {{ t.ink }}; padding: 28px 40px 40px; display: flex; flex-direction: column; gap: 16px">
+<div style="height: 44px; display: flex; align-items: center; font-size: 22px; font-weight: 600">{{ t.title }}</div>
+<div style="background: {{ t.card }}; border-radius: 20px; padding: 4px 20px">
+<div style="height: 60px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid {{ t.line }}"><span>Snooze</span>
+<div data-control="toggle" data-theme="{{ t.id }}" data-size="1" data-value="1" style="position: relative; width: 63px; height: 28px"><canvas aria-hidden="true" style="position: absolute; pointer-events: none"></canvas><input type="checkbox" aria-label="Snooze" style="position: absolute; left: 0; top: -8px; width: 63px; height: 44px; margin: 0; opacity: 0; cursor: pointer; touch-action: none"><span data-ring aria-hidden="true" style="position: absolute; inset: -4px; border: 3px solid {{ t.focus }}; border-radius: 22px; pointer-events: none"></span></div></div>
+<div style="height: 60px; display: flex; align-items: center; gap: 20px; border-bottom: 1px solid {{ t.line }}"><span style="width: 112px">Brightness</span>
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="{{ t.muted }}" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="3.2" fill="{{ t.muted }}"></circle><path d="M10 3.6v.01M10 16.4v.01M3.6 10h.01M16.4 10h.01M5.5 5.5h.01M14.5 14.5h.01M5.5 14.5h.01M14.5 5.5h.01"></path></svg>
+<div data-control="slider" data-theme="{{ t.id }}" data-size="1" data-value="0.46" style="position: relative; flex: 1; height: 28px"><canvas aria-hidden="true" style="position: absolute; pointer-events: none"></canvas><input type="range" min="0" max="100" aria-label="Brightness" style="position: absolute; left: 0; top: -8px; width: 100%; height: 44px; margin: 0; opacity: 0; cursor: pointer; touch-action: none"><span data-ring aria-hidden="true" style="position: absolute; inset: -4px; border: 3px solid {{ t.focus }}; border-radius: 22px; pointer-events: none"></span></div>
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{{ t.muted }}" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.4" fill="{{ t.muted }}"></circle><path d="M12 2.6v2M12 19.4v2M2.6 12h2M19.4 12h2M5.4 5.4l1.4 1.4M17.2 17.2l1.4 1.4M5.4 18.6l1.4-1.4M17.2 6.8l1.4-1.4"></path></svg></div>
+<div style="height: 60px; display: flex; align-items: center; gap: 20px"><span style="width: 112px">Text size</span>
+<span aria-hidden="true" style="width: 20px; text-align: center; font-size: 14px; color: {{ t.muted }}">A</span>
+<div data-control="slider" data-theme="{{ t.id }}" data-size="1" data-value="0.5" data-marks="7" style="position: relative; flex: 1; height: 28px"><canvas aria-hidden="true" style="position: absolute; pointer-events: none"></canvas><input type="range" min="0" max="6" aria-label="Text size" style="position: absolute; left: 0; top: -8px; width: 100%; height: 44px; margin: 0; opacity: 0; cursor: pointer; touch-action: none"><span data-ring aria-hidden="true" style="position: absolute; inset: -4px; border: 3px solid {{ t.focus }}; border-radius: 22px; pointer-events: none"></span></div>
+<span aria-hidden="true" style="width: 24px; text-align: center; font-size: 22px; color: {{ t.muted }}">A</span></div>
+</div>
+<div style="background: {{ t.card }}; border-radius: 20px; padding: 4px 20px; font-size: 13px">
+<div style="height: 44px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid {{ t.line }}"><span>Night light</span>
+<div data-control="toggle" data-theme="{{ t.id }}" data-size="0.8" data-value="0" style="position: relative; width: 50px; height: 22px"><canvas aria-hidden="true" style="position: absolute; pointer-events: none"></canvas><input type="checkbox" aria-label="Night light" style="position: absolute; left: 0; top: -11px; width: 50px; height: 44px; margin: 0; opacity: 0; cursor: pointer; touch-action: none"><span data-ring aria-hidden="true" style="position: absolute; inset: -4px; border: 3px solid {{ t.focus }}; border-radius: 19px; pointer-events: none"></span></div></div>
+<div style="height: 44px; display: flex; align-items: center; gap: 16px"><span style="width: 116px">Alarm volume</span>
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="{{ t.muted }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8v4h2.6L10.5 15.4V4.6L6.6 8z" fill="{{ t.muted }}"></path></svg>
+<div data-control="slider" data-theme="{{ t.id }}" data-size="0.8" data-value="0.7" style="position: relative; flex: 1; height: 22px"><canvas aria-hidden="true" style="position: absolute; pointer-events: none"></canvas><input type="range" min="0" max="100" aria-label="Alarm volume" style="position: absolute; left: 0; top: -11px; width: 100%; height: 44px; margin: 0; opacity: 0; cursor: pointer; touch-action: none"><span data-ring aria-hidden="true" style="position: absolute; inset: -4px; border: 3px solid {{ t.focus }}; border-radius: 19px; pointer-events: none"></span></div>
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="{{ t.muted }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 8v4h2.6L9.1 15.4V4.6L5.2 8z" fill="{{ t.muted }}"></path><path d="M12.2 7.4a4 4 0 0 1 0 5.2M14.8 5.2a7 7 0 0 1 0 9.6"></path></svg></div>
+</div>
+<div style="position: relative; height: 188px; border-radius: 20px; overflow: hidden; background: {{ t.sky }}">
+<svg aria-hidden="true" width="560" height="188" viewBox="0 0 560 188" preserveAspectRatio="none" style="position: absolute; inset: 0"><circle cx="430" cy="58" r="30" fill="{{ t.sun }}"></circle><path d="M0 118C70 78 130 74 200 104s150 34 220 4 110-20 140-6v86H0z" fill="{{ t.far }}"></path><path d="M0 152c90-36 170-30 260-8s190 22 300-22v66H0z" fill="{{ t.near }}"></path></svg>
+<div style="position: absolute; left: 20px; right: 20px; top: 34px; border-radius: 20px; padding: 0 20px; background: {{ t.panel }}; backdrop-filter: blur(18px)">
+<div style="height: 60px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid {{ t.line }}"><span>Bluetooth</span>
+<div data-control="toggle" data-theme="{{ t.id }}" data-size="1" data-value="0" style="position: relative; width: 63px; height: 28px"><canvas aria-hidden="true" style="position: absolute; pointer-events: none"></canvas><input type="checkbox" aria-label="Bluetooth" style="position: absolute; left: 0; top: -8px; width: 63px; height: 44px; margin: 0; opacity: 0; cursor: pointer; touch-action: none"><span data-ring aria-hidden="true" style="position: absolute; inset: -4px; border: 3px solid {{ t.focus }}; border-radius: 22px; pointer-events: none"></span></div></div>
+<div style="height: 60px; display: flex; align-items: center; gap: 20px"><span style="width: 112px">Volume</span>
+<div data-control="slider" data-theme="{{ t.id }}" data-size="1" data-value="0.34" style="position: relative; flex: 1; height: 28px"><canvas aria-hidden="true" style="position: absolute; pointer-events: none"></canvas><input type="range" min="0" max="100" aria-label="Volume" style="position: absolute; left: 0; top: -8px; width: 100%; height: 44px; margin: 0; opacity: 0; cursor: pointer; touch-action: none"><span data-ring aria-hidden="true" style="position: absolute; inset: -4px; border: 3px solid {{ t.focus }}; border-radius: 22px; pointer-events: none"></span></div></div>
+</div></div>
+</section>
+</sc-for>
+</div>
+<sc-for list="{{ strips }}" as="s" hint-placeholder-count="2">
+<div style="flex: 1; background: {{ s.card }}; color: {{ s.muted }}; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0 40px; align-items: center; font-size: 13px">
+<sc-for list="{{ s.frames }}" as="f" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><canvas data-frame="{{ f.id }}" data-kind="{{ s.kind }}" data-theme="{{ s.id }}" role="img" aria-label="{{ f.alt }}" style="width: 230px; height: 139px"></canvas><span>{{ f.name }}</span></div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</template><div id="app"></div><script>
+class DCLogic{constructor(){this.props={};this.state={}}}
+
+const DEFAULTS = { bend: 16, rim: 9, shrink: 80, light: 100, shadow: 100, glow: 100, stretch: 38, bulge: 100, bounce: 40, darkTone: 35 };
+const DEEP = [103, 80, 164], PALE = [208, 188, 255];
+const mix = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+// How far the thumb gives when it is pulled d past an end.
+const give = (d) => Math.sign(d) * (Math.sqrt(Math.abs(d) + 0.25) - 0.5);
+const ROOM = 32, REST = [18.5, 12], HELD = [29, 19.17];
+
+const VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+// The lens curve is adapted from ShojiWM's island-refract.frag
+// (MIT License, Copyright (c) 2026 bea4dev, https://github.com/bea4dev/ShojiWM).
+const FRAG = `precision highp float;
+uniform vec4 frame;  // left, top, height in pixels, pixels per unit
+uniform vec4 bar;    // left, right, middle, half the thickness
+uniform vec4 on;     // colours, not multiplied with their alpha
+uniform vec4 off;
+uniform vec4 drop;   // middle, half the size
+uniform vec4 look;   // how clear, how big the track looks, bend, rim
+uniform vec4 more;   // where the fill ends, marks, light, dark theme
+uniform vec4 dots;   // colour of the marks on the empty part
+uniform vec4 fall;   // the shadow at rest and held, how strong that of the rim is, and the glow
+
+float capsule(vec2 p, vec2 c, vec2 h) {
+  float r = min(h.x, h.y);
+  vec2 q = abs(p - c) - h + r;
+  return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r;
+}
+vec4 track(vec2 p, float px) {
+  float half_ = .5 * (bar.y - bar.x);
+  float d = capsule(p, vec2(bar.x + half_, bar.z), vec2(half_, bar.w));
+  float lit = clamp((more.x - p.x) / px + .5, 0., 1.);
+  vec4 c = mix(vec4(off.rgb * off.a, off.a), vec4(on.rgb * on.a, on.a), lit);
+  if (more.y > 1.5) {
+    float ends = bar.x + 18.5 * bar.w / 3., gap = (bar.y - bar.x - 37. * bar.w / 3.) / (more.y - 1.);
+    float n = clamp(floor((p.x - ends) / gap + .5), 0., more.y - 1.);
+    float dot_ = clamp(.5 - (length(p - vec2(ends + n * gap, bar.z)) - bar.w * .5) / px, 0., 1.);
+    vec4 m = mix(dots, vec4(1., 1., 1., .8), lit);
+    c = c * (1. - m.a * dot_) + vec4(m.rgb * m.a, m.a) * dot_;
+  }
+  return c * clamp(.5 - d / px, 0., 1.);
+}
+float curl(float t, float width) {
+  float x = 1. - clamp(t / width, 0., 1.), e = .16, top = sqrt(1. + e);
+  return (top - sqrt(max(1. - x * x, 0.) + e)) / (top - sqrt(e));
+}
+// Where the light that comes out at p was, before the drop bent it.
+vec2 through(vec2 p) {
+  vec2 c = drop.xy, h = drop.zw;
+  float r = min(h.x, h.y);
+  vec2 away = p - (c + clamp(p - c, r - h, h - r));
+  float l = length(away);
+  vec2 q = c + (p - c) / mix(1., look.y, look.x);
+  return q - away / max(l, 1e-4) * curl(r - l, look.w) * look.z * look.x;
+}
+void main() {
+  float px = 1. / frame.w;
+  vec2 p = vec2(gl_FragCoord.x, frame.z - gl_FragCoord.y) * px + frame.xy;
+  float d = capsule(p, drop.xy, drop.zw), clear = look.x, dark = more.w;
+  vec4 c = track(p, px);
+  float bare = 1. - min(c.a * 8., 1.);
+  // A soft shadow, and a thin dark line right around the held drop.
+  float e = capsule(p - vec2(0., 2.), drop.xy, drop.zw);
+  float shade = mix(fall.x, fall.y, clear) * pow(smoothstep(7., -3., e), 1.6);
+  shade = 1. - (1. - shade) * (1. - clear * min(mix(.22, .44, dark) * fall.z, 1.) * clamp(1.1 - d / .7, 0., 1.));
+  c = vec4(c.rgb * (1. - shade), 1. - (1. - c.a) * (1. - shade));
+  if (d < px) {
+    vec4 l = vec4(0.);
+    for (int i = 0; i < 4; i++) {
+      float f = float(i);
+      vec2 o = (vec2(f, mod(f * 2. + step(1.5, f), 4.)) - 1.5) * .25 * px;
+      l += .25 * track(through(p + o), px * 1.2);
+    }
+    float t = max(-d, 0.), r = min(drop.z, drop.w);
+    // What the rim bends in from the track beside it stays faint, or it looks like a border.
+    l *= 1. - .7 * bare * (1. - smoothstep(0., .16 * r, t));
+    float up = clamp((p.y - drop.y) / r, -1., 1.);
+    // The rim shades the colours in the glass from the top left. Empty glass has none to shade.
+    vec2 n = (p - drop.xy - clamp(p - drop.xy, r - drop.zw, drop.zw - r)) / r;
+    float deep = t / (.574 * r);
+    float lee = (.72 * max(-n.y, 0.) + .30 * max(-n.x, 0.)) / (length(n) + .15) * exp(-deep * deep);
+    l.rgb *= 1. - min(.305 * fall.z * (1. - exp(-lee / .2)), 1.);
+    // Light in the body of the glass, in the colour under it. There is none at the edge, and a
+    // little more of it falls into the shade.
+    vec4 lamp = mix(on, off, smoothstep(-14., 14., p.x - more.x));
+    float glow = fall.w * lamp.a * smoothstep(.04 * r, .5 * r, t) * (.09 + .05 * clamp(n.x * .5 + n.y, 0., 1.) + .10 * min(lee, 1.));
+    l = l * (1. - glow) + vec4(mix(lamp.rgb, vec3(1.), .35), 1.) * glow;
+    float white = .07 + .06 * exp(-t / 2.5);
+    l = l * (1. - white) + white;
+    // The line of light: at the top and the bottom, gone at the sides.
+    float line = (up < 0. ? .32 : .42) * pow(abs(up), 3.) * clamp(1.4 - t / .8, 0., 1.) * more.z * mix(1.6, 1., dark);
+    line = clamp(line, 0., 1.);
+    l = l * (1. - line) + line;
+    l = mix(vec4(1.), l, clear);
+    c = mix(c, l, clamp(.5 - d / px, 0., 1.));
+  }
+  gl_FragColor = c;
+}`;
+
+// Draws any number of drops with one WebGL context: into it, and from there into each canvas.
+class Painter {
+  constructor() {
+    this.canvas = document.createElement('canvas');
+    const gl = this.gl = this.canvas.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false });
+    if (!gl) return;
+    const program = gl.createProgram();
+    for (const [kind, text] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
+      const shader = gl.createShader(kind);
+      gl.shaderSource(shader, text);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(shader));
+      gl.attachShader(program, shader);
+    }
+    gl.linkProgram(program);
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(gl.getAttribLocation(program, 'a'), 2, gl.FLOAT, false, 0, 0);
+    this.at = Object.fromEntries(['frame', 'bar', 'on', 'off', 'drop', 'look', 'more', 'dots', 'fall'].map((n) => [n, gl.getUniformLocation(program, n)]));
+  }
+  // box: left, top, width, height in units. scale: pixels per unit.
+  draw(into, box, scale, u) {
+    const gl = this.gl, w = Math.round(box[2] * scale), h = Math.round(box[3] * scale);
+    if (!gl || !w || !h) return;
+    if (into.width !== w) into.width = w;
+    if (into.height !== h) into.height = h;
+    if (this.canvas.width < w) this.canvas.width = w;
+    if (this.canvas.height < h) this.canvas.height = h;
+    gl.viewport(0, 0, w, h);
+    gl.uniform4f(this.at.frame, box[0], box[1], h, scale);
+    for (const [name, value] of Object.entries(u)) gl.uniform4fv(this.at[name], value);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const to = into.getContext('2d');
+    to.clearRect(0, 0, w, h);
+    to.drawImage(this.canvas, 0, this.canvas.height - h, w, h, 0, 0, w, h);
+  }
+}
+
+class Spring {
+  constructor(x) { this.x = x; this.v = 0; }
+  // The steps and the rest are those of AntiWebUI's springs.
+  step(dt, to, stiffness, ratio) {
+    const damping = 2 * ratio * Math.sqrt(stiffness);
+    for (let left = dt; left > 0; left -= 0.001) {
+      this.v += (-stiffness * (this.x - to) - damping * this.v) * 0.001;
+      this.x += this.v * 0.001;
+    }
+    const done = Math.abs(this.x - to) < 0.002 && Math.abs(this.v) < 0.02;
+    if (done) { this.x = to; this.v = 0; }
+    return !done;
+  }
+}
+
+const tint = (theme, m) => theme === 'dark' ? DEEP.map((c, i) => mix(c, PALE[i], m.darkTone / 100) / 255) : DEEP.map((c) => c / 255);
+const ink = (theme) => (theme === 'dark' ? [244, 244, 247] : [21, 22, 26]).map((c) => c / 255);
+
+// What the shader needs for a drop at x, on a track from 0 to wide.
+function picture({ kind, theme, k, wide, marks, x, swell, long, m }) {
+  const dark = theme === 'dark', half = kind === 'toggle' ? 14 * k : 3 * k;
+  const much = Math.max(1 + long, 0.6);
+  const s = Math.max(swell, -0.15), size = [0, 1].map((i) => mix(REST[i], HELD[i], s) * k);
+  const own = [...tint(theme, m), 1], none = [...ink(theme), kind === 'toggle' ? (dark ? 0.28 : 0.30) : (dark ? 0.16 : 0.17)];
+  const thin = Math.min(size[1] / much / (HELD[1] * k), 1);
+  let on = own, off = none;
+  if (kind === 'toggle') {
+    const t = clamp((x / k - 20.5) / 22, 0, 1);
+    on = off = own.map((c, i) => i < 3 ? mix(none[i] * none[3], c, t) / mix(none[3], 1, t) : mix(none[3], 1, t));
+  }
+  return {
+    bar: [0, wide, 0, half], on, off,
+    drop: [x, 0, size[0] * much, size[1] / much],
+    look: [smooth(0.05, 0.75, swell), kind === 'toggle' ? m.shrink / 100 : 1, m.bend * k * thin * thin, m.rim * k * thin],
+    more: [x, marks, m.light / 100, dark ? 1 : 0],
+    dots: [...ink(theme), 0.5],
+    fall: [kind === 'toggle' ? 0.07 : 0.18, dark ? 0.22 : 0.17, m.shadow / 100, m.glow / 100],
+  };
+}
+
+class Control {
+  constructor(el, board) {
+    this.board = board;
+    this.el = el;
+    this.kind = el.dataset.control;
+    this.theme = el.dataset.theme;
+    this.k = +el.dataset.size;
+    this.marks = +(el.dataset.marks || 0);
+    this.value = +el.dataset.value;
+    this.canvas = el.querySelector('canvas');
+    this.input = el.querySelector('input');
+    this.gap = new Spring(0);
+    this.swell = new Spring(0);
+    this.long = new Spring(0);
+    this.slow = new Spring(0);
+    this.pull = 0;
+    this.held = false;
+    this.busy = 0;
+    this.wheel = 0;
+    this.tail = new Spring(this.base());
+    this.tell();
+    const on = (name, f) => this.input.addEventListener(name, f, { passive: false });
+    // The ring is for the keyboard: a mouse, touchpad or finger never brings it up.
+    const keyed = (on) => this.el.toggleAttribute('data-keyed', on);
+    on('focus', () => keyed(!this.pointed));
+    on('blur', () => { if (document.activeElement !== this.input) { this.pointed = false; keyed(false); } });
+    on('keydown', (e) => { if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) { this.pointed = false; keyed(true); } });
+    on('pointerdown', () => { this.pointed = true; keyed(false); });
+    on('pointerdown', (e) => this.down(e));
+    on('pointermove', (e) => this.held && this.move(e));
+    on('pointerup', () => this.up(false));
+    on('pointercancel', () => this.up(true));
+    if (this.kind === 'toggle') {
+      on('click', (e) => { if (e.detail) e.preventDefault(); else this.set(this.input.checked ? 1 : 0, true, 300); });
+    } else {
+      on('input', () => this.set(+this.input.value / this.input.max, true, 350));
+      on('wheel', (e) => this.scroll(e));
+    }
+  }
+  wide() { return this.el.offsetWidth; }
+  ends() { return this.kind === 'toggle' ? [20.5 * this.k, 42.5 * this.k] : [18.5 * this.k, this.wide() - 18.5 * this.k]; }
+  base() { const [a, b] = this.ends(); return mix(a, b, this.value); }
+  at() { return this.drag ?? this.base() + this.gap.x + this.pull; }
+  tell() {
+    if (this.kind === 'toggle') this.input.checked = this.value > 0.5;
+    else this.input.value = Math.round(this.value * this.input.max);
+  }
+  // Sets the value at once. The drop glides after it, unless it is under the pointer already.
+  set(v, glides, busy) {
+    const was = this.base();
+    v = clamp(v, 0, 1);
+    this.value = this.marks ? Math.round(v * (this.marks - 1)) / (this.marks - 1) : v;
+    if (glides || this.marks) this.gap.x += was - this.base();
+    if (busy) this.busy = performance.now() + busy;
+    this.tell();
+    this.board.wake();
+  }
+  x(e) { const r = this.el.getBoundingClientRect(); return (e.clientX - r.left) * this.wide() / r.width; }
+  // Where the pointer is between the ends, and how far past them.
+  along(x) {
+    const [a, b] = this.ends(), c = clamp(x, a, b);
+    return [(c - a) / (b - a), give((x - c) / this.k) * this.k, c];
+  }
+  down(e) {
+    if (e.button) return;
+    e.preventDefault();
+    this.input.focus({ preventScroll: true });
+    this.input.setPointerCapture(e.pointerId);
+    this.held = true;
+    if (this.kind === 'toggle') this.from = { x: this.x(e), at: this.at(), moved: false };
+    else this.set(this.along(this.x(e))[0], true);
+    this.board.wake();
+  }
+  move(e) {
+    const x = this.x(e);
+    if (this.kind === 'toggle') {
+      const by = x - this.from.x;
+      if (!this.from.moved && Math.abs(by) < 4) return;
+      if (!this.from.moved) this.from = { x, at: this.at(), moved: true };
+      const [, past, c] = this.along(this.from.at + x - this.from.x);
+      this.drag = c + past;
+    } else {
+      const [v, past] = this.along(x);
+      this.pull = past;
+      this.set(v, false);
+    }
+    this.board.wake();
+  }
+  up(cancelled) {
+    if (!this.held) return;
+    const at = this.at();
+    this.held = false;
+    this.drag = undefined;
+    this.pull = 0;
+    if (this.kind === 'toggle' && !cancelled) {
+      const [a, b] = this.ends(), on = this.from.moved ? at > (a + b) / 2 : this.value < 0.5;
+      this.set(on ? 1 : 0, false, this.from.moved ? 0 : 300);
+    }
+    this.gap.x = at - this.base();
+    this.board.wake();
+  }
+  scroll(e) {
+    e.preventDefault();
+    this.wheel -= (e.deltaMode ? e.deltaY * 40 : e.deltaY) / 100;
+    const one = this.marks ? 1 / (this.marks - 1) : 0.05;
+    // A notch can come as a hair less than one.
+    const by = this.marks ? Math.trunc(this.wheel + Math.sign(this.wheel) * 0.01) : this.wheel;
+    this.wheel -= by;
+    if (by) this.set(this.value + by * one, true, 350);
+  }
+  step(dt, now, m, still) {
+    const up = this.held || now < this.busy, loose = m.bounce / 100;
+    if (still) {
+      this.gap.x = this.gap.v = this.long.x = this.long.v = this.slow.x = this.slow.v = 0;
+      this.tail.x = this.at();
+      this.swell.x = up ? 1 : 0;
+      return up && !this.held;
+    }
+    let moving = this.swell.step(dt, up ? 1 : 0, up ? 830 : 270, up ? 1 - loose : Math.min(1, 1.1 - loose));
+    moving = this.gap.step(dt, 0, 340, 1) || moving;
+    const at = this.at();
+    moving = this.tail.step(dt, at, 900, 1) || moving;
+    // It gets longer with speed, and shorter while it is slower than it was just now.
+    const speed = Math.abs(at - this.tail.x) / this.k;
+    moving = this.slow.step(dt, speed, 380, 1) || moving;
+    const slowing = Math.max(0, this.slow.x - speed);
+    const to = m.stretch / 100 * Math.tanh(speed / 36) - 0.18 * m.bulge / 100 * Math.tanh(slowing / 5);
+    moving = this.long.step(dt, to, 900, 0.75) || moving;
+    return moving || (up && !this.held);
+  }
+  draw(painter, scale, m) {
+    const wide = this.wide(), tall = this.el.offsetHeight, x = this.at();
+    const box = [-ROOM, -tall / 2 - ROOM, wide + 2 * ROOM, tall + 2 * ROOM];
+    Object.assign(this.canvas.style, { left: -ROOM + 'px', top: -ROOM + 'px', width: box[2] + 'px', height: box[3] + 'px' });
+    painter.draw(this.canvas, box, scale, picture({ ...this, wide, x, swell: this.swell.x, long: this.long.x, m }));
+  }
+}
+
+class Component extends DCLogic {
+  tuned() { return Object.fromEntries(Object.entries(DEFAULTS).map(([n, v]) => [n, +(this.props[n] ?? v)])); }
+  componentDidMount() {
+    if (!this.el) return;
+    this.painter = new Painter();
+    this.calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.controls = [...this.el.querySelectorAll('[data-control]')].map((el) => new Control(el, this));
+    this.paint();
+  }
+  componentDidUpdate() { if (this.controls) this.paint(); }
+  componentWillUnmount() { cancelAnimationFrame(this.frame); }
+  // Nothing is drawn while nothing moves.
+  wake() {
+    if (this.frame) return;
+    this.last = performance.now();
+    const tick = (now) => {
+      const dt = clamp((now - this.last) / 1000, 0, 0.034), m = this.tuned();
+      this.last = now;
+      let moving = false;
+      for (const c of this.controls) {
+        const own = c.step(dt, now, m, this.calm.matches);
+        if (own || c.moved || c.held) c.draw(this.painter, this.scale(), m);
+        c.moved = own;
+        moving = own || moving;
+      }
+      this.frame = moving ? requestAnimationFrame(tick) : 0;
+    };
+    this.frame = requestAnimationFrame(tick);
+  }
+  scale() { return Math.max(2, window.devicePixelRatio || 1); }
+  paint() {
+    const m = this.tuned();
+    for (const c of this.controls) c.draw(this.painter, this.scale(), m);
+    const far = m.stretch / 100, slider = { rest: 42, pressed: 42, moving: 42, arriving: 46, leaving: 46 };
+    const toggle = { rest: 20.5, pressed: 20.5, moving: 33, arriving: 43.5, leaving: 42.5 };
+    const swell = { rest: 0, pressed: 1, moving: 1, arriving: 1, leaving: 0.45 };
+    const long = { moving: far * 0.75, arriving: -0.13 * m.bulge / 100 };
+    for (const el of this.el.querySelectorAll('[data-frame]')) {
+      const { frame, kind, theme } = el.dataset, wide = kind === 'toggle' ? 63 : 84;
+      const u = picture({ kind, theme, k: 1, wide, marks: 0, x: (kind === 'toggle' ? toggle : slider)[frame], swell: swell[frame], long: long[frame] || 0, m });
+      this.painter.draw(el, [wide / 2 - 48, -29, 96, 58], 230 / 96 * this.scale(), u);
+    }
+  }
+  renderVals() {
+    const names = { rest: 'At rest', pressed: 'Pressed', moving: 'Moving', arriving: 'Arriving', leaving: 'Let go' };
+    const frames = (what) => Object.entries(names).map(([id, name]) => ({ id, name, alt: `${what}: ${name.toLowerCase()}` }));
+    return {
+      root: (el) => { this.el = el; },
+      themes: [
+        { id: 'dark', name: 'Dark theme', title: 'Toggle and slider', ground: '#1c1e24', card: '#2a2d36', ink: '#f4f4f7', muted: '#b0b2bb', line: 'rgba(244,244,247,0.09)', focus: 'rgba(208,188,255,0.75)', panel: 'rgba(28,30,36,0.55)', sky: '#3a4a78', sun: '#f2c9a0', far: '#5b4f86', near: '#2b2f52' },
+        { id: 'light', name: 'Light theme', title: 'Press, drag, scroll or use the arrow keys', ground: '#f6f6f7', card: '#e9e9ec', ink: '#15161a', muted: '#5a5b63', line: 'rgba(21,22,26,0.09)', focus: 'rgba(103,80,164,0.75)', panel: 'rgba(246,246,247,0.55)', sky: '#a9cdea', sun: '#fff3d6', far: '#8fb8b0', near: '#5f9183' },
+      ],
+      strips: [
+        { id: 'dark', kind: 'toggle', card: '#2a2d36', muted: '#b0b2bb', frames: frames('Toggle') },
+        { id: 'light', kind: 'slider', card: '#e9e9ec', muted: '#5a5b63', frames: frames('Slider') },
+      ],
+    };
+  }
+}
+
+const get=(scope,path)=>path.trim().split('.').reduce((o,k)=>o?.[k],scope);
+function build(node,scope,into){
+  if(node.nodeType===3){into.append(node.data.replace(/\{\{(.*?)\}\}/g,(_,p)=>get(scope,p)));return}
+  if(node.nodeType!==1)return;
+  if(node.localName==='sc-for'){
+    const list=get(scope,node.getAttribute('list').replace(/[{}]/g,''));
+    for(const item of list)for(const c of node.childNodes)build(c,{...scope,[node.getAttribute('as')]:item},into);return}
+  const el=document.createElementNS(node.namespaceURI,node.localName);
+  for(const a of node.attributes){
+    const v=a.value.replace(/\{\{(.*?)\}\}/g,(_,p)=>{const g=get(scope,p);if(typeof g==='function'){g(el);return ''}return g});
+    if(a.name!=='ref')el.setAttribute(a.name,v)}
+  into.append(el);for(const c of node.childNodes)build(c,scope,el)}
+window.board=new Component();
+for(const c of document.getElementById('t').content.childNodes)build(c,board.renderVals(),document.getElementById('app'));
+board.componentDidMount();
+</script></body></html>

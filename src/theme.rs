@@ -39,6 +39,9 @@ pub struct Palette {
     pub bad: Color,
     /// The system colour, as readable on the ground.
     pub accent: Color,
+    /// The system colour under something white: in the dark theme a tone between the two, as white
+    /// doesn't show on the pale one.
+    pub track: Color,
     /// The system colour on a dark sky. On a pale one it is `deep`.
     pub on_sky: Color,
     /// The Earth: water and land by day and by night.
@@ -103,6 +106,7 @@ impl Palette {
             good: two(0x0b7337, 0x30d158),
             bad: two(0xc80014, 0xff4245),
             accent: colour(deep, 1.0).mix(colour(pale, 1.0), theme),
+            track: colour(deep, 1.0).mix(colour(pale, 1.0), 0.35 * theme),
             on_sky: colour(pale, 1.0).mix(Color::WHITE, 0.35),
             day_sea: two(0xd1d1d6, 0xd1d1d6),
             day_land: two(0xffffff, 0xffffff),
@@ -129,6 +133,18 @@ mod tests {
         };
         let (a, b) = (l(a) + 0.05, l(b) + 0.05);
         a.max(b) / a.min(b)
+    }
+
+    #[test]
+    fn white_and_the_cards_stand_out_from_a_track() {
+        for c in [0x6750a4, 0x2a5fb0, 0x2c6a50, 0x9c4632, 0xd0407a] {
+            let (deep, pale) = crate::material::pair_from(hex(c));
+            for theme in [0.0, 1.0] {
+                let p = Palette::new(&Materials { hue: Hue::Pair { deep, pale }, ..Materials::default() }, &Scheme::default(), theme);
+                assert!(contrast(Color::WHITE, p.track) >= 3.0, "white {c:06x} {theme}");
+                assert!(contrast(p.card, p.track) >= 3.0, "card {c:06x} {theme}");
+            }
+        }
     }
 
     #[test]

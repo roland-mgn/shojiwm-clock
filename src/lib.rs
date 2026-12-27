@@ -12,12 +12,14 @@ mod cli;
 mod controls;
 mod edges;
 mod face;
+mod lens;
 mod material;
 mod metrics;
 mod rail;
 mod ring;
 mod ringer;
 mod shoji;
+mod show;
 mod sky;
 mod sound;
 mod stopwatch;
@@ -44,6 +46,30 @@ pub(crate) fn font() {
 pub fn root() -> Div {
     font();
     ui::root()
+}
+
+/// What the window of `show_controls` shows.
+pub fn controls() -> Div {
+    font();
+    show::root()
+}
+
+/// Opens a window to try the toggle and the slider in.
+pub fn show_controls() -> Result<(), Box<dyn std::error::Error>> {
+    App::new().app_id(shoji::APP_ID).run_shell(|| {
+        open_window(
+            WindowOptions::new()
+                .title("Controls")
+                .size(show::SIZE.0, show::SIZE.1)
+                .background(Color::TRANSPARENT)
+                .decorations(DecorationMode::Client)
+                .top_level(),
+            || {
+                on_cleanup(quit);
+                controls()
+            },
+        );
+    })
 }
 
 /// How big the window opens. `SHOJIWM_CLOCK_SIZE=420x560` tries another size.
