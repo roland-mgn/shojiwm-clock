@@ -56,7 +56,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L33 | Timer: a soft kitchen timer dial on flat cards | Current, built (pull request 16) |
 | L34 | Alarm: the day as a ring of sky, with drops on it | Current, built (pull request 17) |
 | L35 | A drop falls out of the bar when something rings | Built (pull request 17). Replaced by F20. |
-| L38 | Water-drop toggle and slider | Built, in a window to try them in. Not used by the clock yet. |
+| L38 | Water-drop toggle and slider | Built (pull request 23), in a window to try them in. Not used by the clock yet. |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
 
@@ -860,7 +860,7 @@ It is a layer of its own over everything, 380 x 350, in the middle of the top ed
 
 ### L38: water-drop toggle and slider
 
-Built (`src/lens.rs` and `src/shaders/lens.wgsl`), and only shown in the window of `shojiwm-clock --controls`. No screen of the clock uses them yet, and the switches of the alarm are as they were. How they behave is F21. L36 and L37 are in pull requests 21 and 22.
+Built in pull request 23 (`src/lens.rs` and `src/shaders/lens.wgsl`), and only shown in the window of `shojiwm-clock --controls`. No screen of the clock uses them yet, and the switches of the alarm are as they were. How they behave is F21. L36 and L37 are in pull requests 21 and 22.
 
 ![A toggle pulled past its end and a held slider, dark](docs/app/2026-12-28-water-drop-dark.jpg)
 ![The same in the light theme, the slider on a panel that the desktop shows through](docs/app/2026-12-28-water-drop-light.jpg)
@@ -1569,7 +1569,7 @@ Built in pull request 18 (`src/ring.rs`), in place of the drop of L35. The clock
 
 ### F21: a toggle and a slider that are held by a drop
 
-Built (`src/lens.rs`), in `shojiwm-clock --controls` only. The look is L38.
+Built in pull request 23 (`src/lens.rs`), in `shojiwm-clock --controls` only. The look is L38.
 
 - **Toggle:** a click changes it at once and the drop goes over in about 0.6 s. Dragged, the colour follows the drop, and it changes when it is let go, by the side of the middle it is on.
 - **Slider:** pressed anywhere, the value goes there at once and the drop glides after it. With marks it only stops at those.
@@ -1590,7 +1590,7 @@ Measured with `SHOJIWM_CLOCK_BENCH`, 9 s a section, in a window of 1120 x 800 on
 Newest first.
 
 ### 28 December 2026
-- L38 and F21: a toggle and a slider that are held by a drop of water, with a window to try them in. Nothing in the clock uses them yet.
+- Pull request 23: L38 and F21 are a toggle and a slider that are held by a drop of water, with a window to try them in. Nothing in the clock uses them yet.
 
 ### 27 December 2026
 - Pull request 18: the drop of L35 is gone and what rings is a notification (F20). Pomodoro (F5) is dropped, which leaves four sections (S16). `SHOJIWM_CLOCK_BENCH` measures the sections.
