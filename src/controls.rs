@@ -167,39 +167,108 @@ pub enum Tint {
     Plain,
     /// It starts something, or goes on with it.
     Go,
+    /// It has something wait.
+    Wait,
     /// It stops something, or throws it away.
     Stop,
 }
 
-/// Those that are not plain, and what they look like.
-const TINTS: [(Tint, u32); 2] = [(Tint::Go, 0x30b453), (Tint::Stop, 0xf0453d)];
+/// Those that are not plain, in the light theme and in the dark one: Apple's system green, orange and
+/// red.
+const TINTS: [(Tint, u32, u32); 3] = [
+    (Tint::Go, 0x34c759, 0x30d158),
+    (Tint::Wait, 0xff8d28, 0xff9230),
+    (Tint::Stop, 0xff383c, 0xff4245),
+];
+
+/// How strong the colours are, in the light theme and in the dark one: thin enough to see through the
+/// glass, with the words of the theme, or full, with dark words.
+pub const THIN: (f32, f32) = (0.34, 0.44);
+pub const FULL: (f32, f32) = (0.97, 0.97);
+/// What is written on a full one.
+const ON_FULL: u32 = 0x0d0f12;
 
 /// The colour of the glass as `what` changes, for `Drops::tint`. One clears before the next one comes
 /// in, as green and red are brown together.
-fn tinted(ui: Ui, what: impl Fn() -> Tint + Copy + 'static) -> impl Fn() -> [f32; 4] + Copy {
-    let parts = TINTS.map(|(t, _)| {
+fn tinted(
+    ui: Ui,
+    strong: impl Fn() -> (f32, f32) + Copy + 'static,
+    what: impl Fn() -> Tint + Copy + 'static,
+) -> impl Fn() -> [f32; 4] + Copy {
+    let parts = TINTS.map(|(t, _, _)| {
         follow(move || if what() == t { 1.0_f32 } else { 0.0 }, Transition::ms(260).ease_in_out())
     });
     move || {
-        // Words on it stay those of the theme.
-        let most = mix(0.34, 0.44, ui.pal.get().dark);
+        let (dark, strong) = (ui.pal.get().dark, strong());
+        let most = mix(strong.0, strong.1, dark);
         let mut sum = [0.0; 4];
-        for (part, (_, colour)) in parts.iter().zip(TINTS) {
-            let c = rgb(colour).with_alpha(most * part.get().clamp(0.0, 1.0).powi(3)).premultiplied();
+        for (part, (_, light, deep)) in parts.iter().zip(TINTS) {
+            let c = rgb(light).mix(rgb(deep), dark).with_alpha(most * part.get().clamp(0.0, 1.0).powi(3)).premultiplied();
             sum = std::array::from_fn(|i| sum[i] + c[i]);
         }
         sum
     }
 }
 
-/// How high the buttons of `split_button` are, and how far apart they end up.
-const TALL: f32 = 48.0;
+/// Between the big buttons.
 pub const APART_GAP: f32 = 12.0;
-/// Half the width of the one button that both are in.
-const ONE: f32 = 74.0;
-/// The second one comes out as a drop of this size, opens from this time on, and is all there at
-/// `APART`, in milliseconds: as Delete does out of Edit.
-const SEED: f32 = 32.0;
+
+/// Where the buttons of `split_button` are and how big.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pair {
+    /// The middle of both when they are apart, and half the width of each.
+    pub x: f32,
+    pub y: f32,
+    pub half: f32,
+    /// Half the width of the one that both are in at rest, and how far to the right of the middle
+    /// that is.
+    pub one: f32,
+    pub aside: f32,
+    pub tall: f32,
+    pub gap: f32,
+    /// The size of the drop that the second one comes out as.
+    pub seed: f32,
+    /// The size of the words.
+    pub text: f32,
+    /// How strong the colours are: `THIN` or `FULL`.
+    pub strong: (f32, f32),
+    /// How far they are there at all, 0 to 1.
+    pub there: f32,
+}
+
+impl Pair {
+    /// The big ones under a dial.
+    pub fn big(x: f32, y: f32, half: f32) -> Self {
+        Self {
+            x,
+            y,
+            half,
+            one: 74.0,
+            aside: 0.0,
+            tall: 48.0,
+            gap: APART_GAP,
+            seed: 32.0,
+            text: 17.0,
+            strong: THIN,
+            there: 1.0,
+        }
+    }
+    /// Those in a card, as high as the controls at the top.
+    pub fn small(x: f32, y: f32, half: f32) -> Self {
+        Self {
+            one: half,
+            tall: 36.0,
+            gap: 8.0,
+            seed: 26.0,
+            text: 13.0,
+            strong: FULL,
+            ..Self::big(x, y, half)
+        }
+    }
+}
+
+/// The second one comes out as a drop, opens from this time on, and is all there at `APART`, in
+/// milliseconds: as Delete does out of Edit.
 const OUT: f32 = 300.0;
 const OPENS: f32 = 170.0;
 pub const APART: f32 = OPENS + 320.0;
@@ -227,22 +296,26 @@ struct Split {
     open: f32,
 }
 
-fn split(t: f32, half: f32) -> Split {
+fn split(t: f32, p: &Pair) -> Split {
     const PUSH: Easing = Easing::CubicBezier(0.35, 0.0, 0.2, 1.0);
     const GROW: Easing = Easing::CubicBezier(0.3, 0.1, 0.15, 1.0);
     let (out, open) = (
         PUSH.apply(t / OUT),
         GROW.apply((t - OPENS) / (APART - OPENS)),
     );
+    let half = p.half;
     let first = (
-        -out * (half + APART_GAP * 0.5),
-        mix(ONE.min(2.0 * half), half, out),
+        mix(p.aside, -(half + p.gap * 0.5), out),
+        mix(p.one.min(2.0 * half), half, out),
     );
-    let (w, h) = (mix(SEED * 0.5, half, open), mix(SEED, TALL, open) * 0.5);
+    let (w, h) = (
+        mix(p.seed * 0.5, half, open),
+        mix(p.seed, p.tall, open) * 0.5,
+    );
     let end = first.0 + first.1;
-    let second = mix(end - TALL * 0.5, end + APART_GAP + w, out);
+    let second = mix(end - p.tall * 0.5, end + p.gap + w, out);
     let gap = second - w - end;
-    let neck = step(-20.0, -4.0, gap) * (1.0 - step(APART_GAP * 0.45, APART_GAP * 0.95, gap));
+    let neck = step(-20.0, -4.0, gap) * (1.0 - step(p.gap * 0.45, p.gap * 0.95, gap));
     Split {
         first,
         second: (second, w, h),
@@ -270,12 +343,12 @@ fn gives_way(word: impl Fn() -> &'static str + 'static) -> (Signal<&'static str>
     (said, seen)
 }
 
-/// The big button of a section, in water glass: one at rest, which another drops out of. `at` is the
-/// middle of them and half the width of each when they are apart, and `apart` how long they have been
-/// parting, which `drop_out` moves. Of each: what is written on it and its colour, and what it does.
+/// The button that something is started with, in water glass: one at rest, which another drops out
+/// of. `apart` is how long they have been parting, which `drop_out` moves. Of each: what is written on
+/// it and its colour, and what it does.
 pub fn split_button(
     ui: Ui,
-    at: impl Fn() -> (f32, f32, f32) + Copy + 'static,
+    at: impl Fn() -> Pair + Copy + 'static,
     apart: Animated<f32>,
     first: (
         impl Fn() -> (&'static str, Tint) + Copy + 'static,
@@ -286,23 +359,30 @@ pub fn split_button(
         impl Fn() + 'static,
     ),
 ) -> Div {
-    let now = memo(move || split(apart.get(), at().2));
+    let pair = memo(at);
+    let now = memo(move || split(apart.get(), &pair.get()));
     let hands: [Interaction; 2] = std::array::from_fn(|_| Interaction::new());
     let swells = hands.map(|i| swell(ui, i));
     let ((word, act), (other_word, other_act)) = (first, second);
     let (said, other_said) = (gives_way(move || word().0), gives_way(move || other_word().0));
-    let (tint, other_tint) = (tinted(ui, move || word().1), tinted(ui, move || other_word().1));
+    let strong = move || pair.get().strong;
+    let (tint, other_tint) = (
+        tinted(ui, strong, move || word().1),
+        tinted(ui, strong, move || other_word().1),
+    );
     let glass = water(ui, move || {
-        let ((x, _, _), s, line) = (at(), now.get(), ROOM + TALL * 0.5);
+        let (p, s) = (pair.get(), now.get());
+        let (x, line, half) = (p.x, ROOM + p.tall * 0.5, p.tall * 0.5);
         let mut d = Drops {
             line,
             ..Drops::default()
         };
         let (a, b) = (swells[0].get(), swells[1].get());
-        d.pieces[2] = [x + s.first.0, line, s.first.1 + a, TALL * 0.5 + a];
+        let much = p.there;
+        d.pieces[2] = [x + s.first.0, line, (s.first.1 + a) * much, (half + a) * much];
         if apart.get() > 0.0 {
             let (off, w, h) = s.second;
-            d.pieces[3] = [x + off, line, w + b, h + b];
+            d.pieces[3] = [x + off, line, (w + b) * much, (h + b) * much];
             d.reach[3] = ui.mats.get().water.merge_distance * 2.2 * s.neck;
         }
         d.inks = [ui.pal.get().dark; PIECES];
@@ -315,8 +395,11 @@ pub fn split_button(
     .absolute()
     .left(0.0)
     .right(0.0)
-    .h(TALL + 2.0 * ROOM)
-    .dyn_style(move |s| s.top(at().1 - TALL * 0.5 - ROOM));
+    .dyn_style(move |s| {
+        let p = pair.get();
+        let s = s.top(p.y - p.tall * 0.5 - ROOM).h(p.tall + 2.0 * ROOM);
+        if p.there <= 0.0 { s.hidden() } else { s }
+    });
 
     let button = move |n: usize| {
         let i = hands[n];
@@ -334,14 +417,11 @@ pub fn split_button(
         );
         let b = div()
             .absolute()
-            .h(TALL)
-            .rounded(TALL * 0.5)
             .flex()
             .items_center()
             .justify_center()
             .whitespace_nowrap()
             .overflow_hidden()
-            .text_size(17.0_f32)
             .font_weight(FontWeight::SEMIBOLD)
             .font_axis(b"wdth", 106.0)
             .interaction(i)
@@ -350,20 +430,25 @@ pub fn split_button(
                 e.stop_propagation();
             })
             .dyn_style(move |s| {
-                let ((x, y, _), l) = (at(), now.get());
+                let (p, l) = (pair.get(), now.get());
                 let (off, w) = if n == 0 {
                     l.first
                 } else {
                     (l.second.0, l.second.1)
                 };
-                let words = theme::ink(ui.pal.get().dark);
+                let much = if n == 0 { tint()[3] } else { other_tint()[3] };
+                let words = theme::ink(ui.pal.get().dark).mix(rgb(ON_FULL), step(0.55, 0.9, much));
                 let s = s
-                    .left(x + off - w)
+                    .left(p.x + off - w)
                     .w(2.0 * w)
-                    .top(y - TALL * 0.5)
+                    .top(p.y - p.tall * 0.5)
+                    .h(p.tall)
+                    .rounded(p.tall * 0.5)
+                    .text_size(p.text)
+                    .opacity(p.there)
                     .text_color(words)
                     .bg(words.with_alpha(hover.get()));
-                if n == 1 && l.open <= 0.0 {
+                if n == 1 && l.open <= 0.0 || p.there <= 0.0 {
                     s.hidden()
                 } else {
                     s
@@ -398,17 +483,22 @@ mod tests {
 
     #[test]
     fn the_second_button_drops_out_of_the_first() {
-        for half in [40.0, 62.0] {
-            let rest = split(0.0, half);
+        for p in [
+            Pair::big(0.0, 0.0, 40.0),
+            Pair::big(0.0, 0.0, 62.0),
+            Pair::small(0.0, 0.0, 46.0),
+        ] {
+            let half = p.half;
+            let rest = split(0.0, &p);
             // At rest it is inside the first one, which is in the middle.
             assert_eq!(rest.first.0, 0.0);
             assert!(rest.second.0 + rest.second.1 <= rest.first.1, "{rest:?}");
             // Apart, both are as wide and as far from the middle.
-            let done = split(APART, half);
+            let done = split(APART, &p);
             assert_eq!((done.first.1, done.second.1, done.neck), (half, half, 0.0));
             assert!((done.first.0 + done.second.0).abs() < 0.01, "{done:?}");
             // On the way they hold on to each other for a while.
-            assert!((0..50).any(|n| split(n as f32 * 10.0, half).neck > 0.9));
+            assert!((0..50).any(|n| split(n as f32 * 10.0, &p).neck > 0.9));
         }
     }
 }

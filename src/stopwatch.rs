@@ -2,7 +2,7 @@
 //! round its rim once a minute. At a lap a drop comes off it and falls into the list, and a reset has
 //! all of them flow back into it. How it counts is in `watch.rs`.
 
-use crate::controls::{Tint, split_button};
+use crate::controls::{Pair, Tint, split_button};
 use crate::material::{Flow, mix, step};
 use crate::metrics::{INSET, RAIL, TABS, TOOLBAR};
 use crate::rail::move_window;
@@ -753,7 +753,7 @@ fn dial(ui: Ui, looks: Memo<Params>) -> Div {
 const NUMBERS: f32 = 0.355;
 const NUMBERS_LONG: f32 = 0.265;
 
-fn numbers(size: f32) -> Style {
+pub fn numbers(size: f32) -> Style {
     Style::default()
         .font_family(FONT)
         .text_size(size)
@@ -1052,7 +1052,7 @@ pub fn panel(ui: Ui) -> Div {
                 ui,
                 move || {
                     let p = Place::now(ui);
-                    (p.middle.0, p.buttons, p.half)
+                    Pair::big(p.middle.0, p.buttons, p.half)
                 },
                 s.apart,
                 (

@@ -10,13 +10,14 @@ A system clock app for [ShojiWM](https://github.com/roland-mgn/ShojiWM), and the
 - **World view:** opens from the globe button over the whole main section, and every clock lands on its city. A globe and a flat map with the saved cities, their time, and day and night. Built.
 - **Edit:** pick cities, delete them, or drag them into another order. Built.
 - **Stopwatch:** a big dial of water glass. A drop glides round its rim once a minute with a violet lamp behind it, a lap falls off it into the list, and a reset has everything flow back. It keeps counting while the window is closed. Built.
-- **Alarm, Timer, Pomodoro:** in the droplet rail at the left, not built yet. Pointed at, the rail swells open with the names. In a narrow window it is a bar of icons at the bottom.
+- **Timer:** several at once, each a flat card with the soft dial of a kitchen timer that clicks back to zero. Set a time with wheels or arrows, twist a dial to change it, and give each one a name and a colour. They keep counting while the window is closed. Built, but without a sound yet.
+- **Alarm, Pomodoro:** in the droplet rail at the left, not built yet. Pointed at, the rail swells open with the names. In a narrow window it is a bar of icons at the bottom.
 
 Apple Clock is the main inspiration, reimagined rather than copied. Corners, edges, buttons and bars have the sizes that Apple gives them on the Mac.
 
 ## Look
 
-Three materials, each in its place: a solid window, clocks of water glass in the sky of their city, a rail of sections, buttons and a search bar of water glass, and in a narrow window a bar of the same glass at the bottom. What scrolls out of view dissolves into a short, dark, grainy blur. `notes.md` has them as L22 to L32, with all the values, and the sizes as S3 to S13. Once a look works well here, it moves to the rest of the desktop.
+Three materials, each in its place: a solid window, clocks of water glass in the sky of their city, a rail of sections, buttons and a search bar of water glass, and in a narrow window a bar of the same glass at the bottom. What scrolls out of view dissolves into a short, dark, grainy blur. `notes.md` has them as L22 to L33, with all the values, and the sizes as S3 to S14. Once a look works well here, it moves to the rest of the desktop.
 
 To try other values, open [the materials page](docs/looks/2026-12-26-glass-materials.html), press "Copy values" and paste them into `~/.config/shojiwm-clock/materials.txt`. The open window follows the file. Without it the app uses `assets/materials.txt`. The page opens with the values of L19 to L21, which have more flow and rounder corners than the app has now.
 

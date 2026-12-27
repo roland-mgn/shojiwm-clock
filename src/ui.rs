@@ -10,6 +10,7 @@ use crate::metrics::{INSET, NARROW, TABS, TEXT, TOOLBAR};
 use crate::shoji::{Frost, News, Shoji};
 use crate::stopwatch::{self, Stopwatch};
 use crate::theme::{Palette, Scheme};
+use crate::timer::{self, Timers};
 use crate::world::Camera;
 use crate::{bar, cards, rail, store, time, world};
 use anti_webui::prelude::*;
@@ -107,6 +108,7 @@ pub struct Ui {
     pub visiting: Signal<Option<&'static City>>,
 
     pub stopwatch: Stopwatch,
+    pub timers: Timers,
     /// What has the focus got it from the Tab key.
     pub tabbed: Signal<bool>,
 }
@@ -156,6 +158,7 @@ impl Ui {
             camera: Camera::new(look_at),
             visiting: signal(None),
             stopwatch: Stopwatch::new(),
+            timers: Timers::new(),
             tabbed: signal(false),
         }
     }
@@ -403,6 +406,7 @@ pub fn corner(ui: Ui) -> f32 {
 fn main_section(ui: Ui) -> Div {
     let timezones = move || ui.section.get() == Section::Timezones;
     let stopwatch = move || ui.section.get() == Section::Stopwatch;
+    let timers = move || ui.section.get() == Section::Timer;
     div()
         .absolute()
         .inset(0.0)
@@ -411,8 +415,9 @@ fn main_section(ui: Ui) -> Div {
         .child(show(timezones, move || cards::cards(ui)))
         .child(show(timezones, move || world::panel(ui)))
         .child(show(stopwatch, move || stopwatch::panel(ui)))
+        .child(show(timers, move || timer::panel(ui)))
         .child(show(
-            move || !timezones() && !stopwatch(),
+            move || !timezones() && !stopwatch() && !timers(),
             move || not_yet(ui),
         ))
         // Over the cards and over the map, the window moves by its top edge.
@@ -429,6 +434,8 @@ fn main_section(ui: Ui) -> Div {
         .child(rail::rail(ui))
         .child(show(timezones, move || bar::bar(ui)))
         .child(show(timezones, move || cards::undo(ui)))
+        .child(timer::edit(ui))
+        .child(timer::undo(ui))
 }
 
 /// A section that is still to come.
@@ -451,7 +458,7 @@ fn not_yet(ui: Ui) -> Div {
                 .font_axis(b"wdth", 112.0),
         )
         .child(
-            text("Not built yet. Timezones and the stopwatch work.")
+            text("Not built yet. Timezones, the stopwatch and the timer work.")
                 .text_size(TEXT)
                 .text_align(TextAlign::Center)
                 .dyn_style(move |s| s.text_color(ui.pal.get().muted)),
@@ -463,6 +470,7 @@ pub fn root() -> Div {
     tick(ui);
     watch_materials(ui);
     stopwatch::follow_it(ui);
+    timer::follow_it(ui);
     ask(ui);
     // Undo is there for as long as it takes to notice a mistake.
     effect(move || {
@@ -507,7 +515,7 @@ pub fn root() -> Div {
                 ui.edit(false);
             } else if ui.world.get_untracked() {
                 ui.open_world(false);
-            } else {
+            } else if !ui.timers.escape() {
                 return;
             }
             e.prevent_default();

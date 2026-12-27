@@ -6,9 +6,9 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 
 | | Current |
 |---|---|
-| Look | L31, L30 and L29 on L27 and L26: a solid window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and in a narrow window the bar at the bottom is water glass too. The cards scroll out in a short, dark, grainy blur. Materials of L22, with the corners, edges and little flow of L23. The stopwatch is L32: a big dial of water glass with a violet lamp behind it, and glass buttons in green and red. |
-| Layout | S12, built: the droplet rail, and the search bar in the middle of the top. Below 640 the rail comes down as a bar of icons at the bottom (S6) and the cards are wide and low (S7). The stopwatch is S13: the dial alone in the middle, and with laps beside its list, which scrolls under the glass in narrow windows. |
-| Features | F1 (Timezones, with the search of F13 and the sky of F15), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built, and so is F3 (Stopwatch, with the buttons of F16). F2, F4 and F5 are in the rail and not built. |
+| Look | L31, L30 and L29 on L27 and L26: a solid window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and in a narrow window the bar at the bottom is water glass too. The cards scroll out in a short, dark, grainy blur. Materials of L22, with the corners, edges and little flow of L23. The stopwatch is L32: a big dial of water glass with a violet lamp behind it, and glass buttons in green and red. The timer is L33: flat cards with the soft dial of a kitchen timer in each. |
+| Layout | S12, built: the droplet rail, and the search bar in the middle of the top. Below 640 the rail comes down as a bar of icons at the bottom (S6) and the cards are wide and low (S7). The stopwatch is S13: the dial alone in the middle, and with laps beside its list, which scrolls under the glass in narrow windows. The timer is S14: a grid of cards like that of the cities, with the one to set a time in first. |
+| Features | F1 (Timezones, with the search of F13 and the sky of F15), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built, and so are F3 (Stopwatch) and F4 (Timer, with the colours of F17), both with the buttons of F16. F2 and F5 are in the rail and not built. |
 
 ## How to go back
 
@@ -53,6 +53,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L30 | The bar at the bottom in water glass | Current, built (pull request 14) |
 | L31 | The seconds drop keeps its size | Current, built (pull request 14) |
 | L32 | Stopwatch: a glass dial with a running drop | Current, built (pull request 15) |
+| L33 | Timer: a soft kitchen timer dial on flat cards | Current, built (pull request 16) |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
 
@@ -775,6 +776,34 @@ Lengths are parts of the radius of the dial, unless they say otherwise.
 
 - **Turned down:** thin or liquid or glass numbers, a drop that hops from second to second, a wet ring behind it, the sky or a still gradient or nothing behind the dial.
 
+### L33: timer, a soft kitchen timer dial on flat cards
+
+Built in pull request 16, after eleven questions and four rounds of a [playable sketch](docs/sketches/s14-timer/index.html) (download it and open it in a browser). What it does is F4, where things are is S14, and the colours are F17.
+
+![Running, paused, ready and over](docs/app/2026-12-27-timer.jpg)
+![The light theme, with a colour being picked](docs/app/2026-12-27-timer-light.jpg)
+
+The cards are flat, in the shade of the city cards of L22 (`#2a2d36`, light `#e9e9ec`), with corners of 20 and no shadow. Only the dial is neumorphic: of the colour of the card and lit from the upper left. Lengths are for a tall card, with R = (width - 26) / 2, at most 101. In brackets are those of a low card, which has a small dial.
+
+| | Value |
+|---|---|
+| Light and shadow | `#3b404c` and `#17191f`, light `#ffffff` and `#bdbec8` |
+| Groove | from R - 29 to R - 17 (24 to 32), sunk: 34% to the shadow, with a shadow 2.5 (1.5) from the upper left and light from the lower right, soft by 5 (3) |
+| Time in it | the colour of the timer with round ends, 2 (1.5) free at the sides, from 22% lighter at the upper left to 10% darker at the lower right. Half as strong unless it runs. |
+| Knob | radius R - 34 (19), raised: a shadow 6 (2.5) to the lower right, soft by 14 (6), light 4.8 (2) to the upper left, and a face from 60% to the light to 21.6% to the shadow |
+| Mark | one line on the knob from 4 (3.5) to 12 (9) inside its edge, 5 (3.4) wide, in the colour of the timer |
+| Numbers around it | at R - 7, 12 px, weight 650, upright, as they stand still. A small dial has none. |
+| Big numbers | those of L32, weight 760, width 122: 41, 32 from 10:00 on and 28 from one hour on, times R / 102 |
+| Name, and what is under it | 14 px, weight 600, width 108, and 13 px, weight 500 |
+| Over | the card in the colour of the timer: light 42% to white (light theme 26%), shadow 66% of it, and `#17131f` on it (light `#ffffff`) |
+| Buttons | the water glass of F16, 36 high, in full colours |
+| Band behind the wheels | the ground of the window, or white in the light theme, 38 high, corners 12 |
+
+- **Turned down on the way,** each a page of its own beside the sketch:
+  - [Glasses of water](docs/sketches/s14-timer/water.html): each card a glass full of water that drains as the time runs, with a slow swell on top, numbers that change colour at the waterline, and a rush of water that fills it again at the end. Asked for at first, then: "remove the water line and use a click dial design like a kitchen timer, also remove all of that liquid glass and use more flat colors liquid glass only for the buttons".
+  - [Flat dials](docs/sketches/s14-timer/flat-dials.html): a flat scalloped ring that turns under a fixed tip, with the buttons of L32. "Too material ui", and the pills had to be as intense as Apple's.
+  - [Soft cards](docs/sketches/s14-timer/soft-cards.html): the cards raised too, a sunk band behind the wheels, raised arrows, and a knob with grip lines and a ring of dots. "Keep the new morphism for the dial but simplify it a bit, but the card should be flat."
+
 ### Readability in the preview
 
 Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA asks for 4.5 on normal text and 3 on large text such as the time. Bold is below that.
@@ -814,6 +843,7 @@ L19 to L21 at rest with the values above, on the morning, night and app window b
 | S11 | Bottom dock at every size | Sketched, not picked |
 | S12 | Droplet rail | Current, built (pull request 10) |
 | S13 | Stopwatch: the dial, then the list beside it | Current, built (pull request 15) |
+| S14 | Timer: a grid of cards, the first one to set a time | Current, built (pull request 16) |
 
 ### S1: first window sketch (25 December 2026)
 
@@ -1060,6 +1090,25 @@ Built in pull request 15. It looks as L32.
 - **Before that,** in the same pull request, the list of a narrow window started under the buttons and its laps went away there. That is back with `list: [20, buttons + 38, w - 40, floor - buttons - 38]` and `lead: 0` in `Place::low` of `src/stopwatch.rs`.
 - **Turned down:** the list always beside the dial, and always under it.
 
+### S14: timer, a grid of cards (27 December 2026)
+
+Built in pull request 16. It looks as L33.
+
+![A narrow window](docs/app/2026-12-27-timer-narrow.jpg)
+
+| | From 640 wide | Narrow |
+|---|---|---|
+| Cards | in the grid of the cities, as wide and as high as those | one below the other, 84 high and 10 apart |
+| The first one | as big as the others | 250 high |
+| Dial | in the middle, 7 under the top | at the left, its middle 45 from the edge |
+| Time and name | in the dial | 90 from the left edge, the time at most 28 px, or 24 from one hour on, and smaller where there is less room |
+| Buttons | 92 wide, 12 above the bottom | 72 wide, or 60 in cards narrower than 340, 12 from the right edge |
+
+- **The first card** has three wheels, each 74 wide with its numbers 34 apart, 24 px, weight 720, width 116, and an arrow of 52 x 34 above and below each. Its button is 92 wide.
+- **The dot** in the colour of a timer is 12 big, 22 from the corner of a tall card, and before the name in a low one.
+- **Edit** is where it is over the cities. While it is on, a cross of 28 is in the place of the dot, or of the buttons in a low card.
+- **Turned down:** one timer in the middle of the window, one big with the others small beside it, a plus button, and wheels above all the timers.
+
 ## Features
 
 | ID | Feature | State |
@@ -1067,7 +1116,7 @@ Built in pull request 15. It looks as L32.
 | F1 | Timezones | Built (pull request 5). The list of the search is replaced by F13. |
 | F2 | Alarm | Planned |
 | F3 | Stopwatch | Current, built (pull request 15) |
-| F4 | Timer | Planned |
+| F4 | Timer | Current, built (pull request 16). It doesn't make a sound yet. |
 | F5 | Pomodoro | Planned |
 | F6 | World view | Built (pull request 5). Replaced by F8. |
 | F7 | Edit: End, Select all, Delete | Built (pull request 5). Its sizes are now those of S3. How it splits is replaced by F9, and that by F12. |
@@ -1079,7 +1128,8 @@ Built in pull request 15. It looks as L32.
 | F13 | Search bar that opens into the list, with pins | Current, built (pull request 8). Shut to the button of F14 in pull request 9, and a bar again since pull request 10. |
 | F14 | Search as a round button | Built (pull request 9). Replaced by the bar of F13 again (pull request 10). |
 | F15 | Sky that follows the sun of each city | Current, built (pull request 11) |
-| F16 | One glass button that splits in two | Current, built (pull request 15) |
+| F16 | One glass button that splits in two | Current, built (pull request 15). Its colours are replaced by those of pull request 16. |
+| F17 | A colour for each timer | Current, built (pull request 16) |
 
 ### F1: Timezones
 
@@ -1278,6 +1328,24 @@ Built in pull request 15. It looks as L32, laid out as S13.
 - **Keys:** Space starts and stops, L takes a lap, R resets.
 - **Turned down:** laps as bars or as differences, stopping when the window closes.
 
+### F4: timer
+
+Built in pull request 16. It looks as L33, laid out as S14.
+
+![A new one slides out of the first card and winds up](docs/app/2026-12-27-timer-start.jpg)
+
+- **Several at once,** each in a card of its own, the newest first. They stay when they are over, ready to go again.
+- **Setting a time:** scroll or drag a wheel, press a number or an arrow, or type two digits. A notch of the mouse wheel is one. An arrow that is held goes on after 380 ms, every 190 ms and then faster, down to 45 ms. Up to 23 h 59 min 59 s.
+- **Start** has a new card slide out from under the first one, by a spring (220, 0.96), and its dial winds up from zero in clicks in 800 ms.
+- **The dial goes back to zero** like that of a kitchen timer, one click for each second, with a spring that gives a little (1100, 0.42). In between nothing moves and nothing is drawn.
+- **Dials** have the scale that fits the time: a turn of 1, 5, 15, 30 min, 1, 2, 3, 12 or 24 h, in clicks of 1, 5, 15, 30 s, 1, 2, 5, 15 or 30 min.
+- **Twisting a dial** adds and takes away time, a click at a time, also while it runs. The arrow keys do the same. Let go at the end of the turn, it gets the next bigger scale.
+- **Buttons** (F16): Start, then Pause and +1 min, then Resume and Reset, and at the end Stop and Repeat.
+- **When it is over** the colour of the timer spreads from the dial over the card in 500 ms, and the knob rattles for 750 ms every 1.5 s, for a minute. It makes no sound yet: the sound and ringing with the window closed come with the alarms.
+- **Names:** a timer is named by its time, such as "10 min". Press the name to write another one. An empty one goes back to the time.
+- **Edit** shows a cross on each, and what was deleted can be brought back for 8 seconds.
+- **It keeps counting** in another section, with the window closed, and after a restart. They are kept by the time of day in `~/.local/state/shojiwm-clock/timers.json`. What is in there is at the top of `src/timers.rs`.
+
 ### F16: one glass button that splits in two
 
 Built in pull request 15, for the stopwatch and the timer: `split_button` and `drop_out` in `src/controls.rs`.
@@ -1285,12 +1353,32 @@ Built in pull request 15, for the stopwatch and the timer: `split_button` and `d
 - **At rest** there is one, 148 x 48. The second drops out of it as Delete does out of Edit (F12), and both are 124 x 48, 12 apart. That takes 490 ms, and 1.3 times faster back: moving apart 300 ms, `cubic-bezier(.35, 0, .2, 1)`, and from 170 ms on the drop of 32 opens, `cubic-bezier(.3, .1, .15, 1)`.
 - **Colours,** asked for as "add some colors to stop and start buttons": Start and Resume `#30b453`, Stop and Reset `#f0453d`, at 44% in the glass and at 34% in the light theme. Lap is plain glass. From one colour to the next the glass clears in between, 260 ms.
 - **Words** give way to each other: 90 ms out, 170 ms in.
+- **Changed by pull request 16:** Apple's system colours take the place of those above, Start, Resume and Repeat `#30d158` (light `#34c759`), Pause `#ff9230` (light `#ff8d28`), Stop and Reset `#ff4245` (light `#ff383c`). In the stopwatch they are as strong as before, so that the laps show through. In the timer they are at 97% in both themes, with `#0d0f12` on them, asked for as "make the pills colors more intenze just like apple does". There the buttons are 36 high, 92 wide and 8 apart, and the drop is 26. The colour of a button no longer reaches the one beside it.
+
+### F17: a colour for each timer
+
+Built in pull request 16, asked for as "you can decide the colors yourself for each timer between a given list, system colors are the default one".
+
+- **Picking one:** press the dot in the card. The numbers around the dial give way to eight dots of 18, which come up one after the other, clockwise, in 320 ms. In a low card they are in a row in place of the time and the buttons. The one it has gets a ring. Escape or the dot closes it again.
+- **The list:** the system colour, which every new timer has, and seven more. The first value is for the dark theme and the second for the light one, and what is written on them has a contrast of 4.5 to 1 or more.
+
+| Colour | Dark | Light |
+|---|---|---|
+| System | `#d0bcff` or what ShojiWM says | `#6750a4` or what ShojiWM says |
+| Red | `#ff9a94` | `#c0303a` |
+| Orange | `#ffb27d` | `#b8480f` |
+| Yellow | `#f2d266` | `#856200` |
+| Green | `#8ee08a` | `#2a7535` |
+| Teal | `#5fdccf` | `#0f766e` |
+| Blue | `#7db8ff` | `#1f6fd0` |
+| Pink | `#ff9cc0` | `#c02f6c` |
 
 ## Change log
 
 Newest first.
 
 ### 27 December 2026
+- Pull request 16: F4 is the timer, with the soft kitchen timer dials of L33 on the flat cards of S14, and F17 gives each one a colour from a list. The buttons of F16 get Apple's green, orange and red, also in the stopwatch.
 - Pull request 15: F3 is the stopwatch, with the look of L32 and the layout S13, and F16 is its glass button that splits in two, in green and red. In narrow windows the laps scroll under the glass of the dial and the buttons.
 
 ### 26 December 2026
@@ -1325,7 +1413,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (after L32, S13, F16).
+1. Give it the next free ID (after L33, S14, F17).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.
