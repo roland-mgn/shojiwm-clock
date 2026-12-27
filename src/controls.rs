@@ -69,6 +69,7 @@ struct WaterParams {
     pale: [f32; 3],
     /// What milky glass is filled with, and how solid that is.
     sheet: [f32; 4],
+    ground: [f32; 3],
 }
 
 /// How much of what is behind it milky glass covers.
@@ -80,8 +81,8 @@ static CLEAR: Shader<WaterParams> = Shader::new(
     "clear water",
     concat!(
         include_str!("shaders/water.wgsl"),
-        "fn sharp(at: vec2<f32>) -> vec3<f32> { return read0(at).rgb; }
-        fn soft(at: vec2<f32>) -> vec3<f32> { return read1(at).rgb; }
+        "fn sharp(at: vec2<f32>) -> vec3<f32> { return filled(read0(at)); }
+        fn soft(at: vec2<f32>) -> vec3<f32> { return filled(read1(at)); }
         fn paint(f: Frag) -> vec4<f32> { return glass(f); }"
     ),
 );
@@ -91,9 +92,9 @@ static WATER: Shader<WaterParams> = Shader::new(
     concat!(
         include_str!("shaders/water.wgsl"),
         "fn sharp(at: vec2<f32>) -> vec3<f32> {
-            return mix(read0(at).rgb, read1(at).rgb, clamp(params.look.y / 0.05, 0.0, 1.0));
+            return mix(filled(read0(at)), filled(read1(at)), clamp(params.look.y / 0.05, 0.0, 1.0));
         }
-        fn soft(at: vec2<f32>) -> vec3<f32> { return read2(at).rgb; }
+        fn soft(at: vec2<f32>) -> vec3<f32> { return filled(read2(at)); }
         fn paint(f: Frag) -> vec4<f32> { return glass(f); }"
     ),
 );
@@ -146,7 +147,7 @@ pub fn water(ui: Ui, f: impl Fn() -> Drops + 'static) -> Div {
         for (n, i) in inks.iter_mut().enumerate() {
             *i = [drops.inks[n], drops.reach[n], drops.corner[n], drops.milk[n]];
         }
-        let sheet = p.ground.mix(p.card, 0.45);
+        let (sheet, ground) = (p.card, p.ground);
         let back = Image::backdrop();
         let params = WaterParams {
                 pieces: drops.pieces,
@@ -163,6 +164,7 @@ pub fn water(ui: Ui, f: impl Fn() -> Drops + 'static) -> Div {
                 deep: p.deep,
                 pale: p.pale,
                 sheet: [sheet.r, sheet.g, sheet.b, SOLID],
+                ground: [ground.r, ground.g, ground.b],
         };
         let clear = m.sigma() < FROST && drops.milk.iter().all(|m| *m <= 0.0);
         let paint = if clear {
@@ -204,40 +206,35 @@ pub enum Tint {
     Stop,
 }
 
-/// Those that are not plain, in the light theme and in the dark one: Apple's system green, orange and
-/// red.
-const TINTS: [(Tint, u32, u32); 3] = [
-    (Tint::Go, 0x34c759, 0x30d158),
-    (Tint::Wait, 0xff8d28, 0xff9230),
-    (Tint::Stop, 0xff383c, 0xff4245),
+/// Those that are not plain: the glass and the words on it, in the light theme and in the dark one.
+/// The dark glass is Apple's system green, orange and red at 20% on black, and the light one the same on
+/// white.
+const TINTS: [(Tint, [u32; 2], [u32; 2]); 3] = [
+    (Tint::Go, [0xd6f4de, 0x092911], [0x0b7337, 0x30d158]),
+    (Tint::Wait, [0xffe8d4, 0x331d0a], [0xa34400, 0xff9230]),
+    (Tint::Stop, [0xffd7d8, 0x330d0e], [0xc80014, 0xff4245]),
 ];
 
-/// How strong the colours are, in the light theme and in the dark one: thin enough to see through the
-/// glass, with the words of the theme, or full, with dark words.
-pub const THIN: (f32, f32) = (0.34, 0.44);
-pub const FULL: (f32, f32) = (0.97, 0.97);
-/// What is written on a full one.
-const ON_FULL: u32 = 0x0d0f12;
+/// How solid the coloured glass is.
+const FULL: f32 = 0.92;
 
-/// The colour of the glass as `what` changes, for `Drops::tint`. One clears before the next one comes
-/// in, as green and red are brown together.
-fn tinted(
-    ui: Ui,
-    strong: impl Fn() -> (f32, f32) + Copy + 'static,
-    what: impl Fn() -> Tint + Copy + 'static,
-) -> impl Fn() -> [f32; 4] + Copy {
-    let parts = TINTS.map(|(t, _, _)| {
+/// The colour of the glass as `what` changes, for `Drops::tint`, and of the words on it. One clears
+/// before the next one comes in, as green and red are brown together.
+fn tinted(ui: Ui, what: impl Fn() -> Tint + Copy + 'static) -> impl Fn() -> ([f32; 4], Color) + Copy {
+    let parts = TINTS.map(|(t, ..)| {
         follow(move || if what() == t { 1.0_f32 } else { 0.0 }, Transition::ms(260).ease_in_out())
     });
     move || {
-        let (dark, strong) = (ui.pal.get().dark, strong());
-        let most = mix(strong.0, strong.1, dark);
-        let mut sum = [0.0; 4];
-        for (part, (_, light, deep)) in parts.iter().zip(TINTS) {
-            let c = rgb(light).mix(rgb(deep), dark).with_alpha(most * part.get().clamp(0.0, 1.0).powi(3)).premultiplied();
+        let dark = ui.pal.get().dark;
+        let two = |c: [u32; 2]| rgb(c[0]).mix(rgb(c[1]), dark);
+        let (mut sum, mut words) = ([0.0; 4], theme::ink(dark));
+        for (part, (_, glass, word)) in parts.iter().zip(TINTS) {
+            let much = part.get().clamp(0.0, 1.0).powi(3);
+            let c = two(glass).with_alpha(FULL * much).premultiplied();
             sum = std::array::from_fn(|i| sum[i] + c[i]);
+            words = words.mix(two(word), much);
         }
-        sum
+        (sum, words)
     }
 }
 
@@ -261,8 +258,6 @@ pub struct Pair {
     pub seed: f32,
     /// The size of the words.
     pub text: f32,
-    /// How strong the colours are: `THIN` or `FULL`.
-    pub strong: (f32, f32),
     /// How far they are there at all, 0 to 1.
     pub there: f32,
 }
@@ -280,7 +275,6 @@ impl Pair {
             gap: APART_GAP,
             seed: 32.0,
             text: 17.0,
-            strong: THIN,
             there: 1.0,
         }
     }
@@ -292,7 +286,6 @@ impl Pair {
             gap: 8.0,
             seed: 26.0,
             text: 13.0,
-            strong: FULL,
             ..Self::big(x, y, half)
         }
     }
@@ -401,10 +394,9 @@ pub fn split_button(
     let swells = hands.map(|i| swell(ui, i));
     let ((word, act), (other_word, other_act)) = (first, second);
     let (said, other_said) = (gives_way(move || word().0), gives_way(move || other_word().0));
-    let strong = move || pair.get().strong;
     let (tint, other_tint) = (
-        tinted(ui, strong, move || word().1),
-        tinted(ui, strong, move || other_word().1),
+        tinted(ui, move || word().1),
+        tinted(ui, move || other_word().1),
     );
     let glass = water(ui, move || {
         let (p, s) = (pair.get(), now.get());
@@ -422,9 +414,9 @@ pub fn split_button(
             d.reach[3] = ui.mats.get().water.merge_distance * 2.2 * s.neck;
         }
         d.inks = [ui.pal.get().dark; PIECES];
-        d.tint[2] = tint();
+        d.tint[2] = tint().0;
         // It comes out in the colour of the first one, and takes its own as it opens.
-        let own = other_tint();
+        let own = other_tint().0;
         d.tint[3] = std::array::from_fn(|i| mix(d.tint[2][i], own[i], s.open));
         d
     })
@@ -470,8 +462,7 @@ pub fn split_button(
                 } else {
                     (l.second.0, l.second.1)
                 };
-                let much = if n == 0 { tint()[3] } else { other_tint()[3] };
-                let words = theme::ink(ui.pal.get().dark).mix(rgb(ON_FULL), step(0.55, 0.9, much));
+                let words = if n == 0 { tint().1 } else { other_tint().1 };
                 let s = s
                     .left(p.x + off - w)
                     .w(2.0 * w)

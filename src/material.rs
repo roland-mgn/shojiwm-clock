@@ -32,8 +32,6 @@ pub struct Glass {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Flat {
-    pub dark_shade: f32,
-    pub light_shade: f32,
     pub roundness: f32,
     pub softness: f32,
     pub flow: f32,
@@ -112,16 +110,6 @@ impl Flat {
     pub fn feather(&self) -> f32 {
         self.softness * 0.24
     }
-}
-
-/// A shade of the flat colour for dark surfaces, from black at 0 to `#5d6478` at 100.
-pub fn dark(shade: f32) -> [f32; 3] {
-    [93.0, 100.0, 120.0].map(|c| c * shade / 100.0 / 255.0)
-}
-
-/// A shade of the flat colour for light surfaces, from white at 0 to `#a5a5af` at 100.
-pub fn light(shade: f32) -> [f32; 3] {
-    [165.0, 165.0, 175.0].map(|c| (255.0 - (255.0 - c) * shade / 100.0) / 255.0)
 }
 
 /// How things move. Flow makes them follow more loosely.
@@ -241,8 +229,6 @@ impl Glass {
 impl Flat {
     fn slot(&mut self, key: &str) -> Option<&mut f32> {
         Some(match key {
-            "dark shade" => &mut self.dark_shade,
-            "light shade" => &mut self.light_shade,
             "roundness" => &mut self.roundness,
             "softness" => &mut self.softness,
             "flow" => &mut self.flow,
@@ -312,9 +298,7 @@ mod tests {
         assert_eq!(m.water.border, 100.0);
         assert_eq!(m.frosted.grain, 21.0);
         assert_eq!(m.frosted.system_colour, 20.0);
-        assert_eq!(m.flat.dark_shade, 30.0);
-        let (deep, pale) = VIOLET;
-        assert_eq!(m.hue, Hue::Pair { deep, pale });
+        assert_eq!(m.hue, Hue::System);
     }
 
     #[test]
@@ -335,11 +319,8 @@ mod tests {
         assert!((m.water.radius() - 32.0).abs() < 0.01);
         // The corners of a window in macOS 27.
         assert!((m.frosted.radius() - 20.0).abs() < 0.01);
-        assert!((m.frosted.sigma() - 8.4).abs() < 0.01);
+        assert!((m.frosted.sigma() - 14.4).abs() < 0.01);
         assert!((m.flat.radius() - 20.0).abs() < 0.01);
-        let bytes = |c: [f32; 3]| c.map(|v| (v * 255.0).round() as u8);
-        assert_eq!(bytes(dark(m.flat.dark_shade)), [0x1c, 0x1e, 0x24]);
-        assert_eq!(bytes(light(m.flat.light_shade)), [0xf6, 0xf6, 0xf7]);
     }
 
     #[test]

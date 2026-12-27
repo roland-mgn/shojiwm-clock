@@ -47,14 +47,14 @@ fn sideways(f: Frag) -> vec4<f32> {
 }
 
 fn finish(f: Frag) -> vec4<f32> {
-    let v = spread(f.px, vec2<f32>(0.0, 1.0));
-    var c = v.rgb / max(v.a, 0.004);
+    var c = spread(f.px, vec2<f32>(0.0, 1.0));
     let much = nearness(f.px.y);
-    c = mix(c, params.shade.rgb, params.shade.a * much);
+    c = mix(c, vec4<f32>(params.shade.rgb, 1.0), params.shade.a * much);
     // One grain is one pixel of the screen, and stands still. It goes toward white or black, as in
     // the frosted glass, so it never changes the hue.
     let cell = floor(f.px);
     let n = (hash12(cell) + hash12(cell + vec2<f32>(71.7, 13.3)) - 1.0) * 0.87;
-    c = mix(c, vec3<f32>(step(0.0, n)), abs(n) * params.grain * much);
-    return vec4<f32>(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+    c = vec4<f32>(mix(c.rgb, vec3<f32>(step(0.0, n)) * c.a, abs(n) * params.grain * much), c.a);
+    // The ground is see-through and there twice here, so this comes in little by little.
+    return clamp(c, vec4<f32>(0.0), vec4<f32>(1.0)) * smoothstep(0.0, 0.15, much);
 }

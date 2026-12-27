@@ -649,7 +649,8 @@ static DIAL_OVER: Shader<Params> = Shader::new(
             let at = (p - params.origin) * aw_box.scale;
             let clean = room(p);
             if (any(at < vec2<f32>(0.0)) || any(at > vec2<f32>(aw_box.size))) { return clean; }
-            let there = mix(read0(at).rgb, read1(at).rgb, milk) - clean;
+            let v = mix(read0(at), read1(at), milk);
+            let there = v.rgb + params.ground * (1.0 - v.a) - clean;
             return clean + there * mix(1.0, 0.5, milk);
         }
         fn paint(f: Frag) -> vec4<f32> { return dial_of(f); }"

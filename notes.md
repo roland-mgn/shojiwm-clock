@@ -6,7 +6,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 
 | | Current |
 |---|---|
-| Look | L31, L30 and L29 on L27 and L26: a solid window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and in a narrow window the bar at the bottom is water glass too. The cards scroll out in a short, dark, grainy blur. Materials of L22, with the corners, edges and little flow of L23. The stopwatch is L32: a big dial of water glass with a violet lamp behind it, and glass buttons in green and red. The timer is L33: flat cards with the soft dial of a kitchen timer in each. The alarms are L34: the day as a ring of sky with a drop of water glass on it for each, and what rings opens the island of the clock in the bar (F23), or else is a notification (F20). |
+| Look | L36 has Apple's colours and frosted glass behind all of the window, under L31, L30 and L29 on L27 and L26: a window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and in a narrow window the bar at the bottom is water glass too. The cards scroll out in a short, dark, grainy blur. Materials of L22, with the corners, edges and little flow of L23. The stopwatch is L32: a big dial of water glass with a violet lamp behind it, and glass buttons in green and red. The timer is L33 with the flat rings of L36. The alarms are L34: the day as a ring of sky with a drop of water glass on it for each, and what rings opens the island of the clock in the bar (F23), or else is a notification (F20). |
 | Layout | S12, built: the droplet rail, and the search bar in the middle of the top. Below 640 the rail comes down as a bar of icons at the bottom (S6) and the cards are wide and low (S7). The stopwatch is S13: the dial alone in the middle, and with laps beside its list, which scrolls under the glass in narrow windows. The rail and the bar have four sections (S16). The timer is S14: a grid of cards like that of the cities, with the one to set a time in first. The alarms are S15: the ring in the middle or a list, and in narrow windows a small ring with the list under it. |
 | Features | F1 (Timezones, with the search of F13 and the sky of F15), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built, and so are F2 (Alarm), F3 (Stopwatch) and F4 (Timer, with the colours of F17), the last two with the buttons of F16. A small helper rings alarms and timers with the window closed (F18), with the sounds of F19. F5 was never built and is dropped. There are commands (F21), and only one window (F22). |
 
@@ -41,7 +41,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L18 | Lens, Tinted, no border (from L15) | Previewed live, not picked. Replaced by L19 to L21. |
 | L19 | Water glass (from L17) | Current, for the rail, the bar at the bottom (L30), the buttons and the search bar. Flow, merge distance and shadow replaced by L23. |
 | L20 | Frosted glass | Current, for the corners of the window and the grain of the scroll edges. As the sidebar replaced by L25 and L26, and as the bar at the bottom by L30. Roundness, flow and merge distance replaced by L23. |
-| L21 | Flat colour | Current, for the main section and everything solid in it but the city cards (L27). Roundness, flow and merge distance replaced by L23. |
+| L21 | Flat colour | Its shades are replaced by the colours of L36. Was for the main section and everything solid in it but the city cards (L27). Roundness, flow and merge distance replaced by L23. |
 | L22 | Materials by area | Built (pull request 5). The shades are current, and which material goes where except for the sidebar, which L25 replaces. Corners, edges, shadow, flow and merging replaced by L23, and the colours of the city cards and of the clocks by L27. |
 | L23 | Apple's corners and edges, little flow | Current, built (pull request 6). The selected section as a row of its own is replaced by L24, the speed of Edit by F9 (now F12) and that of the world view by F10 (now F11). |
 | L24 | Selected section in one piece with the main section | Built (pull request 7). Replaced by L25. |
@@ -53,9 +53,10 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L30 | The bar at the bottom in water glass | Current, built (pull request 14) |
 | L31 | The seconds drop keeps its size | Current, built (pull request 14) |
 | L32 | Stopwatch: a glass dial with a running drop | Current, built (pull request 15) |
-| L33 | Timer: a soft kitchen timer dial on flat cards | Current, built (pull request 16) |
+| L33 | Timer: a soft kitchen timer dial on flat cards | Built (pull request 16). The dial, its light and shadow, and the colours are replaced by L36. |
 | L34 | Alarm: the day as a ring of sky, with drops on it | Current, built (pull request 17) |
 | L35 | A drop falls out of the bar when something rings | Built (pull request 17). Replaced by F20. |
+| L36 | Black glass, in Apple's colours | Current, built (pull request 21) |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
 
@@ -857,6 +858,43 @@ It is a layer of its own over everything, 380 x 350, in the middle of the top ed
 
 - **Turned down:** the bar's own pill, the whole screen, and a normal notification.
 
+### L36: black glass, in Apple's colours
+
+Built in pull request 21. Asked for as "change the color to match as much as possible apple colors", with six screenshots of the clock of iOS and iPadOS, together with the frosted window. Eight questions decided the rest.
+
+![The dark theme](docs/app/2026-12-27-black-glass-dark.jpg)
+![The light theme](docs/app/2026-12-27-black-glass-light.jpg)
+![The list, the search and narrow windows](docs/app/2026-12-27-black-glass-more.jpg)
+
+The desktop in these pictures is made up.
+
+| | Dark | Light | Before: dark, light |
+|---|---|---|---|
+| Ground | `#000000` (measured) | `#f2f2f7` | `#1c1e24`, `#f6f6f7` |
+| Cards, rows, open search and rail | `#1c1c1e` (measured) | `#ffffff` | `#2a2d36`, `#e9e9ec` |
+| Raised | `#2c2c2e` | `#e5e5ea` | `#353944`, `#dfdfe2` |
+| Words | `#ffffff` | `#000000` | `#f4f4f7`, `#15161a` |
+| Quieter words | `#98989f` (measured `#98989b`) | `#5f5f64` | `#b0b2bb`, `#5a5b63` |
+| Fastest, slowest | `#30d158`, `#ff4245` | `#0b7337`, `#c80014` | `#7fe3a4` `#ff958d`, `#0b7337` `#bb2a23` |
+| Sea and land by day | `#d1d1d6`, `#ffffff` | the same | `#d7d7dc` `#fbfbfc`, `#dddde1` `#ffffff` |
+| Sea and land by night | `#0a0a0a`, `#2c2c2e` | `#1c1c1e`, `#3a3a3c` | `#0c0d0f` `#2d303a`, `#1c1e24` `#343843` |
+
+- **The window** is frosted glass of ShojiWM (L20) from edge to edge, with the ground at **72%** over it. With the body of the glass that is about 80%. Frost is **60**, a deviation of 14.4 (it was 35), as the words of a window behind it could still be read. Without ShojiWM the ground is solid. Cards, glass and the world view are always solid.
+- **The system colour** is that of ShojiWM now. `assets/materials.txt` had it at violet since L19.
+- **Water glass** on black is 12% white (measured `#202020`), 8.5% before, and the dial of the stopwatch 11%, 5.5% before.
+- **Buttons:** dark glass with bright words, 92% solid, in the timer and the stopwatch. In place of the full colours of F16 (`#30d158`, `#ff9230`, `#ff4245` at 97%, words `#0d0f12`) and the thin ones of the stopwatch (44%, light 34%).
+
+| | Glass, dark | Words, dark | Glass, light | Words, light |
+|---|---|---|---|---|
+| Start, Resume, Repeat | `#092911` (measured) | `#30d158` | `#d6f4de` | `#0b7337` |
+| Pause | `#331d0a` | `#ff9230` | `#ffe8d4` | `#a34400` |
+| Stop, Reset | `#330d0e` | `#ff4245` | `#ffd7d8` | `#c80014` |
+
+- **The ring of a timer** is flat, where the groove of L33 was: the empty part `#3a3a3c`, light `#e5e5ea`, and what is left in the colour of the timer, half as strong unless it runs. On a card that is over it is 78% of the colour. The knob, its mark and its rattle are gone.
+- **The colours of the timers** (F17), dark and light: red `#ff4245` `#d70015`, orange `#ff9230` `#b84300`, yellow `#ffd600` `#856200`, green `#30d158` `#0b7337`, teal `#00d2e0` `#0f766e`, blue `#0091ff` `#0064d2`, pink `#ff375f` `#d30f45`. Those in F17 were before.
+- **Turned down:** Apple's orange as the accent, solid black, black at 60%, Apple's thin digits, and its layouts.
+- **To bring the old colours back,** take `src/theme.rs`, `src/controls.rs`, `src/timer.rs`, `src/material.rs` and `src/shaders` from `claude/ring-in-bar`.
+
 ### Readability in the preview
 
 Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA asks for 4.5 on normal text and 3 on large text such as the time. Bold is below that.
@@ -1220,7 +1258,7 @@ To bring it back, add `Pomodoro` to `Section` in `src/ui.rs` and `icons::NUTRITI
 | F14 | Search as a round button | Built (pull request 9). Replaced by the bar of F13 again (pull request 10). |
 | F15 | Sky that follows the sun of each city | Current, built (pull request 11) |
 | F16 | One glass button that splits in two | Current, built (pull request 15). Its colours are replaced by those of pull request 16. |
-| F17 | A colour for each timer | Current, built (pull request 16) |
+| F17 | A colour for each timer | Current, built (pull request 16). The colours are those of L36. |
 | F18 | A helper that rings with the window closed | Current, built (pull request 17). What it shows is replaced by F20. |
 | F19 | Six sounds made for the clock, and any file | Current, built (pull request 17) |
 | F20 | What rings is a notification | Current, built (pull request 18), where the bar doesn't show it (F23) |
@@ -1562,7 +1600,8 @@ Measured with `SHOJIWM_CLOCK_BENCH`, 9 s a section, in a window of 1120 x 800 on
 | Pull request 18, median and 95% | 11.8, 19.6 | 59.3, 75.2 | 499.9, 516.1 | 11.2, 20.6 |
 | With AntiWebUI at `07d907a` | 11.7, 18.4 | 9.3, 12.5 | 9.3, 15.9 | 11.6, 19.8 |
 | Pull request 19 | **1.8, 4.9** | **3.5, 4.6** | **3.2, 5.1** | **3.3, 6.7** |
-| Graphics card busy, ms a second: pull request 18, 19 | 160, **24** | 1359, **109** | 1606, **106** | 138, **40** |
+| With the see-through ground of L36 | 1.4, 5.0 | 4.8, 5.8 | 4.4, 5.8 | 2.4, 5.1 |
+| Graphics card busy, ms a second: pull request 18, 19, and L36 | 160, 24, **34** | 1359, 109, **160** | 1606, 106, **163** | 138, 40, **38** |
 
 What pull request 19 changed. It looks as before, but for the seconds drop of the city clocks, which can be half a pixel off.
 
@@ -1579,6 +1618,7 @@ What pull request 19 changed. It looks as before, but for the seconds drop of th
 Newest first.
 
 ### 27 December 2026
+- Pull request 21, too: L36 has Apple's colours, and frosted glass behind all of the window.
 - Pull request 21: what rings opens the island of the clock in the bar, which has a pill for timers and the stopwatch now (F23).
 - Pull request 20: commands for timers, the stopwatch and alarms (F21), and a second start brings the open window back (F22).
 - Pull request 19: every section draws in a fraction of the time, with the same look. What changed and what it takes is under Speed.
@@ -1619,7 +1659,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (after L35, S16, F23).
+1. Give it the next free ID (after L36, S16, F23).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.

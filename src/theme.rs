@@ -1,7 +1,6 @@
-//! The colours of the window. Everything solid is a shade of the two flat colours, so changing
-//! those in the materials file moves all of it.
+//! The colours of the window: Apple's, but for the system colour, which ShojiWM says.
 
-use crate::material::{Hue, Materials, VIOLET, dark, hex, light};
+use crate::material::{Hue, Materials, VIOLET, hex};
 use anti_webui::prelude::*;
 
 /// What ShojiWM says about its colours.
@@ -73,7 +72,7 @@ pub fn on_sky(dark: f32) -> Color {
     Color::WHITE.mix(colour(BLACK_INK, 1.0), dark)
 }
 
-const WHITE_INK: [f32; 3] = hex(0xf4f4f7);
+const WHITE_INK: [f32; 3] = hex(0xffffff);
 const BLACK_INK: [f32; 3] = hex(0x15161a);
 
 #[cfg(test)]
@@ -90,28 +89,25 @@ impl Palette {
             Hue::System => (s.deep, s.pale),
             Hue::Pair { deep, pale } => (deep, pale),
         };
-        let (d, l) = (m.flat.dark_shade, m.flat.light_shade);
-        // Light and dark, with the shades each needs, and how far along the theme is.
-        let two = |light: [f32; 3], dark: [f32; 3]| {
-            colour(light, 1.0).mix(colour(dark, 1.0), theme)
-        };
+        let two = |light: u32, dark: u32| colour(hex(light), 1.0).mix(colour(hex(dark), 1.0), theme);
         Palette {
             dark: theme,
             deep,
             pale,
-            ground: two(light(l), dark(d)),
-            card: two(light(l + 14.0), dark(d + 15.0)),
-            raised: two(light(l + 26.0), dark(d + 27.0)),
-            ink: two(BLACK_INK, WHITE_INK),
-            muted: two(hex(0x5a5b63), hex(0xb0b2bb)),
-            good: two(hex(0x0b7337), hex(0x7fe3a4)),
-            bad: two(hex(0xbb2a23), hex(0xff958d)),
-            accent: two(deep, pale),
+            ground: two(0xf2f2f7, 0x000000),
+            card: two(0xffffff, 0x1c1c1e),
+            raised: two(0xe5e5ea, 0x2c2c2e),
+            ink: two(0x000000, 0xffffff),
+            // A little darker than Apple's in the light theme, which can hardly be read.
+            muted: two(0x5f5f64, 0x98989f),
+            good: two(0x0b7337, 0x30d158),
+            bad: two(0xc80014, 0xff4245),
+            accent: colour(deep, 1.0).mix(colour(pale, 1.0), theme),
             on_sky: colour(pale, 1.0).mix(Color::WHITE, 0.35),
-            day_sea: two(light(l + 28.0), light(l + 34.0)),
-            day_land: two(light(0.0), light(l * 0.4)),
-            night_sea: two(dark(d), dark(d * 0.42)),
-            night_land: two(dark(d + 26.0), dark(d + 18.0)),
+            day_sea: two(0xd1d1d6, 0xd1d1d6),
+            day_land: two(0xffffff, 0xffffff),
+            night_sea: two(0x1c1c1e, 0x0a0a0a),
+            night_land: two(0x3a3a3c, 0x2c2c2e),
         }
     }
 }

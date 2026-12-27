@@ -1,3 +1,9 @@
+// The window's ground is see-through, and what is behind that only ShojiWM sees. Glass is solid, so the
+// ground is filled in where it reads that.
+fn filled(v: vec4<f32>) -> vec3<f32> {
+    return v.rgb + params.ground * (1.0 - v.a);
+}
+
 // Water glass over what the window has already drawn. The lens is adapted from ShojiWM's
 // island-refract.frag (MIT License, Copyright (c) 2026 bea4dev, https://github.com/bea4dev/ShojiWM):
 // the shapes are known here, so their distance is computed, and the bend may be longer than the
@@ -150,7 +156,7 @@ fn glass(f: Frag) -> vec4<f32> {
     let body = mix(vec3<f32>(0.985, 0.985, 0.99), vec3<f32>(0.055, 0.056, 0.064), theme);
     c = mix(c, body, (mix(0.06, 0.36, frost) + need * 0.55) * (1.0 - 0.55 * k * k));
     // Over the solid main section clear glass would not show, so it catches a little light.
-    c += (vec3<f32>(1.0) - c) * mix(0.55, 0.085, theme) * (1.0 - need);
+    c += (vec3<f32>(1.0) - c) * mix(0.55, 0.12, theme) * (1.0 - need);
     c *= mix(vec3<f32>(1.0), mix(mix(params.pale, vec3<f32>(1.0), 0.12), mix(params.pale, params.deep, 0.4) * 0.9, theme), k);
     c = mix(c, mix(mix(params.pale, vec3<f32>(1.0), 0.45), params.deep * 0.74, theme), k * mix(0.42, 0.78 * k, theme));
 

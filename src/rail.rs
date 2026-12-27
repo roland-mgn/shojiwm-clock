@@ -4,7 +4,7 @@
 //! buttons, and what moves the window.
 
 use crate::controls::{Drops, icon, press, ringed, water};
-use crate::material::{Flow, hex, mix};
+use crate::material::{Flow, mix};
 use crate::metrics::{
     BESIDE_RAIL, CONTROL, GLYPH, INSET, LIGHT, LIGHT_GAP, LIGHT_INSET, RAIL, RAIL_IN, RAIL_LEAST,
     RAIL_OPEN, RAIL_PAD, RAIL_PITCH, RAIL_TEXT, TAB, TAB_GLYPH, TAB_INSET, TABS, TOOLBAR,
@@ -206,7 +206,7 @@ impl Rail {
 
 /// What is written on the filled part of the rail.
 fn on_accent(p: &Palette) -> Color {
-    colour([1.0; 3], 1.0).mix(colour(hex(0x1c1e24), 1.0), p.dark)
+    colour([1.0; 3], 1.0).mix(colour([0.0; 3], 1.0), p.dark)
 }
 
 /// The bar is over the main section, so in the dark the shade of that would hardly show on it.

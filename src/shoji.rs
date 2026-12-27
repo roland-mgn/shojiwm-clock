@@ -1,7 +1,6 @@
 //! Talking to ShojiWM: this tells it the corners of the window and hears about light, dark and the
-//! system colour. It can also draw frosted glass behind a part of the window, which only the
-//! compositor can see behind, but no part is such glass now, so it is asked for 0 wide. The other
-//! end is `src/clock-glass.tsx` in the ShojiWM configuration.
+//! system colour. It draws frosted glass behind all of the window, as only the compositor sees what
+//! is there. The other end is `src/clock-glass.tsx` in the ShojiWM configuration.
 //!
 //! The socket carries a line of JSON per message (`packages/shoji_wm/src/ipc.ts`). Without
 //! ShojiWM, or with a configuration that doesn't know the method, the window has its own colours.
@@ -27,6 +26,9 @@ pub enum News {
     Gone,
     Scheme(Scheme),
 }
+
+/// As wide as the window, whatever that is.
+pub const ALL: f32 = 8192.0;
 
 /// The frosted part of the window, from its left edge.
 #[derive(Clone, Copy, Debug, PartialEq)]
