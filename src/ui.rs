@@ -1,8 +1,8 @@
 //! What the window knows, and how its parts are put together.
 //!
-//! The window is solid. The sections are a rail of water glass at the left edge, or a bar of
-//! frosted glass at the bottom of a narrow window. That, the buttons and the search bar bend what is
-//! behind them in the window.
+//! The window is solid. The sections are a rail of water glass at the left edge, or a bar of it at
+//! the bottom of a narrow window. That, the buttons and the search bar bend what is behind them in
+//! the window.
 
 use crate::cities::City;
 use crate::material::{Flow, Hue, Materials};

@@ -6,10 +6,12 @@ description = "A clock app for ShojiWM, built on AntiWebUI"
 publish = false
 
 [dependencies]
-# The same fork and branch as shoji-bar-4. Cargo.lock pins the commit.
-anti-webui = { git = "https://github.com/roland-mgn/AntiWebUI.git", branch = "fix/persistent-notification-expiry" }
+# The same fork as shoji-bar-4, at the commit that paints each damaged pixel once
+# (https://github.com/roland-mgn/AntiWebUI/commit/8758b87), without which shadows and fine lines
+# flicker. Both have to name the same commit.
+anti-webui = { git = "https://github.com/roland-mgn/AntiWebUI.git", rev = "8758b87aba9d3d008f58c7367d6ef3f6485cc5c9" }
 # Only the icons that are used end up in the program.
-anti-webui-symbols-outlined = { git = "https://github.com/roland-mgn/AntiWebUI.git", branch = "fix/persistent-notification-expiry" }
+anti-webui-symbols-outlined = { git = "https://github.com/roland-mgn/AntiWebUI.git", rev = "8758b87aba9d3d008f58c7367d6ef3f6485cc5c9" }
 jiff = "0.2"
 png = "0.18"
 serde_json = "1"
