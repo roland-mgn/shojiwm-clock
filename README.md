@@ -52,6 +52,8 @@ Opening the window also turns on a small helper that rings the alarms and timers
 
 `cargo run --example shot -- out.png` draws the window into a picture without a compositor. It can click and type first: see the top of `examples/shot.rs`.
 
+`cargo run -- --controls` opens a window to try the water-drop toggle and slider in, which the clock doesn't use yet.
+
 ## Credits
 
 - The lens of the glass is adapted from [ShojiWM](https://github.com/bea4dev/ShojiWM) (MIT License, Copyright (c) 2026 bea4dev).
