@@ -7,7 +7,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | | Current |
 |---|---|
 | Look | L31, L30 and L29 on L27 and L26: a solid window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and in a narrow window the bar at the bottom is water glass too. The cards scroll out in a short, dark, grainy blur. Materials of L22, with the corners, edges and little flow of L23. The stopwatch is L32: a big dial of water glass with a violet lamp behind it, and glass buttons in green and red. |
-| Layout | S12, built: the droplet rail, and the search bar in the middle of the top. Below 640 the rail comes down as a bar of icons at the bottom (S6) and the cards are wide and low (S7). The stopwatch is S13: the dial alone in the middle, and with laps beside its list. |
+| Layout | S12, built: the droplet rail, and the search bar in the middle of the top. Below 640 the rail comes down as a bar of icons at the bottom (S6) and the cards are wide and low (S7). The stopwatch is S13: the dial alone in the middle, and with laps beside its list, which scrolls under the glass in narrow windows. |
 | Features | F1 (Timezones, with the search of F13 and the sky of F15), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built, and so is F3 (Stopwatch, with the buttons of F16). F2, F4 and F5 are in the rail and not built. |
 
 ## How to go back
@@ -1044,15 +1044,20 @@ Built in pull request 10. S10 as sketched, in place of the tabs of S8. Its value
 Built in pull request 15. It looks as L32.
 
 ![A narrow window](docs/app/2026-12-27-stopwatch-narrow.jpg)
+![Laps scrolled under the glass, in both themes](docs/app/2026-12-27-stopwatch-under-glass.jpg)
 
 | | From 640 wide | Narrow |
 |---|---|---|
 | Dial without laps | in the middle of the window, radius (height - 180) / 2 and at most 0.235 of the width | in the middle above the bar, radius at most 0.41 of the width |
 | Dial with laps | glides to the left, by a spring (120, 0.95) | glides up under the top edge, radius at most 0.215 of the height |
-| List | 64 beside the dial, 400 wide and at least 216 | under the buttons, 20 from both sides |
+| List | 64 beside the dial, 400 wide and at least 216 | 20 from both sides, from the top edge of the window down to the bar. The first row starts under the buttons, and the rest scrolls up under the glass. |
 | Middle of the buttons | 54 under the dial | 42 under the dial |
 
 - Rows are 46 high: the lap, its time, and what the watch showed then. That last one is left out where the list is narrower than 310.
+- **Under the glass,** in narrow windows, asked for as "make the laps be scrollable and go under the glass dial and glass buttons but you can only click the one under the buttons". The dial bends the laps as they pass: they are sharp near its rim, and further in than half to one and a half times the width of the bend they are blurred by 5 px and at half strength, so that the numbers stay easy to read. The buttons bend them as all water glass does. Above the line where the first row starts a lap takes no clicks. The wheel scrolls the list over the dial and the buttons as well.
+- At the top the laps fade out from 52 to 8 under the edge of the window, before they get to the buttons of the window.
+- A lap that is taken while the list is scrolled brings it back to its start in 460 ms, so that its drop lands in sight.
+- **Before that,** in the same pull request, the list of a narrow window started under the buttons and its laps went away there. That is back with `list: [20, buttons + 38, w - 40, floor - buttons - 38]` and `lead: 0` in `Place::low` of `src/stopwatch.rs`.
 - **Turned down:** the list always beside the dial, and always under it.
 
 ## Features
@@ -1264,7 +1269,7 @@ Built in pull request 15. It looks as L32, laid out as S13.
 
 - **Running:** the drop glides round the rim once a minute.
 - **The tail** starts at the place where the drop was started and never reaches further back: after a way of w radians it is 0.34 x (1 - exp(-w / 0.34)) long. The first sketch had it come out at its full length within half a second, behind the start, which was turned down as "longer than the place it started". After a stop it runs into the drop by a spring (60, 1), and a start before that is over goes on from what is left.
-- **Lap:** a drop buds off the running one, hangs on the rim, and falls into the list in 760 ms: 0.11 x ease-out over the first 42%, and from 26% on 0.89 x t^2.3. It spreads over its row in 420 ms and clears, and the words come up behind it one after the other, 60 ms apart. The other rows make room in 720 ms, `cubic-bezier(.7, 0, .15, 1)`.
+- **Lap:** a drop buds off the running one, hangs on the rim, and falls into the list in 760 ms: 0.11 x ease-out over the first 42%, and from 26% on 0.89 x t^2.3. It spreads over its row in 420 ms and clears, and the words come up behind it one after the other, 60 ms apart. The other rows make room in 720 ms, slow at both ends: 6t^5 - 15t^4 + 10t^3.
 - **Water is kept:** the running drop is up to 30% smaller just after a lap, 12% smaller with its whole tail, and bigger by up to 40% as drops come back.
 - **Reset:** every row in view draws together into a drop in 180 ms, the lowest first, and flows back in 420 ms, faster and faster. The drop goes the short way to the top in 440 ms and 110 ms more for each radian, with its tail reaching to where it was 70 ms ago and the lamp 95 ms behind. The numbers run to zero with it.
 - **Fastest and slowest** lap in green and red, from two laps on.
@@ -1286,7 +1291,7 @@ Built in pull request 15, for the stopwatch and the timer: `split_button` and `d
 Newest first.
 
 ### 27 December 2026
-- Pull request 15: F3 is the stopwatch, with the look of L32 and the layout S13, and F16 is its glass button that splits in two, in green and red.
+- Pull request 15: F3 is the stopwatch, with the look of L32 and the layout S13, and F16 is its glass button that splits in two, in green and red. In narrow windows the laps scroll under the glass of the dial and the buttons.
 
 ### 26 December 2026
 - Pull request 14: L30 makes the bar at the bottom water glass, L31 stops the seconds drop from changing size at every second, and shadows and fine lines no longer flicker. The window drew only what had changed, and drew shadows twice where two changes overlapped. That was in AntiWebUI, so it showed in every app built on it, and is fixed there.

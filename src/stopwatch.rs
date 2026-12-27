@@ -42,6 +42,10 @@ const UNDER_LOW: f32 = 42.0;
 /// How long a drop falls, in milliseconds, and until its row is only a row.
 const FALL: f32 = 760.0;
 const LANDED: f32 = 1360.0;
+/// How long the laps take to make room for it.
+const MAKES_ROOM: f32 = 720.0;
+/// How long the list takes back to its start for that.
+const UNROLL: f32 = 460.0;
 /// How long a row takes to become a drop again, and how long that flows back.
 const SHRINK: f32 = 180.0;
 const FLOW: f32 = 420.0;
@@ -143,7 +147,11 @@ pub struct Stopwatch {
     push: Animated<f32>,
     falls: Signal<Vec<Fall>>,
     back: Signal<Option<Back>>,
+    /// The list of the laps, how far it is scrolled, and how far it was when a drop left for it: it
+    /// goes back to its start for that.
+    list: NodeRef,
     scrolled: Signal<f32>,
+    unroll: Signal<(i64, f32)>,
     /// It is moving on by itself, and the timer for that where slow is enough.
     beating: Signal<bool>,
     pause: Signal<Option<Timeout>>,
@@ -210,7 +218,9 @@ impl Stopwatch {
             push: animated(0.0),
             falls: signal(Vec::new()),
             back: signal(None),
+            list: node_ref(),
             scrolled: signal(0.0),
+            unroll: signal((0, 0.0)),
             beating: signal(false),
             pause: signal(None),
         }
@@ -302,6 +312,14 @@ fn beat(ui: Ui) {
         crate::controls::drop_out(s.apart, false);
         nudge(ui, 0.2);
     }
+    let (at, from) = s.unroll.get_untracked();
+    if from > 0.0 {
+        let t = (ms(now - at) / UNROLL).clamp(0.0, 1.0);
+        s.list.scroll_to(0.0, from * (1.0 - glide(t)));
+        if t >= 1.0 {
+            s.unroll.set((0, 0.0));
+        }
+    }
     let moves = !s.falls.with_untracked(Vec::is_empty)
         || s.back.with_untracked(Option::is_some)
         || s.settling(now);
@@ -385,6 +403,7 @@ pub fn lap(ui: Ui) {
             })
         });
         s.took.set(now);
+        s.unroll.set((now, s.scrolled.get_untracked()));
     });
     s.keep();
     s.open.spring_to(1.0, Spring::from_ratio(120.0, 0.95));
@@ -399,7 +418,9 @@ pub fn reset(ui: Ui) {
         return;
     }
     let (place, scrolled) = untrack(|| (Place::now(ui), s.scrolled.get()));
-    let [x, y, _, tall] = place.list;
+    let ([x, y, _, tall], first) = (place.list, place.first());
+    // Not from behind the buttons of the window.
+    let top = if place.lead > 0.0 { TOOLBAR } else { y };
     let count = w.laps.len();
     let mut rows: Vec<_> = (0..count)
         .map(|n| {
@@ -407,11 +428,11 @@ pub fn reset(ui: Ui) {
                 n,
                 (
                     x + SEED,
-                    y - scrolled + (count - 1 - n) as f32 * ROW + ROW * 0.5,
+                    first - scrolled + (count - 1 - n) as f32 * ROW + ROW * 0.5,
                 ),
             )
         })
-        .filter(|(_, at)| (y..y + tall).contains(&at.1))
+        .filter(|(_, at)| (top..y + tall).contains(&at.1))
         .collect();
     rows.truncate(DROPS - 1);
     let time = w.total(now);
@@ -447,8 +468,10 @@ struct Place {
     /// The height of the middle of the buttons, and half the width of each when both are out.
     buttons: f32,
     half: f32,
-    /// Left, top, width and height.
+    /// Left, top, width and height of what the laps scroll in, and how far down in it the first one is.
+    /// In a narrow window they scroll on under the buttons and the dial.
     list: [f32; 4],
+    lead: f32,
 }
 
 impl Place {
@@ -474,6 +497,7 @@ impl Place {
                 list,
                 2.0 * beside + UNDER + 24.0,
             ],
+            lead: 0.0,
         }
     }
 
@@ -493,7 +517,8 @@ impl Place {
             radius,
             buttons,
             half: 62.0_f32.min((w - 2.0 * INSET - crate::controls::APART_GAP) * 0.25),
-            list: [20.0, list, (w - 40.0).max(1.0), (floor - list).max(0.0)],
+            list: [20.0, 0.0, (w - 40.0).max(1.0), floor.max(0.0)],
+            lead: list,
         }
     }
 
@@ -511,6 +536,7 @@ impl Place {
             buttons: mix(a.buttons, b.buttons, low),
             half: mix(a.half, b.half, low),
             list: std::array::from_fn(|i| mix(a.list[i], b.list[i], low)),
+            lead: mix(a.lead, b.lead, low),
         }
     }
 
@@ -520,6 +546,11 @@ impl Place {
             ui.low.get().clamp(0.0, 1.0),
             ui.stopwatch.open.get(),
         )
+    }
+
+    /// The top of the first row while nothing is scrolled.
+    fn first(&self) -> f32 {
+        self.list[1] + self.lead
     }
 
     fn on_rim(&self, angle: f32, out: f32) -> (f32, f32) {
@@ -534,7 +565,7 @@ impl Place {
     /// first row.
     fn falling(&self, angle: f32, t: f32) -> (f32, f32) {
         let (from, out) = (self.on_rim(angle, RIM), self.on_rim(angle, 1.34));
-        let to = (self.list[0] + SEED, self.list[1] + ROW * 0.5);
+        let to = (self.list[0] + SEED, self.first() + ROW * 0.5);
         // It hangs on the rim for a moment, and then falls faster and faster.
         let way =
             0.11 * landing((t / 0.42).min(1.0)) + 0.89 * ((t - 0.26) / 0.74).max(0.0).powf(2.3);
@@ -547,7 +578,7 @@ impl Place {
     }
 }
 
-#[derive(ShaderParams, Clone, Copy)]
+#[derive(ShaderParams, Clone, Copy, PartialEq)]
 struct Params {
     /// The middle of the dial and half its size, and at which angle the lamp is.
     dial: [f32; 4],
@@ -567,7 +598,40 @@ struct Params {
     ink: [f32; 3],
 }
 
-static STAGE: Shader<Params> = Shader::new("stopwatch", include_str!("shaders/stopwatch.wgsl"));
+static ROOM: Shader<Params> = Shader::new(
+    "stopwatch room",
+    concat!(
+        include_str!("shaders/stopwatch.wgsl"),
+        "fn seen(p: vec2<f32>, milk: f32) -> vec3<f32> { return room(p); }
+        fn paint(f: Frag) -> vec4<f32> { return floor_of(f); }"
+    ),
+);
+static DIAL: Shader<Params> = Shader::new(
+    "stopwatch dial",
+    concat!(
+        include_str!("shaders/stopwatch.wgsl"),
+        "fn seen(p: vec2<f32>, milk: f32) -> vec3<f32> { return room(p); }
+        fn paint(f: Frag) -> vec4<f32> { return dial_of(f); }"
+    ),
+);
+/// The same with laps under it: what they change is read from the window, and from the same with some
+/// blur where the glass is milky.
+static DIAL_OVER: Shader<Params> = Shader::new(
+    "stopwatch dial over laps",
+    concat!(
+        include_str!("shaders/stopwatch.wgsl"),
+        "fn seen(p: vec2<f32>, milk: f32) -> vec3<f32> {
+            let at = p * aw_box.scale;
+            let clean = room(p);
+            if (any(at < vec2<f32>(0.0)) || any(at > vec2<f32>(aw_box.size))) { return clean; }
+            let there = mix(read0(at).rgb, read1(at).rgb, milk) - clean;
+            return clean + there * mix(1.0, 0.5, milk);
+        }
+        fn paint(f: Frag) -> vec4<f32> { return dial_of(f); }"
+    ),
+);
+/// The blur of the laps in the middle of the dial.
+const MILK: f32 = 5.0;
 
 fn rgb3(c: Color) -> [f32; 3] {
     [c.r, c.g, c.b]
@@ -579,9 +643,10 @@ fn wet(ui: Ui) -> Color {
     colour(p.deep, 1.0).mix(p.on_sky, p.dark)
 }
 
-fn stage(ui: Ui) -> Div {
+/// What both layers show.
+fn looks(ui: Ui) -> Params {
     let s = ui.stopwatch;
-    shader(move || {
+    {
         let place = Place::now(ui);
         let (m, p) = (ui.mats.get().water, ui.pal.get());
         let r = place.radius;
@@ -625,7 +690,7 @@ fn stage(ui: Ui) -> Div {
                 }
             }
         }
-        STAGE.params(Params {
+        Params {
             dial: [
                 place.middle.0,
                 place.middle.1,
@@ -654,10 +719,34 @@ fn stage(ui: Ui) -> Div {
             pale: p.pale,
             wet: rgb3(wet(ui)),
             ink: rgb3(Color::WHITE.mix(p.ink, 1.0 - p.dark)),
-        })
+        }
+    }
+}
+
+/// The window and the lamp, under the laps.
+fn floor(looks: Memo<Params>) -> Div {
+    shader(move || ROOM.params(looks.get()))
+        .absolute()
+        .inset(0.0)
+}
+
+/// The dial and the drops, over them.
+fn dial(ui: Ui, looks: Memo<Params>) -> Div {
+    // Reading the window costs a little, so only where a lap can be under the glass.
+    let over = memo(move || ui.low.get() > 0.0 && ui.stopwatch.scrolled.get() > 0.0);
+    shader(move || {
+        let looks = looks.get();
+        if !over.get() {
+            return DIAL.params(looks);
+        }
+        let back = Image::backdrop();
+        DIAL_OVER
+            .params(looks)
+            .inputs([back.clone(), back.blur(MILK)])
     })
     .absolute()
     .inset(0.0)
+    .pointer_events_none()
 }
 
 /// The big numbers.
@@ -766,10 +855,21 @@ fn row(ui: Ui, n: usize, took: i64) -> Div {
     // It fades where it scrolls out of the list.
     let seen = move || {
         let count = s.watch.with(|w| w.laps.len());
-        let at = count.saturating_sub(n + 1) as f32 * ROW - s.scrolled.get();
-        let end = place.get().list[3];
-        step(-ROW * 0.8, 0.0, at) * (1.0 - step(end - ROW, end - ROW * 0.2, at))
+        let place = place.get();
+        let at =
+            place.lead + count.saturating_sub(n + 1) as f32 * ROW - s.scrolled.get() - to_come(ui);
+        let end = place.list[3];
+        // At the top of a narrow window, before it gets to the buttons of the window.
+        let low = ui.low.get().clamp(0.0, 1.0);
+        let top = step(mix(-ROW * 0.8, 8.0, low), mix(0.0, TOOLBAR, low), at);
+        top * (1.0 - step(end - ROW, end - ROW * 0.2, at))
     };
+    // A lap under the glass can be seen, but not pressed.
+    let covered = memo(move || {
+        let (place, count) = (place.get(), s.watch.with(|w| w.laps.len()));
+        let at = count.saturating_sub(n + 1) as f32 * ROW - s.scrolled.get() - to_come(ui);
+        place.lead > 0.0 && at < 0.0
+    });
     // The words come up one after the other, behind the water as it spreads.
     let words = move |nth: f32| {
         let left = if gone.get() < 0.0 {
@@ -812,7 +912,14 @@ fn row(ui: Ui, n: usize, took: i64) -> Div {
         .relative()
         .h(ROW)
         .text_size(16.0_f32)
-        .dyn_style(move |st| st.w(place.get().list[2]).opacity(seen()))
+        .dyn_style(move |st| {
+            let st = st.w(place.get().list[2]).opacity(seen());
+            if covered.get() {
+                st.pointer_events_none()
+            } else {
+                st
+            }
+        })
         .child(pill)
         .child(
             div()
@@ -880,34 +987,47 @@ fn row(ui: Ui, n: usize, took: i64) -> Div {
         .access(move |a| a.role(Role::Row))
 }
 
+/// How far up the laps still are: they make room while the drop falls, once it is off the dial.
+fn to_come(ui: Ui) -> f32 {
+    let s = ui.stopwatch;
+    s.falls.with(|f| {
+        f.iter()
+            .map(|f| ROW * (1.0 - glide((ms(s.now.get() - f.at) / MAKES_ROOM).clamp(0.0, 1.0))))
+            .sum()
+    })
+}
+
 fn laps(ui: Ui) -> Div {
     let s = ui.stopwatch;
+    let room = memo(move || to_come(ui));
     div()
         .absolute()
         .overflow_y_scroll()
         .scrollbar_color(Color::TRANSPARENT)
         .on_scrolled(move |at| s.scrolled.set_if_changed(at.y))
+        .node_ref(s.list)
         .dyn_style(move |st| {
-            let [x, y, w, h] = Place::now(ui).list;
-            if s.watch.with(|w| w.laps.is_empty()) || h < ROW * 0.5 {
+            let place = Place::now(ui);
+            let [x, y, w, h] = place.list;
+            if s.watch.with(|w| w.laps.is_empty()) || h - place.lead < ROW * 0.5 {
                 return st.hidden();
             }
             st.left(x).top(y).w(w).h(h)
         })
         .access(|a| a.role(Role::Table).label("Laps"))
         .child(
-            div().flex().flex_col().child(
-                for_each(
+            div()
+                .flex()
+                .flex_col()
+                .dyn_style(move |st| st.pt(Place::now(ui).lead).mt(-room.get()))
+                .child(for_each(
                     move || {
                         s.watch
                             .with(|w| w.laps.iter().copied().enumerate().rev().collect())
                     },
                     |(n, _): &(usize, i64)| *n,
                     move |(n, took)| row(ui, n, took),
-                )
-                // They make room while the drop falls, once it is off the dial.
-                .moves(Transition::ms(720).cubic_bezier(0.7, 0.0, 0.15, 1.0)),
-            ),
+                )),
         )
 }
 
@@ -916,41 +1036,50 @@ pub fn panel(ui: Ui) -> Div {
     let s = ui.stopwatch;
     let runs = memo(move || s.watch.with(Watch::running));
     let any = memo(move || s.watch.with(|w| !w.is_new()));
+    let looks = memo(move || looks(ui));
     div()
         .absolute()
         .inset(0.0)
         .overflow_hidden()
         .dyn_style(move |st| st.rounded(corner(ui)))
         .on_pointer_down(move_window)
-        .child(stage(ui))
-        .child(time(ui))
+        .child(floor(looks))
         .child(laps(ui))
-        .child(split_button(
-            ui,
-            move || {
-                let p = Place::now(ui);
-                (p.middle.0, p.buttons, p.half)
-            },
-            s.apart,
-            (
-                move || match (runs.get(), any.get()) {
-                    (true, _) => ("Stop", Tint::Stop),
-                    (_, true) => ("Resume", Tint::Go),
-                    _ => ("Start", Tint::Go),
-                },
-                move || start_or_stop(ui),
-            ),
-            (
+        .child(dial(ui, looks))
+        .child(time(ui))
+        .child(
+            split_button(
+                ui,
                 move || {
-                    if runs.get() {
-                        ("Lap", Tint::Plain)
-                    } else {
-                        ("Reset", Tint::Stop)
-                    }
+                    let p = Place::now(ui);
+                    (p.middle.0, p.buttons, p.half)
                 },
-                move || lap_or_reset(ui),
-            ),
-        ))
+                s.apart,
+                (
+                    move || match (runs.get(), any.get()) {
+                        (true, _) => ("Stop", Tint::Stop),
+                        (_, true) => ("Resume", Tint::Go),
+                        _ => ("Start", Tint::Go),
+                    },
+                    move || start_or_stop(ui),
+                ),
+                (
+                    move || {
+                        if runs.get() {
+                            ("Lap", Tint::Plain)
+                        } else {
+                            ("Reset", Tint::Stop)
+                        }
+                    },
+                    move || lap_or_reset(ui),
+                ),
+            )
+            // Someone who takes laps has the pointer there.
+            .on_scroll(move |e| {
+                s.list
+                    .scroll_to(0.0, s.scrolled.get_untracked() + e.delta_y)
+            }),
+        )
 }
 
 /// Space starts and stops, L takes a lap and R resets. Whether it was one of them.
@@ -995,7 +1124,9 @@ mod tests {
 
     #[test]
     fn the_shader_is_valid() {
-        anti_webui::wgpu::check_shader(&STAGE).unwrap();
+        for shader in [&ROOM, &DIAL, &DIAL_OVER] {
+            anti_webui::wgpu::check_shader(shader).unwrap();
+        }
     }
 
     #[test]
@@ -1103,6 +1234,6 @@ mod tests {
         let p = Place::of((1120.0, 800.0), 0.0, 1.0);
         assert_eq!(p.falling(2.0, 0.0), p.on_rim(2.0, RIM));
         let (x, y) = p.falling(2.0, 1.0);
-        assert!((x - p.list[0] - SEED).abs() < 0.01 && (y - p.list[1] - ROW * 0.5).abs() < 0.01);
+        assert!((x - p.list[0] - SEED).abs() < 0.01 && (y - p.first() - ROW * 0.5).abs() < 0.01);
     }
 }

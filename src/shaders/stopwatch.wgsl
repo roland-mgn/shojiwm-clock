@@ -1,7 +1,8 @@
-// The stopwatch: the window with a lamp behind the glass, the dial of water glass over it, and the
-// drop that glides round its rim, with those that come off it and go back into it. All of it is known
-// at every point, so the glass asks for the colour where the light comes from and nothing is drawn
-// twice.
+// The stopwatch in two layers, with the laps between them: the window with a lamp behind the glass,
+// and over it the dial of water glass and the drop that glides round its rim, with those that come off
+// it and go back into it. The first layer is known at every point, so the glass asks for the colour
+// where the light comes from. Only what laps are under it, `seen` has to read from the window; that is
+// added in `stopwatch.rs`, as is `paint`.
 //
 // The lens is that of water.wgsl, adapted from ShojiWM's island-refract.frag (MIT License,
 // Copyright (c) 2026 bea4dev, https://github.com/bea4dev/ShojiWM). Lengths are logical pixels.
@@ -65,7 +66,20 @@ fn drop(p: vec2<f32>, from_to: vec4<f32>, ra: f32, rb: f32) -> f32 {
     return dot(s, vec2<f32>(a, b)) - ra;
 }
 
-fn paint(f: Frag) -> vec4<f32> {
+fn over(under: vec4<f32>, c: vec3<f32>, a: f32) -> vec4<f32> {
+    return under * (1.0 - a) + vec4<f32>(c, 1.0) * a;
+}
+
+// Without it the steps of the slow glow show.
+fn grain(f: Frag) -> f32 {
+    return (hash(f.ipx) - 0.5) / 200.0;
+}
+
+fn floor_of(f: Frag) -> vec4<f32> {
+    return vec4<f32>(room(f.px / aw_box.scale) + grain(f), 1.0);
+}
+
+fn dial_of(f: Frag) -> vec4<f32> {
     let scale = aw_box.scale;
     let px = 1.0 / scale;
     let p = f.px / scale;
@@ -76,24 +90,27 @@ fn paint(f: Frag) -> vec4<f32> {
     let d = len - r;
     let outward = v / len;
     let light = dot(outward, LIGHT);
-    var c = room(p);
+    var c = vec4<f32>(0.0);
 
     if (d > -px && d < 50.0) {
         // A soft shadow under the glass, and the dark half of the line around it.
         let under = length(v - vec2<f32>(0.0, 10.0)) - r;
-        c *= 1.0 - mix(0.30, 0.10, pale) * pow(smoothstep(34.0, -10.0, under), 1.7);
-        c *= 1.0 - mix(0.5, 0.2, abs(light)) * mix(1.0, 0.35, pale) * params.look.z * clamp((max(0.5, px) - d) * scale + 0.5, 0.0, 1.0);
+        var left = 1.0 - mix(0.30, 0.10, pale) * pow(smoothstep(34.0, -10.0, under), 1.7);
+        left *= 1.0 - mix(0.5, 0.2, abs(light)) * mix(1.0, 0.35, pale) * params.look.z * clamp((max(0.5, px) - d) * scale + 0.5, 0.0, 1.0);
+        c.a = 1.0 - left;
     }
     if (d < px) {
         let t = max(-d, 0.0);
         let width = params.lens.y;
+        // The glass is clear at its edge and milky in the middle, for the numbers.
+        let milk = smoothstep(width * 0.5, width * 1.5, t);
         var g: vec3<f32>;
         if (t < width) {
             let fringe = outward * lens(t, width * 0.5) * params.lens.z;
             let s = p - outward * lens(t, width) * params.lens.x;
-            g = vec3<f32>(room(s + fringe).r, room(s).g, room(s - fringe).b);
+            g = vec3<f32>(seen(s + fringe, milk).r, seen(s, milk).g, seen(s - fringe, milk).b);
         } else {
-            g = room(p);
+            g = seen(p, milk);
         }
         g += (vec3<f32>(1.0) - g) * mix(0.055, 0.42, pale);
         let glint = 0.12 + 0.88 * pow(max(light, 0.0), 1.5) + 0.5 * pow(max(-light, 0.0), 1.5);
@@ -107,7 +124,7 @@ fn paint(f: Frag) -> vec4<f32> {
         let five = abs(n - 5.0 * round(n / 5.0)) < 0.5;
         let marks = length(v - along(n / 60.0 * TAU) * r * RIM) - max(r * select(0.0052, 0.0135, five), 0.6);
         g = mix(g, params.ink, clamp(0.5 - marks * scale, 0.0, 1.0) * select(0.42, 0.92, five));
-        c = mix(c, g, clamp(0.5 - d * scale, 0.0, 1.0));
+        c = over(c, g + grain(f), clamp(0.5 - d * scale, 0.0, 1.0));
     }
 
     // The running drop. Its tail is a row of cones along the rim, so a point grows out of the round
@@ -135,9 +152,5 @@ fn paint(f: Frag) -> vec4<f32> {
     }
     let up = clamp(-wet / max(own, 1.0), 0.0, 1.0);
     let water = mix(params.wet, vec3<f32>(1.0), mix(0.30, 0.10, pale) * up);
-    c = mix(c, water, clamp(0.5 - wet * scale, 0.0, 1.0));
-
-    // Without it the steps of the slow glow show.
-    c += (hash(f.ipx) - 0.5) / 200.0;
-    return vec4<f32>(c, 1.0);
+    return over(c, water, clamp(0.5 - wet * scale, 0.0, 1.0));
 }
