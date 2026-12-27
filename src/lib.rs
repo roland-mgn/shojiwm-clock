@@ -1,5 +1,6 @@
 //! A clock for ShojiWM.
 
+mod alarms;
 mod bar;
 mod cards;
 mod cities;
