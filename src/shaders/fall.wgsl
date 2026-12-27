@@ -54,7 +54,7 @@ fn field(p: vec2<f32>) -> f32 {
 }
 
 fn paint(f: Frag) -> vec4<f32> {
-    let p = f.px;
+    let p = f.px / aw_box.scale;
     let d = field(p);
     let drop = params.drop;
     // A shadow under what has left the bar.

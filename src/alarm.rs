@@ -1107,7 +1107,7 @@ fn hit(ui: Ui, id: u64) -> Div {
             _ => s.hidden(),
         })
         .access(move |a| {
-            let a = a.role(Role::Button).label(alarm.with(|a| label(a)));
+            let a = a.role(Role::Button).label(alarm.with(label));
             if ui.editing.get() { a.selected(all.picked.with(|p| p.contains(&id))) } else { a }
         })
         .on_hover(move |on| all.hover.set_if_changed(on.then_some(id)))

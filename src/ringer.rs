@@ -185,11 +185,12 @@ fn install() -> Option<()> {
             systemctl(&["enable", UNIT]);
         }
     }
+    // Where no systemd runs, it goes on until somebody stops it.
+    if !systemctl(&["show-environment"]) {
+        Command::new(program).arg("--ringer").process_group(0).spawn().ok()?;
+        return Some(());
+    }
     if !systemctl(&["is-enabled", "--quiet", UNIT]) {
-        // Turned off, or there is no systemd: then it runs as long as nobody stops it.
-        if !systemctl(&["show-environment"]) {
-            Command::new(program).arg("--ringer").process_group(0).spawn().ok()?;
-        }
         return Some(());
     }
     systemctl(&[if old.as_ref() == Some(&text) { "start" } else { "restart" }, UNIT]);
