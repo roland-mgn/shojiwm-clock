@@ -1,6 +1,6 @@
 //! The helper that rings while the window is closed: the same program, started at login as
 //! `shojiwm-clock --ringer`, without a window or anything of the graphics card. It sleeps until the next
-//! alarm or timer, and then starts the program once more, as `--ring`, which is the drop (`fall.rs`).
+//! alarm or timer, and then starts the program once more, as `--ring`, which rings (`ring.rs`).
 //! The computer isn't woken for it: what came while it slept is shown when it wakes up.
 
 use crate::alarms::{self, Alarm};
@@ -38,7 +38,7 @@ fn runtime() -> PathBuf {
     std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from)
 }
 
-/// The screen to show the drop on. The helper starts before there is one, so it isn't told which.
+/// The screen that is there. The helper starts before there is one, so it isn't told which.
 fn display() -> Option<String> {
     if let Ok(name) = std::env::var("WAYLAND_DISPLAY") {
         return Some(name);
@@ -128,12 +128,12 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             continue;
         }
         let start = Instant::now();
-        let mut drop = Command::new(&program);
-        drop.arg("--ring");
+        let mut ring = Command::new(&program);
+        ring.arg("--ring");
         if let Some(name) = display() {
-            drop.env("WAYLAND_DISPLAY", name);
+            ring.env("WAYLAND_DISPLAY", name);
         }
-        let shown = drop.status().is_ok_and(|s| s.success());
+        let shown = ring.status().is_ok_and(|s| s.success());
         // Without a desktop there is nothing to show it on yet.
         if !shown || start.elapsed() < Duration::from_secs(1) {
             std::thread::sleep(again);
@@ -199,8 +199,10 @@ fn install() -> Option<()> {
 
 /// Sees to the helper in the background, as the window opens.
 pub fn see_to_it() {
-    // Not while the clock stands still for a picture.
-    if std::env::var_os("SHOJIWM_CLOCK_NOW").is_none() {
+    // Not while the clock stands still for a picture, nor for a build that is only tried: the helper
+    // would then be that one.
+    let off = std::env::var("SHOJIWM_CLOCK_HELPER").is_ok_and(|v| v == "off");
+    if !off && std::env::var_os("SHOJIWM_CLOCK_NOW").is_none() {
         let _ = std::thread::Builder::new().name("helper".into()).spawn(install);
     }
 }

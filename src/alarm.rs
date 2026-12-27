@@ -59,10 +59,6 @@ impl Spot {
     fn jump(&mut self) {
         (self.at, self.v) = (self.to, 0.0);
     }
-    /// Makes it faster, by so much a second.
-    pub fn push(&mut self, by: f32) {
-        self.v += by;
-    }
     /// Moves it on by so many milliseconds. Whether it still moves.
     pub fn step(&mut self, ms: f32, stiff: f32, ratio: f32) -> bool {
         self.go(ms, stiff, ratio, 0.02)

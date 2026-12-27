@@ -24,7 +24,6 @@ fn symbol(s: Section) -> &'static Symbol {
         Section::Alarm => icons::ALARM,
         Section::Stopwatch => icons::TIMER,
         Section::Timer => icons::HOURGLASS_BOTTOM,
-        Section::Pomodoro => icons::NUTRITION,
     }
 }
 
@@ -469,9 +468,9 @@ mod tests {
 
     #[test]
     fn the_rail_is_in_the_middle_of_the_left_edge() {
-        // As in the sketch: in a window 600 high it is from 186 down, 228 high.
-        assert_eq!(standing(600.0, 0.0), [8.0, 186.0, 52.0, 228.0]);
-        assert_eq!(standing(600.0, 1.0), [8.0, 186.0, 168.0, 228.0]);
+        // As in the sketch: in a window 600 high it was from 186 down and 228 high, with five sections.
+        assert_eq!(standing(600.0, 0.0), [8.0, 208.0, 52.0, 184.0]);
+        assert_eq!(standing(600.0, 1.0), [8.0, 208.0, 168.0, 184.0]);
         // In a low window the sections move together, and it stays below the window buttons.
         for height in [260.0, 300.0, 360.0, 420.0, 900.0] {
             let [_, top, _, tall] = standing(height, 0.0);

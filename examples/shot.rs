@@ -42,9 +42,7 @@ fn draw(
 ) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     let gpu = Gpu::headless()?;
     let mut renderer = Renderer::new(&gpu.device, TextureFormat::Rgba8Unorm);
-    // `SHOT=ring` is the drop that falls when something rings, 380 by 350 big.
-    let ring = std::env::var("SHOT").is_ok_and(|s| s == "ring");
-    let mut ui = if ring { Ui::new(shojiwm_clock::ring) } else { Ui::new(shojiwm_clock::root) };
+    let mut ui = Ui::new(shojiwm_clock::root);
     ui.handle_event(WindowEvent::Resized {
         size: SizeI::new(w as i32, h as i32),
         scale: Scale::from_f64(scale),

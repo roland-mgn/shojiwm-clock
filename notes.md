@@ -6,9 +6,9 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 
 | | Current |
 |---|---|
-| Look | L31, L30 and L29 on L27 and L26: a solid window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and in a narrow window the bar at the bottom is water glass too. The cards scroll out in a short, dark, grainy blur. Materials of L22, with the corners, edges and little flow of L23. The stopwatch is L32: a big dial of water glass with a violet lamp behind it, and glass buttons in green and red. The timer is L33: flat cards with the soft dial of a kitchen timer in each. The alarms are L34: the day as a ring of sky with a drop of water glass on it for each, and L35 is the drop that falls out of the bar when something rings. |
-| Layout | S12, built: the droplet rail, and the search bar in the middle of the top. Below 640 the rail comes down as a bar of icons at the bottom (S6) and the cards are wide and low (S7). The stopwatch is S13: the dial alone in the middle, and with laps beside its list, which scrolls under the glass in narrow windows. The timer is S14: a grid of cards like that of the cities, with the one to set a time in first. The alarms are S15: the ring in the middle or a list, and in narrow windows a small ring with the list under it. |
-| Features | F1 (Timezones, with the search of F13 and the sky of F15), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built, and so are F2 (Alarm), F3 (Stopwatch) and F4 (Timer, with the colours of F17), the last two with the buttons of F16. A small helper rings alarms and timers with the window closed (F18), with the sounds of F19. F5 is in the rail and not built. |
+| Look | L31, L30 and L29 on L27 and L26: a solid window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and in a narrow window the bar at the bottom is water glass too. The cards scroll out in a short, dark, grainy blur. Materials of L22, with the corners, edges and little flow of L23. The stopwatch is L32: a big dial of water glass with a violet lamp behind it, and glass buttons in green and red. The timer is L33: flat cards with the soft dial of a kitchen timer in each. The alarms are L34: the day as a ring of sky with a drop of water glass on it for each, and what rings is a notification (F20). |
+| Layout | S12, built: the droplet rail, and the search bar in the middle of the top. Below 640 the rail comes down as a bar of icons at the bottom (S6) and the cards are wide and low (S7). The stopwatch is S13: the dial alone in the middle, and with laps beside its list, which scrolls under the glass in narrow windows. The rail and the bar have four sections (S16). The timer is S14: a grid of cards like that of the cities, with the one to set a time in first. The alarms are S15: the ring in the middle or a list, and in narrow windows a small ring with the list under it. |
+| Features | F1 (Timezones, with the search of F13 and the sky of F15), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built, and so are F2 (Alarm), F3 (Stopwatch) and F4 (Timer, with the colours of F17), the last two with the buttons of F16. A small helper rings alarms and timers with the window closed (F18), with the sounds of F19. F5 was never built and is dropped. |
 
 ## How to go back
 
@@ -55,7 +55,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L32 | Stopwatch: a glass dial with a running drop | Current, built (pull request 15) |
 | L33 | Timer: a soft kitchen timer dial on flat cards | Current, built (pull request 16) |
 | L34 | Alarm: the day as a ring of sky, with drops on it | Current, built (pull request 17) |
-| L35 | A drop falls out of the bar when something rings | Current, built (pull request 17) |
+| L35 | A drop falls out of the bar when something rings | Built (pull request 17). Replaced by F20. |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
 
@@ -836,6 +836,8 @@ The ring is one day, with noon at the top and midnight at the bottom. All of it 
 
 ### L35: a drop falls out of the bar when something rings
 
+Replaced by F20 (pull request 18): it "looks broken and ugly". To bring it back, take `src/fall.rs` and `src/shaders/fall.wgsl` from `c196014`, with `Sky::rows` in `src/sky.rs`, `Spot::push` in `src/alarm.rs`, and `ring` and `show_ring` in `src/lib.rs`.
+
 Built in pull request 17 (`src/fall.rs` and `src/shaders/fall.wgsl`). When it does is F18.
 
 ![It falls, pushes out its buttons and hangs there. At night, and one that was missed.](docs/app/2026-12-27-alarm-ringing.jpg)
@@ -896,6 +898,7 @@ L19 to L21 at rest with the values above, on the morning, night and app window b
 | S13 | Stopwatch: the dial, then the list beside it | Current, built (pull request 15) |
 | S14 | Timer: a grid of cards, the first one to set a time | Current, built (pull request 16) |
 | S15 | Alarm: the ring or the list, and both in narrow windows | Current, built (pull request 17) |
+| S16 | Four sections in the rail and in the bar | Current, built (pull request 18) |
 
 ### S1: first window sketch (25 December 2026)
 
@@ -1184,6 +1187,19 @@ Built in pull request 17. It looks as L34.
 - **The bar** in the top bar takes a new alarm, "New alarm, like 15:30 stretch".
 - Windows without room for the names around the ring (an outer radius under 170) leave them out.
 
+### S16: four sections (27 December 2026)
+
+Built in pull request 18. Pomodoro (F5) is gone from the rail of L26 and the bar of L30. What isn't here is as there.
+
+![The rail with four sections](docs/app/2026-12-27-four-sections.jpg)
+
+| | S16 | before |
+|---|---|---|
+| The rail | 52 x **184**, from **208** down in a window 600 high | 52 x 228, from 186 down |
+| The bar at the bottom | **232** wide, its sections less than 56 below a window of **248** | 288, below 304 |
+
+To bring it back, add `Pomodoro` to `Section` in `src/ui.rs` and `icons::NUTRITION` to `symbol` in `src/rail.rs`.
+
 ## Features
 
 | ID | Feature | State |
@@ -1192,7 +1208,7 @@ Built in pull request 17. It looks as L34.
 | F2 | Alarm | Current, built (pull request 17) |
 | F3 | Stopwatch | Current, built (pull request 15) |
 | F4 | Timer | Current, built (pull request 16). It makes a sound since pull request 17 (F18). |
-| F5 | Pomodoro | Planned |
+| F5 | Pomodoro | Dropped in pull request 18, never built |
 | F6 | World view | Built (pull request 5). Replaced by F8. |
 | F7 | Edit: End, Select all, Delete | Built (pull request 5). Its sizes are now those of S3. How it splits is replaced by F9, and that by F12. |
 | F8 | World view over the whole main section | Current, built (pull request 6). How it opens and closes is replaced by F10, and that by F11. |
@@ -1205,8 +1221,9 @@ Built in pull request 17. It looks as L34.
 | F15 | Sky that follows the sun of each city | Current, built (pull request 11) |
 | F16 | One glass button that splits in two | Current, built (pull request 15). Its colours are replaced by those of pull request 16. |
 | F17 | A colour for each timer | Current, built (pull request 16) |
-| F18 | A helper that rings with the window closed | Current, built (pull request 17) |
+| F18 | A helper that rings with the window closed | Current, built (pull request 17). What it shows is replaced by F20. |
 | F19 | Six sounds made for the clock, and any file | Current, built (pull request 17) |
+| F20 | What rings is a notification | Current, built (pull request 18) |
 
 ### F1: Timezones
 
@@ -1492,11 +1509,30 @@ Built in pull request 17: `src/sound.rs`. Asked for as a small set of water and 
 - **Files:** "Choose a file..." opens the file window of the desktop. If the file is gone later, Drip plays.
 - It plays them with the first of these that is there: `pw-play`, `paplay`, `aplay`, `mpv`, `ffplay`, and mpv first for files that aren't WAV.
 
+### F20: what rings is a notification
+
+Built in pull request 18 (`src/ring.rs`), in place of the drop of L35. The clock's island in the bar is to take its place later.
+
+- `shojiwm-clock --ring` has no window any more. It sends a critical notification, which stays until it is answered and also comes while others are kept quiet.
+- **What it says:** the name, and under it the time of an alarm, "Time is up" for a timer, or "14:40. Missed, 1 h ago".
+- **Buttons:** Stop, with Snooze or Repeat, and only OK for one that was missed. Putting it away stops it as well.
+- The sound starts after 380 ms, again every 3200 ms, and is quiet after 5 minutes, as before.
+- Where nothing shows notifications it opens the window of the clock.
+
+## Speed
+
+Measured with `SHOJIWM_CLOCK_BENCH`, 9 s a section, in a window of 1120 x 800 on a screen of 3840 x 2160 at 60 Hz, scale 1.3, with a Radeon 780M. From the start of a frame until the graphics card is done with it, in ms. There are 16.7 for each.
+
+| | Timezones | Stopwatch, running with 3 laps | Alarm, from the ring to the list and back | Timer, two running |
+|---|---|---|---|---|
+| Pull request 18, median and 95% | 11.8, 19.6 | 59.3, 75.2 | 499.9, 516.1 | 11.2, 20.6 |
+
 ## Change log
 
 Newest first.
 
 ### 27 December 2026
+- Pull request 18: the drop of L35 is gone and what rings is a notification (F20). Pomodoro (F5) is dropped, which leaves four sections (S16). `SHOJIWM_CLOCK_BENCH` measures the sections.
 - Pull request 17: F2 is the alarm, a ring of the day's sky with a drop of water glass for each (L34), which turns into a list and back (S15). F18 rings alarms and timers with the window closed, as a drop that falls out of the bar (L35), and F19 has the sounds for that.
 - Pull request 16: F4 is the timer, with the soft kitchen timer dials of L33 on the flat cards of S14, and F17 gives each one a colour from a list. The buttons of F16 get Apple's green, orange and red, also in the stopwatch.
 - Pull request 15: F3 is the stopwatch, with the look of L32 and the layout S13, and F16 is its glass button that splits in two, in green and red. In narrow windows the laps scroll under the glass of the dial and the buttons.
@@ -1533,7 +1569,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (after L35, S15, F19).
+1. Give it the next free ID (after L35, S16, F20).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.

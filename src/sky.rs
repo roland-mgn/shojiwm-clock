@@ -233,11 +233,6 @@ impl Sky {
         luminance(between(self.colours[i], self.colours[i + 1], t - i as f32))
     }
 
-    /// Its colours in Oklab from the top down, and the magnitude of the faintest star.
-    pub fn rows(&self) -> ([[f32; 4]; COLOURS], f32) {
-        (self.colours.map(|[l, a, b]| [l, a, b, 0.0]), self.faintest)
-    }
-
     /// Whether what is written this far down has to be dark: 1 if so, and 0 for white. In the dark
     /// theme it is always white.
     pub fn ink(&self, down: f32) -> f32 {
