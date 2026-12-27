@@ -9,7 +9,7 @@ use crate::material::mix;
 use crate::sound::Playing;
 use crate::stopwatch::numbers;
 use crate::time;
-use crate::ui::{FONT, Ui};
+use crate::ui::{FONT, NUMERALS, Ui};
 use anti_webui::prelude::*;
 use anti_webui_symbols_outlined as icons;
 use std::time::Duration;
@@ -397,8 +397,8 @@ pub fn middle(ui: Ui, id: u64, alarm: One) -> Div {
         let [delete, turn, done] = ends(ui, id, alarm);
         let sum = sum(ui, alarm);
         column()
-            .child(name_field(ui, id, alarm).w(240.0).h(32.0).px(8.0_f32).rounded(12.0_f32).text_align(TextAlign::Center).style(&name_text(19.0)))
-            .child(time_field(ui, id, alarm).text_align(TextAlign::Center).w(270.0).h(76.0).mt(-5.0).mb(11.0).px(0.0_f32).rounded(16.0_f32).style(&numbers(72.0)))
+            .child(name_field(ui, id, alarm).w(240.0).h(32.0).px(8.0_f32).rounded(16.0_f32).text_align(TextAlign::Center).style(&name_text(19.0)))
+            .child(time_field(ui, id, alarm).text_align(TextAlign::Center).w(270.0).h(76.0).mt(-5.0).mb(11.0).px(0.0_f32).rounded(20.0_f32).style(&numbers(72.0)))
             .child(
                 text(move || sum.get())
                     .h(20.0)
@@ -459,8 +459,7 @@ pub fn head(ui: Ui, id: u64, alarm: One, open: Memo<bool>) -> Div {
             move || !open.get(),
             move || {
                 text(move || alarm.with(Alarm::clock)).absolute().left(0.0).top(0.0).whitespace_nowrap().dyn_style(move |s| {
-                    let n = numbers(big());
-                    s.text_size(big()).font_weight(n.font_weight.unwrap_or(FontWeight::BOLD)).font_axis(b"wdth", 116.0).line_height(LineHeight::Px(36.0))
+                    s.font_family(NUMERALS).text_size(big()).font_weight(FontWeight::BOLD).line_height(LineHeight::Px(36.0))
                 })
             },
         ))
@@ -473,9 +472,8 @@ pub fn head(ui: Ui, id: u64, alarm: One, open: Memo<bool>) -> Div {
                     .top(-1.0)
                     .h(36.0)
                     .px(6.0_f32)
-                    .rounded(12.0_f32)
+                    .rounded(18.0_f32)
                     .style(&numbers(untrack(big)))
-                    .font_axis(b"wdth", 116.0)
                     .dyn_style(move |s| s.w(if low.get() { 96.0 } else { 112.0 }))
             },
         ));
@@ -510,7 +508,7 @@ pub fn head(ui: Ui, id: u64, alarm: One, open: Memo<bool>) -> Div {
                     .top(-1.0)
                     .h(22.0)
                     .px(8.0_f32)
-                    .rounded(8.0_f32)
+                    .rounded(11.0_f32)
                     .style(&sized(15.0, 600))
                     .dyn_style(move |s| s.w(room().min(240.0) + 16.0))
             },

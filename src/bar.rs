@@ -48,6 +48,8 @@ const OPENING: f32 = 320.0;
 /// `BACK` times as fast.
 pub const APART: f32 = NEXT + OPENS + OPENING;
 pub const BACK: f32 = 1.3;
+/// How long all of that takes when it is played, as it is quicker than it was drawn up.
+pub const TAKES: f32 = 300.0;
 
 /// How wide the open search bar is, where there is room, and the least the names need.
 const OPEN: f32 = 400.0;

@@ -22,18 +22,14 @@ fn blend(a: f32, b: f32, k: f32) -> f32 {
     return min(a, b) - h * h * k * 0.25;
 }
 
-// Big pieces get continuous corners, pills stay round.
+// A round corner is within a quarter of a pixel of Apple's continuous one, up to a radius of 20.
 fn piece(p: vec2<f32>, i: i32) -> f32 {
     let b = params.pieces[i];
     let own = params.inks[i].z;
     let s = min(b.z, b.w);
     let r = min(select(params.shape.x, own, own > 0.0), s);
     let q = abs(p - b.xy) - b.zw + r;
-    let m = max(q, vec2<f32>(0.0));
-    let n = mix(2.6, 2.0, smoothstep(0.5, 0.95, r / max(s, 1.0)));
-    var l = max(m.x, m.y);
-    if (m.x > 0.0 && m.y > 0.0) { l = pow(pow(m.x, n) + pow(m.y, n), 1.0 / n); }
-    return min(max(q.x, q.y), 0.0) + l - r;
+    return min(max(q.x, q.y), 0.0) + length(max(q, vec2<f32>(0.0))) - r;
 }
 
 // Pieces on their way out of another one reach for it, but together they are never thicker than the

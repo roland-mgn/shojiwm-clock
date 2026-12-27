@@ -13,9 +13,9 @@ use crate::metrics::{INSET, RAIL, TOOLBAR};
 use crate::rail::move_window;
 use crate::sky;
 use crate::sound::Playing;
-use crate::stopwatch::{boxed, numbers, on_grid};
+use crate::stopwatch::{boxed, on_grid};
 use crate::theme::colour;
-use crate::ui::{FONT, Section, Ui, corner};
+use crate::ui::{FONT, NUMERALS, Section, Ui, corner};
 use crate::{time, timers};
 use anti_webui::core::animation::request_frame;
 use anti_webui::prelude::*;
@@ -1321,11 +1321,10 @@ fn hero(ui: Ui) -> Div {
         .child(
             text(move || who.with(|w| w.as_ref().map_or(String::new(), |w| w.1.clone()))).dyn_style(move |s| {
                 let size = big(88.0, 38.0);
-                let n = numbers(size);
                 line(s, -size * 0.6, size * 1.2)
+                    .font_family(NUMERALS)
                     .text_size(size)
-                    .font_weight(n.font_weight.unwrap_or(FontWeight::BOLD))
-                    .font_axis(b"wdth", 122.0)
+                    .font_weight(FontWeight::BOLD)
             }),
         )
         .child(

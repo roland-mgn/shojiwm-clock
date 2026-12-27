@@ -16,7 +16,9 @@ use anti_webui::core::svg::measure_text;
 use anti_webui::prelude::*;
 use anti_webui_symbols_outlined as icons;
 
-const NARROWEST: f32 = 232.0;
+/// How narrow a card gets, in a window up to 1120 wide and in a very wide one: with more room there are
+/// not only more of them, but bigger ones.
+const NARROWEST: (f32, f32) = (232.0, 340.0);
 /// Where the first row starts.
 pub const ABOVE: f32 = TOOLBAR + 8.0;
 
@@ -54,9 +56,10 @@ impl Grid {
         let (margin, gap) = (margin(room), 16.0);
         let left = BESIDE_RAIL;
         let inner = (room - left - margin).max(120.0);
-        let columns = ((inner + gap) / (NARROWEST + gap)).floor().max(1.0);
+        let least = mix(NARROWEST.0, NARROWEST.1, ((room - 1120.0) / 900.0).clamp(0.0, 1.0));
+        let columns = ((inner + gap) / (least + gap)).floor().max(1.0);
         let width = (inner - gap * (columns - 1.0)) / columns;
-        let disc = (width * 0.64).clamp(80.0, 176.0).round();
+        let disc = (width * 0.64).clamp(80.0, 216.0).round();
         Self {
             left,
             margin,
@@ -770,7 +773,7 @@ mod tests {
             assert_eq!(g.at(0).0, BESIDE_RAIL);
             let right = g.at(g.columns - 1).0 + g.width;
             assert!((right - (room as f32 - g.margin)).abs() < 0.1, "{room} {g:?}");
-            assert!(g.columns == 1 || g.width >= NARROWEST - 0.1);
+            assert!(g.columns == 1 || g.width >= NARROWEST.0 - 0.1);
             assert!(g.disc <= g.width);
         }
         // The window opens with three, as in the sketch.

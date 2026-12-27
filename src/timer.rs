@@ -11,7 +11,7 @@ use crate::rail::move_window;
 use crate::stopwatch::numbers;
 use crate::theme::colour;
 use crate::timers::{self, COLOURS, MOST, State, Timer, clock, says};
-use crate::ui::{Section, Ui, corner};
+use crate::ui::{NUMERALS, Section, Ui, corner};
 use anti_webui::core::animation::Timeout;
 use anti_webui::core::svg::measure_text;
 use anti_webui::prelude::*;
@@ -36,8 +36,13 @@ const UNDER: f32 = 12.0;
 /// The size of an arrow, and how far the numbers of a wheel are apart.
 const ARROW: (f32, f32) = (52.0, 34.0);
 const PITCH: f32 = 34.0;
-/// The band behind the numbers that are set.
+/// How high a preset is, and how far they are apart.
+const CHIP: f32 = 28.0;
+const CHIP_GAP: f32 = 6.0;
+/// The band behind the numbers that are set, and its corners: those of the card less what is between
+/// them, so that both have the same middle.
 const BAND: f32 = 38.0;
+const INNER: f32 = 8.0;
 /// The dot that shows the colour, those to pick from, and what can be pressed of them.
 const DOT: f32 = 12.0;
 const PICK: f32 = 18.0;
@@ -93,6 +98,8 @@ pub struct Timers {
     removed: Signal<Option<Vec<Timer>>>,
     /// The timer whose colour is being picked.
     picking: Signal<Option<u64>>,
+    /// The lengths that are used most, in seconds.
+    presets: Signal<[i64; 4]>,
 }
 
 impl Timers {
@@ -112,6 +119,7 @@ impl Timers {
             split: animated(0.0),
             removed: signal(None),
             picking: signal(None),
+            presets: signal(timers::presets()),
         }
     }
 
@@ -138,11 +146,13 @@ impl Timers {
         self.keep();
     }
 
-    fn start(&self, ui: Ui) {
-        let (length, now) = (untrack(|| self.set()), timers::now());
+    fn start(&self, ui: Ui, length: i64) {
+        let now = timers::now();
         if length == 0 {
             return;
         }
+        timers::used(length);
+        self.presets.set_if_changed(timers::presets());
         let id = self.list.with_untracked(|l| l.iter().map(|t| t.id).max().unwrap_or(0) + 1);
         batch(|| {
             self.wound.set((id, now));
@@ -234,6 +244,7 @@ pub fn reload(ui: Ui) {
     let (t, list) = (ui.timers, timers::load());
     if t.list.with_untracked(|l| *l != list) {
         t.list.set(list);
+        t.presets.set_if_changed(timers::presets());
         beat(ui);
     }
 }
@@ -324,7 +335,7 @@ struct Dial {
 
 impl Dial {
     fn of(w: f32, h: f32, low: f32) -> Self {
-        let out = ((w - 26.0) * 0.5).clamp(60.0, 101.0);
+        let out = ((w - 26.0) * 0.5).min((h - 59.0) * 0.5).clamp(60.0, 131.0);
         let m = |a: f32, b: f32| mix(a, b, low);
         Self {
             x: m(w * 0.5, 45.0),
@@ -533,8 +544,8 @@ fn card(ui: Ui, first: Timer, places: Memo<Places>) -> Div {
         .absolute()
         .whitespace_nowrap()
         .pointer_events_none()
-        .font_weight(FontWeight(760))
-        .font_axis(b"wdth", 122.0)
+        .font_family(NUMERALS)
+        .font_weight(FontWeight::BOLD)
         .dyn_style(move |s| {
             let ((w, _), d, (big, small, _)) = (size.get(), dial.get(), digit_size());
             let s = s.text_color(words(ui.pal.get().ink)).opacity(clear());
@@ -553,11 +564,11 @@ fn card(ui: Ui, first: Timer, places: Memo<Places>) -> Div {
     // Where the name is: its left edge, its width and its middle.
     let name_at = move || {
         let (d, room) = (dial.get(), name_room());
-        if low() > 0.45 { (109.0, room, d.y + 15.0) } else { (d.x - room * 0.5, room, d.y + 21.0) }
+        if low() > 0.45 { (109.0, room, d.y + 15.0) } else { (d.x - room * 0.5, room, d.y + 21.0 * d.out / 101.0) }
     };
     let name = press(ui, div())
         .absolute()
-        .rounded(8.0_f32)
+        .rounded(12.0_f32)
         .flex()
         .items_center()
         .whitespace_nowrap()
@@ -602,7 +613,7 @@ fn card(ui: Ui, first: Timer, places: Memo<Places>) -> Div {
                 .px(6.0_f32)
                 .py(0.0_f32)
                 .border(0.0_f32)
-                .rounded(8.0_f32)
+                .rounded(12.0_f32)
                 .dyn_style(move |s| {
                     let ((x, w, y), p) = (name_at(), ui.pal.get());
                     let s = s
@@ -650,7 +661,7 @@ fn card(ui: Ui, first: Timer, places: Memo<Places>) -> Div {
     .dyn_style(move |s| {
         let ((w, _), d, t) = (size.get(), dial.get(), low());
         // What is written can't be hidden, only see-through.
-        line(s, d.y + 39.0, NOTE).w(w)
+        line(s, d.y + 39.0 * d.out / 101.0, NOTE).w(w)
             .text_color(words(ui.pal.get().muted))
             .opacity(if naming.get() { 0.0 } else { (1.0 - t / 0.45).max(0.0) })
     });
@@ -1017,6 +1028,8 @@ struct Setting {
     wide: f32,
     top: f32,
     end: f32,
+    /// The top of the presets.
+    chips: f32,
     button: Pair,
 }
 
@@ -1024,11 +1037,13 @@ impl Setting {
     fn of(p: Place, low: f32) -> Self {
         let button = Pair::small(p.w * 0.5, p.h - UNDER - 18.0, 46.0);
         let wide = ((p.w - 24.0) / 3.0).min(74.0);
+        let chips = button.y - button.tall * 0.5 - 10.0 - CHIP;
         Self {
             left: (p.w - 3.0 * wide) * 0.5,
             wide,
             top: mix(12.0, 8.0, low),
-            end: button.y - button.tall * 0.5 - 8.0,
+            end: chips - 4.0,
+            chips,
             button,
         }
     }
@@ -1055,7 +1070,7 @@ fn blank(ui: Ui, places: Memo<Places>) -> Div {
                 .rounded(ui.mats.get().flat.radius())
                 .bg(ui.pal.get().card)
         })
-        .child(div().absolute().h(BAND).rounded(12.0_f32).dyn_style(move |s| {
+        .child(div().absolute().h(BAND).rounded(INNER).dyn_style(move |s| {
             let (l, p) = (set.get(), ui.pal.get());
             s.left(l.left)
                 .w(3.0 * l.wide)
@@ -1069,6 +1084,9 @@ fn blank(ui: Ui, places: Memo<Places>) -> Div {
             card = card.child(arrow(ui, n, w, up, set));
         }
     }
+    for n in 0..4 {
+        card = card.child(chip(ui, n, place, set));
+    }
     let nothing = memo(move || all.set() == 0);
     let rest = animated(0.0);
     card.child(split_button(
@@ -1078,10 +1096,41 @@ fn blank(ui: Ui, places: Memo<Places>) -> Div {
         (
             // Without a time there is nothing to start.
             move || ("Start", if nothing.get() { Tint::Plain } else { Tint::Go }),
-            move || all.start(ui),
+            move || all.start(ui, untrack(|| all.set())),
         ),
         (|| ("", Tint::Plain), || ()),
     ))
+}
+
+/// One of the times that are used most, which starts at once.
+fn chip(ui: Ui, n: usize, place: Memo<Place>, set: Memo<Setting>) -> Div {
+    let all = ui.timers;
+    let hand = Interaction::new();
+    let length = move || all.presets.get()[n];
+    let b = div()
+        .interaction(hand)
+        .absolute()
+        .h(CHIP)
+        .rounded(CHIP * 0.5)
+        .flex()
+        .items_center()
+        .justify_center()
+        .whitespace_nowrap()
+        .text_size(12.0_f32)
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(text(move || timers::brief(length())))
+        .dyn_style(move |s| {
+            let (room, ink) = (place.get().w.min(360.0) - 24.0, ui.pal.get().ink);
+            let w = (room - 3.0 * CHIP_GAP) / 4.0;
+            let much = if hand.pressed() { 0.24 } else if hand.hovered() { 0.17 } else { 0.08 };
+            s.left((place.get().w - room) * 0.5 + n as f32 * (w + CHIP_GAP))
+                .w(w)
+                .top(set.get().chips)
+                .bg(ink.with_alpha(much))
+        })
+        .access(move |a| a.role(Role::Button).label(format!("Start {}", says(length()))))
+        .on_click(move |_| all.start(ui, untrack(length)));
+    press(ui, b)
 }
 
 fn arrow(ui: Ui, n: usize, w: Wheel, up: bool, set: Memo<Setting>) -> Div {
@@ -1127,8 +1176,8 @@ fn wheel(ui: Ui, n: usize, w: Wheel, set: Memo<Setting>) -> Div {
             .w(36.0)
             .whitespace_nowrap()
             .text_align(TextAlign::Right)
-            .font_weight(FontWeight(720))
-            .font_axis(b"wdth", 116.0)
+            .font_family(NUMERALS)
+            .font_weight(FontWeight::BOLD)
             .dyn_style(move |s| {
                 let off = w.at.get() - value() as f32;
                 let (far, half) = (off.abs() * PITCH, high() * 0.5);
@@ -1152,7 +1201,7 @@ fn wheel(ui: Ui, n: usize, w: Wheel, set: Memo<Setting>) -> Div {
                 .w(l.wide)
                 .top(l.top + ARROW.1)
                 .h(high())
-                .rounded(12.0_f32);
+                .rounded(INNER);
             if ring.get() { ringed(s, ui).outline_offset(-3.0_f32) } else { s }
         });
     for j in 0..ROWS {
@@ -1210,7 +1259,7 @@ fn wheel(ui: Ui, n: usize, w: Wheel, set: Memo<Setting>) -> Div {
             Key::Named(NamedKey::ArrowDown) => w.by(-1),
             Key::Named(NamedKey::PageUp) => w.by(5),
             Key::Named(NamedKey::PageDown) => w.by(-5),
-            Key::Named(NamedKey::Enter) => all.start(ui),
+            Key::Named(NamedKey::Enter) => all.start(ui, untrack(|| all.set())),
             Key::Character(c) => {
                 let Some(digit) = c.chars().next().and_then(|c| c.to_digit(10)) else {
                     return;

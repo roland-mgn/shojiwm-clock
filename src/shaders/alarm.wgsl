@@ -33,11 +33,7 @@ fn piece(p: vec2<f32>, b: vec4<f32>, corner: f32) -> f32 {
     let s = min(b.z, b.w);
     let r = min(corner, s);
     let q = abs(p - b.xy) - b.zw + r;
-    let m = max(q, vec2<f32>(0.0));
-    let n = mix(2.6, 2.0, smoothstep(0.5, 0.95, r / max(s, 1.0)));
-    var l = max(m.x, m.y);
-    if (m.x > 0.0 && m.y > 0.0) { l = pow(pow(m.x, n) + pow(m.y, n), 1.0 / n); }
-    return min(max(q.x, q.y), 0.0) + l - r;
+    return min(max(q.x, q.y), 0.0) + length(max(q, vec2<f32>(0.0))) - r;
 }
 
 fn from_lab(c: vec3<f32>) -> vec3<f32> {

@@ -33,9 +33,11 @@ mod world;
 use anti_webui::core::window::quit;
 use anti_webui::prelude::*;
 
-fn font() {
+pub(crate) fn font() {
     static FLEX: &[u8] = include_bytes!("../assets/fonts/RobotoFlex.ttf");
     register_font_as(FLEX, ui::FONT).expect("the font comes with the program");
+    static ROUND: &[u8] = include_bytes!("../assets/fonts/ClockNumerals.ttf");
+    register_font_as(ROUND, ui::NUMERALS).expect("the font comes with the program");
 }
 
 /// What the window shows.
