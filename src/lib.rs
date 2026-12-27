@@ -1,8 +1,12 @@
 //! A clock for ShojiWM.
 
+mod alarm;
+mod alarm_bar;
+mod alarm_set;
 mod alarms;
 mod bar;
 mod cards;
+mod choose;
 mod cities;
 mod controls;
 mod edges;
@@ -12,6 +16,7 @@ mod metrics;
 mod rail;
 mod shoji;
 mod sky;
+mod sound;
 mod stopwatch;
 mod store;
 mod theme;

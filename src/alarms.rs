@@ -99,6 +99,10 @@ impl Alarm {
         clock(self.time)
     }
 
+    pub fn named(&self) -> String {
+        if self.name.is_empty() { String::from("Alarm") } else { self.name.clone() }
+    }
+
     /// The first of its times after a moment, whether it is on or not. In the hour that is skipped in
     /// spring it is an hour later, and in the one that comes twice in autumn it is the first.
     fn after(&self, moment: i64, zone: &TimeZone) -> i64 {
@@ -307,7 +311,7 @@ pub fn clock(time: i16) -> String {
     format!("{:02}:{:02}", time / 60, time % 60)
 }
 
-/// The minutes after midnight of "14:40", "14.40", "9" or "7:15pm".
+/// The minutes after midnight of "14:40", "14.40", "1440", "9" or "7:15pm".
 pub fn read_clock(text: &str) -> Option<i16> {
     let text = text.trim().to_lowercase();
     let (digits, half) = match (text.strip_suffix("am"), text.strip_suffix("pm")) {
@@ -315,7 +319,9 @@ pub fn read_clock(text: &str) -> Option<i16> {
         (_, Some(t)) => (t.trim_end(), Some(12)),
         _ => (&text[..], None),
     };
-    let (h, m) = digits.split_once([':', '.']).unwrap_or((digits, "00"));
+    let split = digits.split_once([':', '.']);
+    let joined = (digits.len() == 4 && digits.is_ascii()).then(|| digits.split_at(2));
+    let (h, m) = split.or(joined).unwrap_or((digits, "00"));
     let number = |s: &str, long: std::ops::RangeInclusive<usize>| {
         (long.contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit()))
             .then(|| s.parse::<i16>().ok())?

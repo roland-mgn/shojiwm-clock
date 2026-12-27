@@ -4,6 +4,7 @@
 //! the bottom of a narrow window. That, the buttons and the search bar bend what is behind them in
 //! the window.
 
+use crate::alarm::{self, Alarms};
 use crate::cities::City;
 use crate::material::{Flow, Hue, Materials};
 use crate::metrics::{INSET, NARROW, TABS, TEXT, TOOLBAR};
@@ -12,7 +13,7 @@ use crate::stopwatch::{self, Stopwatch};
 use crate::theme::{Palette, Scheme};
 use crate::timer::{self, Timers};
 use crate::world::Camera;
-use crate::{bar, cards, rail, store, time, world};
+use crate::{alarm_bar, bar, cards, rail, store, time, world};
 use anti_webui::prelude::*;
 use std::time::Duration;
 
@@ -107,6 +108,7 @@ pub struct Ui {
     /// A city that was looked up while the world view is open.
     pub visiting: Signal<Option<&'static City>>,
 
+    pub alarms: Alarms,
     pub stopwatch: Stopwatch,
     pub timers: Timers,
     /// What has the focus got it from the Tab key.
@@ -157,6 +159,7 @@ impl Ui {
             there: animated(0.0),
             camera: Camera::new(look_at),
             visiting: signal(None),
+            alarms: Alarms::new(),
             stopwatch: Stopwatch::new(),
             timers: Timers::new(),
             tabbed: signal(false),
@@ -405,6 +408,7 @@ pub fn corner(ui: Ui) -> f32 {
 
 fn main_section(ui: Ui) -> Div {
     let timezones = move || ui.section.get() == Section::Timezones;
+    let alarms = move || ui.section.get() == Section::Alarm;
     let stopwatch = move || ui.section.get() == Section::Stopwatch;
     let timers = move || ui.section.get() == Section::Timer;
     div()
@@ -414,10 +418,11 @@ fn main_section(ui: Ui) -> Div {
         .dyn_style(move |s| s.rounded(corner(ui)).bg(ui.pal.get().ground))
         .child(show(timezones, move || cards::cards(ui)))
         .child(show(timezones, move || world::panel(ui)))
+        .child(show(alarms, move || alarm::panel(ui)))
         .child(show(stopwatch, move || stopwatch::panel(ui)))
         .child(show(timers, move || timer::panel(ui)))
         .child(show(
-            move || !timezones() && !stopwatch() && !timers(),
+            move || !timezones() && !alarms() && !stopwatch() && !timers(),
             move || not_yet(ui),
         ))
         // Over the cards and over the map, the window moves by its top edge.
@@ -434,6 +439,8 @@ fn main_section(ui: Ui) -> Div {
         .child(rail::rail(ui))
         .child(show(timezones, move || bar::bar(ui)))
         .child(show(timezones, move || cards::undo(ui)))
+        .child(show(alarms, move || alarm_bar::bar(ui)))
+        .child(alarm::undo(ui))
         .child(timer::edit(ui))
         .child(timer::undo(ui))
 }
@@ -458,7 +465,7 @@ fn not_yet(ui: Ui) -> Div {
                 .font_axis(b"wdth", 112.0),
         )
         .child(
-            text("Not built yet. Timezones, the stopwatch and the timer work.")
+            text("Not built yet. The other sections work.")
                 .text_size(TEXT)
                 .text_align(TextAlign::Center)
                 .dyn_style(move |s| s.text_color(ui.pal.get().muted)),
@@ -469,6 +476,7 @@ pub fn root() -> Div {
     let ui = Ui::new();
     tick(ui);
     watch_materials(ui);
+    alarm::follow_it(ui);
     stopwatch::follow_it(ui);
     timer::follow_it(ui);
     ask(ui);
@@ -515,7 +523,7 @@ pub fn root() -> Div {
                 ui.edit(false);
             } else if ui.world.get_untracked() {
                 ui.open_world(false);
-            } else if !ui.timers.escape() {
+            } else if !ui.alarms.escape() && !ui.timers.escape() {
                 return;
             }
             e.prevent_default();

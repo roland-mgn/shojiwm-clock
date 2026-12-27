@@ -14,8 +14,8 @@ use anti_webui_symbols_outlined as icons;
 use std::rc::Rc;
 use std::time::Duration;
 
-const TOP: f32 = INSET;
-const HEIGHT: f32 = CONTROL;
+pub const TOP: f32 = INSET;
+pub const HEIGHT: f32 = CONTROL;
 /// Edit and End are the same button and equally wide, so nothing about it changes when the others
 /// come out of it.
 pub const EDIT: f32 = 56.0;
@@ -25,9 +25,9 @@ const DELETE: f32 = 92.0;
 pub const STRIP: f32 = TOOLBAR + 40.0;
 const SEARCH: f32 = 320.0;
 /// The globe comes after the window buttons.
-const FIRST: f32 = AFTER_LIGHTS;
+pub const FIRST: f32 = AFTER_LIGHTS;
 /// A search bar narrower than this is only its icon, until it is used.
-const WRITABLE: f32 = 150.0;
+pub const WRITABLE: f32 = 150.0;
 
 /// Between controls that would not fit otherwise.
 const CLOSE: f32 = 8.0;
@@ -67,7 +67,7 @@ pub type Span = (f32, f32);
 
 /// One of the buttons that drop out of Edit.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Part {
+pub struct Part {
     x: f32,
     w: f32,
     h: f32,
@@ -86,9 +86,9 @@ impl Part {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Layout {
-    globe: Span,
-    search: Span,
+pub struct Layout {
+    pub globe: Span,
+    pub search: Span,
     end: Span,
     all: Part,
     delete: Part,
@@ -101,7 +101,7 @@ struct Layout {
 /// Where the controls are in a main section this wide, with the first of them at `left`, `t`
 /// milliseconds after Edit was pressed. `open` is how far the search bar has opened, and `seek` how
 /// far it has taken over a row that is too narrow for it and the others.
-fn layout(width: f32, left: f32, t: f32, open: f32, seek: f32) -> Layout {
+pub fn layout(width: f32, left: f32, t: f32, open: f32, seek: f32) -> Layout {
     let right = width - INSET;
     let from = left + HEIGHT + GAP;
     // End stays where Edit was, so the same place starts and ends it.
@@ -183,11 +183,11 @@ fn neck(room: f32, gap: f32, most: f32) -> f32 {
     most * step(-20.0, -4.0, room) * (1.0 - step(gap * 0.45, gap * 0.95, room))
 }
 
-fn span(s: Style, (x, w): Span) -> Style {
+pub fn span(s: Style, (x, w): Span) -> Style {
     s.left(x).w(w)
 }
 
-fn boxed((x, w): Span) -> [f32; 4] {
+pub fn boxed((x, w): Span) -> [f32; 4] {
     [x, TOP, w, HEIGHT]
 }
 
@@ -327,33 +327,9 @@ pub fn bar(ui: Ui) -> Div {
             line: TOP + HEIGHT * 0.5,
             ..Drops::default()
         };
-        let pieces = &mut drops.pieces;
-        let mut put = |n: usize, (x, w): Span, h: f32, by: f32, much: f32| {
-            if w < 2.0 || much < 0.05 {
-                return;
-            }
-            // A piece without room for its height gets smaller as a whole.
-            let half = (h * 0.5).min(w * 0.5) + by;
-            pieces[n] = [
-                x + w * 0.5,
-                TOP + HEIGHT * 0.5,
-                (w * 0.5 + by) * much,
-                half * much,
-            ];
-        };
         let rest = rest();
-        put(0, l.globe, HEIGHT, swells[0].get(), rest);
-        put(2, l.end, HEIGHT, swells[2].get(), rest);
-        let most = ui.mats.get().water.merge_distance * NECK;
-        // Each holds on to the one it drops out of until it is nearly there.
-        if l.delete.out > 0.0 {
-            put(3, l.delete.span(), l.delete.h, swells[4].get(), rest);
-            drops.reach[3] = neck(l.end.0 - l.delete.end(), l.gap, most);
-        }
-        if l.all.out > 0.0 {
-            put(4, l.all.span(), l.all.h, swells[3].get(), rest);
-            drops.reach[4] = neck(l.delete.x - l.all.end(), l.gap, most);
-        }
+        drops.pieces[0] = piece(l.globe, HEIGHT, swells[0].get(), rest);
+        edit_drops(ui, &l, [swells[2], swells[3], swells[4]], rest, &mut drops);
         // The search bar opens downwards, and keeps its corners.
         let ((x, w), h) = (l.search, opening.height());
         if w >= 2.0 {
@@ -407,7 +383,75 @@ pub fn bar(ui: Ui) -> Div {
         .on_click(move |_| ui.open_world(!ui.world.get_untracked()))
         .dyn_style(move |s| s.opacity(rest()));
 
-    let end = control(ui, hands[2], move || inks[2].get(), move || at.get().end)
+    let edits = Edits {
+        empty: memo(move || ui.cities.get().is_empty()),
+        picked: memo(move || ui.picked.get().len()),
+        all_picked: memo(move || ui.all_picked()),
+        pick_all: |ui| ui.pick_all(),
+        delete: |ui| ui.delete_picked(),
+    };
+    let ends = edit_buttons(ui, edits, [hands[2], hands[3], hands[4]], [inks[2], inks[3], inks[4]], at, seek);
+
+    div()
+        .absolute()
+        .left(0.0)
+        .top(0.0)
+        .right(0.0)
+        .bottom(0.0)
+        .pointer_events_none()
+        .child(glass)
+        .child(reachable(press(ui, globe), seek))
+        .children(ends)
+        .child(search(ui, list, search_ink, opening, move || at.get().search))
+}
+
+/// What Edit and the buttons that drop out of it are about.
+#[derive(Clone, Copy)]
+pub struct Edits {
+    /// There is nothing to edit.
+    pub empty: Memo<bool>,
+    pub picked: Memo<usize>,
+    pub all_picked: Memo<bool>,
+    pub pick_all: fn(Ui),
+    pub delete: fn(Ui),
+}
+
+/// A piece of glass around a control, bigger by `by` on each side, that is `much` there.
+pub fn piece((x, w): Span, h: f32, by: f32, much: f32) -> [f32; 4] {
+    if w < 2.0 || much < 0.05 {
+        return [0.0; 4];
+    }
+    // A piece without room for its height gets smaller as a whole.
+    let half = (h * 0.5).min(w * 0.5) + by;
+    [x + w * 0.5, TOP + HEIGHT * 0.5, (w * 0.5 + by) * much, half * much]
+}
+
+/// The glass of Edit, Select all and Delete, in the last pieces: each holds on to the one it drops out
+/// of until it is nearly there. How far they swell is in that order as well.
+pub fn edit_drops(ui: Ui, l: &Layout, swells: [Animated<f32>; 3], much: f32, drops: &mut Drops) {
+    drops.pieces[2] = piece(l.end, HEIGHT, swells[0].get(), much);
+    let most = ui.mats.get().water.merge_distance * NECK;
+    if l.delete.out > 0.0 {
+        drops.pieces[3] = piece(l.delete.span(), l.delete.h, swells[2].get(), much);
+        drops.reach[3] = neck(l.end.0 - l.delete.end(), l.gap, most);
+    }
+    if l.all.out > 0.0 {
+        drops.pieces[4] = piece(l.all.span(), l.all.h, swells[1].get(), much);
+        drops.reach[4] = neck(l.delete.x - l.all.end(), l.gap, most);
+    }
+}
+
+/// Edit, Select all and Delete without their glass, the last two under the first. `seek` is how far
+/// something else has taken their place.
+pub fn edit_buttons(
+    ui: Ui,
+    of: Edits,
+    hands: [Interaction; 3],
+    inks: [Animated<f32>; 3],
+    at: Memo<Layout>,
+    seek: Animated<f32>,
+) -> [Div; 3] {
+    let end = control(ui, hands[0], move || inks[0].get(), move || at.get().end)
         .child(
             middle()
                 .child("Edit")
@@ -418,8 +462,8 @@ pub fn bar(ui: Ui) -> Div {
                 .child("End")
                 .dyn_style(move |s| s.opacity(step(0.35, 0.8, ui.split.get()))),
         )
-        .dyn_style(move |s| s.opacity(rest()))
-        .disabled(move || !ui.editing.get() && ui.cities.get().is_empty())
+        .dyn_style(move |s| s.opacity(1.0 - step(0.0, 0.5, seek.get())))
+        .disabled(move || !ui.editing.get() && of.empty.get())
         .access(move |a| {
             a.role(Role::Button).label(if ui.editing.get() {
                 "End editing"
@@ -441,30 +485,30 @@ pub fn bar(ui: Ui) -> Div {
             .gap(5.0_f32)
             .dyn_style(move |s| s.opacity(step(0.55, 0.95, part(&at.get()).open)))
     };
-    let all = control(ui, hands[3], move || inks[3].get(), move || at.get().all.span())
+    let all = control(ui, hands[1], move || inks[1].get(), move || at.get().all.span())
         .child(
             words(|l| l.all)
                 .child(
                     div()
                         .child(text(move || {
-                            if ui.all_picked() { "Select none" } else { "Select all" }
+                            if of.all_picked.get() { "Select none" } else { "Select all" }
                         }))
                         .dyn_style(move |s| if small.get() { s.hidden() } else { s }),
                 )
                 .child(icon(icons::SELECT_ALL, GLYPH).dyn_style(move |s| {
-                    let s = s.opacity(if ui.all_picked() { 0.6 } else { 1.0_f32 });
+                    let s = s.opacity(if of.all_picked.get() { 0.6 } else { 1.0_f32 });
                     if small.get() { s } else { s.hidden() }
                 })),
         )
         .disabled(move || !ui.editing.get())
         .access(move |a| {
             a.role(Role::Button)
-                .label(if ui.all_picked() { "Select none" } else { "Select all" })
+                .label(if of.all_picked.get() { "Select none" } else { "Select all" })
         })
-        .on_click(move |_| ui.pick_all());
+        .on_click(move |_| (of.pick_all)(ui));
 
-    let nothing = memo(move || ui.picked.get().is_empty());
-    let delete = control(ui, hands[4], move || inks[4].get(), move || at.get().delete.span())
+    let nothing = memo(move || of.picked.get() == 0);
+    let delete = control(ui, hands[2], move || inks[2].get(), move || at.get().delete.span())
         .child(
             words(|l| l.delete)
                 .child(
@@ -473,7 +517,7 @@ pub fn bar(ui: Ui) -> Div {
                 )
                 .child(
                     div()
-                        .child(text(move || match ui.picked.get().len() {
+                        .child(text(move || match of.picked.get() {
                             0 => "Delete".to_string(),
                             n => format!("Delete {n}"),
                         }))
@@ -489,23 +533,14 @@ pub fn bar(ui: Ui) -> Div {
         .disabled(move || !ui.editing.get() || nothing.get())
         .access(move |a| {
             a.role(Role::Button)
-                .label(format!("Delete {}", ui.picked.get().len()))
+                .label(format!("Delete {}", of.picked.get()))
         })
-        .on_click(move |_| ui.delete_picked());
-
-    div()
-        .absolute()
-        .left(0.0)
-        .top(0.0)
-        .right(0.0)
-        .bottom(0.0)
-        .pointer_events_none()
-        .child(glass)
-        .child(reachable(press(ui, globe), seek))
-        .child(shown(press(ui, all), ui, move || at.get().all.open, seek))
-        .child(shown(press(ui, delete), ui, move || at.get().delete.open, seek))
-        .child(reachable(press(ui, end), seek))
-        .child(search(ui, list, search_ink, opening, move || at.get().search))
+        .on_click(move |_| (of.delete)(ui));
+    [
+        shown(press(ui, all), ui, move || at.get().all.open, seek),
+        shown(press(ui, delete), ui, move || at.get().delete.open, seek),
+        reachable(press(ui, end), seek),
+    ]
 }
 
 /// What the search bar takes the place of can't be pressed under it.
