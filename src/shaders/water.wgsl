@@ -80,6 +80,7 @@ fn paint(f: Frag) -> vec4<f32> {
     var thick = 0.0;
     var theme = 0.0;
     var milk = 0.0;
+    var tint = vec4<f32>(0.0);
     var sum = 1e-6;
     for (var i = 0; i < 6; i++) {
         if (params.pieces[i].w > 0.5) {
@@ -88,12 +89,15 @@ fn paint(f: Frag) -> vec4<f32> {
             thick += min(min(params.pieces[i].z, params.pieces[i].w), select(1e4, own, own > 0.0)) * w;
             theme += params.inks[i].x * w;
             milk += params.inks[i].w * w;
+            // Colours meet in a neck, but stay out of the middle of the next piece.
+            tint += params.tints[i] * w;
             sum += w;
         }
     }
     thick /= sum;
     theme /= sum;
     milk /= sum;
+    tint /= sum;
 
     // A soft shadow keeps clear glass off what is behind it. That of a sheet is wider.
     var shade = 0.0;
@@ -146,6 +150,9 @@ fn paint(f: Frag) -> vec4<f32> {
     c += (vec3<f32>(1.0) - c) * mix(0.55, 0.085, theme) * (1.0 - need);
     c *= mix(vec3<f32>(1.0), mix(mix(params.pale, vec3<f32>(1.0), 0.12), mix(params.pale, params.deep, 0.4) * 0.9, theme), k);
     c = mix(c, mix(mix(params.pale, vec3<f32>(1.0), 0.45), params.deep * 0.74, theme), k * mix(0.42, 0.78 * k, theme));
+
+    // Coloured glass. The colour comes with how much of it there is.
+    c = c * (1.0 - tint.a) + tint.rgb;
 
     // Milky glass hides what is behind it, all but its colours.
     c = mix(c, mix(read2(f.px).rgb, params.sheet.rgb, params.sheet.w), milk);

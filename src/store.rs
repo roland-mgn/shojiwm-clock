@@ -1,4 +1,5 @@
-//! The cities that were picked, kept in `~/.local/state/shojiwm-clock/cities.json`.
+//! What the app keeps, in `~/.local/state/shojiwm-clock`: the cities that were picked in `cities.json`,
+//! and what others write there with `keep`.
 
 use crate::cities::{self, City};
 use serde_json::{Value, json};
@@ -13,11 +14,37 @@ const FIRST: [(&str, &str); 5] = [
     ("São Paulo", "America/Sao_Paulo"),
 ];
 
-fn path() -> Option<PathBuf> {
+const CITIES: &str = "cities.json";
+
+fn path(file: &str) -> Option<PathBuf> {
     let base = std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state")))?;
-    Some(base.join("shojiwm-clock/cities.json"))
+    Some(base.join("shojiwm-clock").join(file))
+}
+
+/// What is in one of the files, if it is there.
+pub fn read(file: &str) -> Option<String> {
+    std::fs::read_to_string(path(file)?).ok()
+}
+
+/// Replaces what is in one of the files.
+pub fn keep(file: &str, text: &str) {
+    if let Some(path) = path(file)
+        && let Err(e) = replace(&path, text)
+    {
+        eprintln!("could not write {}: {e}", path.display());
+    }
+}
+
+fn replace(path: &Path, text: &str) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    // Written beside it first, so a crash never leaves half a file.
+    let new = path.with_extension("new");
+    std::fs::write(&new, text)?;
+    std::fs::rename(new, path)
 }
 
 pub fn first(here: Option<&str>) -> Vec<&'static City> {
@@ -42,35 +69,23 @@ fn parse(text: &str) -> Option<Vec<&'static City>> {
     )
 }
 
-fn write(path: &Path, list: &[&'static City]) -> std::io::Result<()> {
+fn write(list: &[&'static City]) -> String {
     let list: Vec<Value> = list
         .iter()
         .map(|c| json!({ "name": c.name, "zone": c.zone }))
         .collect();
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    // Written beside it first, so a crash never leaves half a list.
-    let new = path.with_extension("new");
-    std::fs::write(&new, serde_json::to_string_pretty(&list)?)?;
-    std::fs::rename(new, path)
+    format!("{:#}", Value::from(list))
 }
 
 /// The kept cities, or the ones to start with where nothing was kept yet.
 pub fn load() -> Vec<&'static City> {
-    path()
-        .and_then(|p| std::fs::read_to_string(p).ok())
+    read(CITIES)
         .and_then(|t| parse(&t))
         .unwrap_or_else(|| first(crate::time::here().iana_name()))
 }
 
 pub fn save(list: &[&'static City]) {
-    let Some(path) = path() else {
-        return;
-    };
-    if let Err(e) = write(&path, list) {
-        eprintln!("could not keep the cities in {}: {e}", path.display());
-    }
+    keep(CITIES, &write(list));
 }
 
 #[cfg(test)]
@@ -93,7 +108,7 @@ mod tests {
         let file = dir.join("cities.json");
         let mut list = first(Some("Europe/Rome"));
         list.reverse();
-        write(&file, &list).unwrap();
+        replace(&file, &write(&list)).unwrap();
         let back = parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
         std::fs::remove_dir_all(dir).unwrap();
         assert_eq!(back, list);

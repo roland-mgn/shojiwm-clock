@@ -136,6 +136,7 @@ fn step(ui: &mut Ui, scale: f32, name: &str, with: &str) {
                 "Enter" => key(Key::Named(NamedKey::Enter), None),
                 "Tab" => key(Key::Named(NamedKey::Tab), None),
                 "Down" => key(Key::Named(NamedKey::ArrowDown), None),
+                "Space" => key(Key::Named(NamedKey::Space), Some(String::from(" "))),
                 _ => with
                     .chars()
                     .map(String::from)

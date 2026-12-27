@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stopwatch sketch</title>
+<meta name="claude:search" content="A playable sketch of a desktop stopwatch with a big liquid glass dial. A violet drop glides round the rim with a glow behind it. Pressing Lap makes a drop fall off the dial and spread into a row of the lap list; Reset runs everything back into the drop. Dark and light theme, wide and narrow window.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,100..130,400..800&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0b0d12;color:#f4f4f7;font:16px/1.5 "Roboto Flex",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1168px;margin:auto;padding:22px clamp(16px,3vw,24px) 48px}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between;margin-bottom:14px}
+h1{font-size:clamp(24px,3.4vw,32px);line-height:1.08;font-weight:650;font-stretch:110%;margin:0}
+header p,.keys{margin:0;color:#b6b9c4;font-size:15px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}
+.pick{display:flex;flex-wrap:wrap;gap:8px 22px}.pick div{display:flex;gap:6px}
+.pick button{min-height:44px;padding:0 16px;border-radius:22px;background:#23262e;font-size:15px;font-weight:600}
+.pick button[aria-pressed=true]{background:#d0bcff;color:#1b1626}
+:focus-visible{outline:3px solid #d0bcff;outline-offset:2px}
+.desk{display:grid;justify-items:center;gap:10px}
+.live{height:36px;display:flex;align-items:center;gap:10px;padding:0 16px 0 12px;border-radius:18px;background:#000;font-weight:650;font-size:14px;font-variant-numeric:tabular-nums;transition:transform .5s cubic-bezier(.1,.9,.2,1),opacity .25s}
+.live[data-on="0"]{transform:scale(.3,.6);opacity:0}
+.win{--ink:#f4f4f7;--quiet:#b0b2bb;--line:#ffffff17;--good:#7fe3a4;--bad:#ff958d;--wet:#dfd1ff;position:relative;width:100%;height:min(720px,calc(100vh - 210px));min-height:540px;border-radius:20px;overflow:hidden;box-shadow:0 0 0 1px #ffffff1c;color:var(--ink);user-select:none}
+.win.light{--ink:#15161a;--quiet:#5a5b63;--line:#0000001a;--good:#0b7337;--bad:#bb2a23;--wet:#6750a4}
+.win.narrow{max-width:420px;height:760px}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.dots{position:absolute;left:19px;top:19px;display:flex;gap:9px}.dots i{width:14px;height:14px;border-radius:50%}
+.time{position:absolute;left:0;top:0;text-align:center;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums;line-height:1}
+.time b{font-weight:760;font-stretch:122%;letter-spacing:0}
+.time b small{font-size:.5em;font-weight:700;margin-inline-start:.12em;display:inline-block;width:1.52em;text-align:start;letter-spacing:0}
+.time span{display:block;font-weight:500;color:var(--quiet);margin-top:.7em;white-space:pre}
+.press{position:absolute;left:0;top:0;height:48px;border-radius:24px;font-size:17px;font-weight:650;font-stretch:106%;outline-offset:3px}
+.laps{position:absolute;overflow-y:auto;scrollbar-width:none;margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums;mask:linear-gradient(#000 calc(100% - 36px),#0000)}
+.laps li{position:relative;height:46px;display:grid;grid-template-columns:3.6em minmax(0,1fr) auto;align-items:center;padding:0 16px;font-size:16px;border-bottom:1px solid var(--line)}
+.laps li::before{content:"";position:absolute;inset:4px 0;border-radius:19px;background:var(--wet);opacity:0}
+.laps i{font-style:normal;color:var(--quiet)}.laps em{font-style:normal;font-weight:650;font-stretch:106%}
+.laps em small{font-size:13px;font-weight:500;margin-inline-start:10px}
+.laps u{text-decoration:none;color:var(--quiet)}
+.laps .good em{color:var(--good)}.laps .bad em{color:var(--bad)}
+.rail{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:52px;padding:4px;border-radius:26px;background:#ffffff12;box-shadow:0 6px 22px #0004,inset 0 0 0 1px #ffffff24;display:grid}
+.light .rail{background:#ffffffb0;box-shadow:0 6px 22px #0002,inset 0 0 0 1px #ffffff}
+.rail button{position:relative;height:44px;border-radius:22px;display:grid;place-items:center;outline-offset:-3px}
+.rail button[aria-current=true]{background:var(--wet);color:#17131f}.light .rail button[aria-current=true]{color:#fff}
+.narrow .rail{left:50%;top:auto;bottom:8px;transform:translateX(-50%);width:auto;grid-auto-flow:column}.narrow .rail button{width:56px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.orbit{fill:var(--wet);stroke:none}.live .orbit{fill:#dfd1ff}
+.other{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#1c1e24;padding:24px 72px}.light .other{background:#f6f6f7}
+.other p{margin:0;max-width:36ch;color:var(--quiet)}.other h2{margin:0 0 4px;font-size:22px;font-weight:650;font-stretch:112%}
+[hidden]{display:none!important}
+.keys{margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>Stopwatch</h1><p>Press Lap, then Stop and Reset. After a reset, start again to see the dial alone.</p></div><div class="pick" id="pick"></div></header>
+<div class="desk">
+<div class="live" id="live"><svg viewBox="0 0 24 24" id="liveicon"></svg><span id="livetime"></span></div>
+<div class="win" id="win">
+<canvas id="glass" aria-hidden="true"></canvas>
+<div class="time" id="time" role="timer"><b><span id="big" style="display:inline;margin:0;color:inherit;font-weight:inherit"></span><small id="hund"></small></b><span id="now"></span></div>
+<ol class="laps" id="laps" aria-label="Laps" reversed></ol>
+<button class="press" id="main">Start</button><button class="press" id="side">Lap</button>
+<div class="other" id="other" hidden><h2 id="othername"></h2><p>The stopwatch keeps running. Its icon in the rail and the bar at the top of the desktop show it.</p></div>
+<div class="dots"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+<nav class="rail" id="rail" aria-label="Sections"></nav>
+</div></div>
+<p class="keys">Keys: Space starts and stops, L takes a lap, R resets. The laps you see at first are an example.</p>
+</main>
+<script src="glass.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), TAU = Math.PI * 2, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ease = t => 1 - (1 - t) ** 3, both = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2, glide = t => t ** 3 * (t * (6 * t - 15) + 10);
+const paint = painter($('glass')), rgb = h => [16, 8, 0].map(s => (h >> s & 255) / 255);
+const set = { theme: 'dark', size: 'wide', section: 'Stopwatch' };
+
+// The stopwatch itself.
+let running = true, since = performance.now(), before = 254370, laps = [58120, 61940, 57310, 63480];
+const total = () => before + (running ? performance.now() - since : 0);
+const sum = () => laps.reduce((a, b) => a + b, 0);
+const two = n => String(Math.floor(n)).padStart(2, '0');
+const main = ms => { const s = ms / 1000, h = Math.floor(s / 3600); return (h ? h + ':' : '') + two(s / 60 % 60) + ':' + two(s % 60); };
+const hund = ms => '.' + two(ms / 10 % 100), full = ms => main(ms) + hund(ms);
+
+// Values that move by a spring.
+const springs = {};
+const spring = (k, v, stiff = 170, ratio = 1) => springs[k] = { v, to: v, by: 0, stiff, damp: 2 * Math.sqrt(stiff) * ratio };
+spring('open', 1, 120, .95); spring('tail', .34, 60); spring('lag', 0, 90); spring('glow', 1, 40); spring('p0', 0, 420, .7); spring('p1', 0, 420, .7); spring('push', 0, 260, .5);
+const go = (k, to) => { springs[k].to = to; if (still) springs[k].v = to; wake(); };
+let apart = 490, apartTo = 490, falls = [], reset = null;
+
+function layout() {
+  const w = $('win').clientWidth, h = $('win').clientHeight, thin = w < 640, o = springs.open.v;
+  const floor = thin ? 60 : 0;
+  let R, cx, cy;
+  if (thin) { R = Math.min(w * .41, mix(h * .3, h * .215, o)); cx = w / 2; cy = mix((h - floor) * .44, 58 + R, o); }
+  else { R = Math.min((h - 180) / 2, w * .235); const listed = Math.min(400, w - 2 * R - 190), left = (w + 52 - (2 * R + 64 + listed)) / 2; cx = mix(w / 2, left + R, o); cy = (h - 80) / 2; }
+  const by = cy + R + (thin ? 42 : 54);
+  const list = thin ? { x: 20, y: by + 42, w: w - 40, h: h - floor - by - 46 } : (() => { const listed = Math.min(400, w - 2 * R - 190), left = (w + 52 - (2 * R + 64 + listed)) / 2; return { x: left + 2 * R + 64, y: cy - R + 4, w: listed, h: 2 * R + 60 }; })();
+  return { w, h, thin, R, cx, cy, by, list };
+}
+const point = (l, a, r = .89) => [l.cx + Math.sin(a) * l.R * r, l.cy - Math.cos(a) * l.R * r];
+const angle = () => total() / 60000 * TAU;
+
+// The tail stays at the place the drop started from until it is as long as it gets, so it never
+// reaches further back. `pulled` is how much of it was still there at that moment.
+const TAIL = .34, trail = way => TAIL * (1 - Math.exp(-way / TAIL)), untrail = tail => -TAIL * Math.log(1 - Math.min(tail / TAIL, .999));
+let pulled = 9;
+// Water that comes off the drop makes it smaller for a moment, and water that goes in makes it bigger.
+let took = -1e9, gave = [];
+const pulse = (dt, up, down) => dt <= 0 ? 0 : (1 - Math.exp(-dt / up)) * Math.exp(-dt / down);
+const plump = now => 1 - .12 * Math.abs(springs.tail.v) / TAIL - .30 * pulse(now - took, 50, 300) + .4 * (1 - Math.exp(-gave.reduce((a, at) => a + pulse(now - at, 40, 240), 0) * .5));
+
+// A drop that leaves the rim: it is pushed out, its neck thins and breaks, and it falls into the row.
+function bezier(a, b, c, t) { return [0, 1].map(i => (1 - t) ** 2 * a[i] + 2 * t * (1 - t) * b[i] + t * t * c[i]); }
+function way(l, f, t) {
+  const a = point(l, f.angle), out = point(l, f.angle, 1.34), end = [l.list.x + 23, l.list.y + 23];
+  // It hangs on the rim for a moment, and then falls faster and faster.
+  const slow = .11 * ease(clamp(t / .42)) + .89 * clamp((t - .26) / .74) ** 2.3;
+  return bezier(a, [mix(out[0], end[0], .25), out[1] - l.R * .12], end, slow);
+}
+function flying(l, now) {
+  const list = [];
+  for (const f of falls) {
+    const t = clamp((now - f.at) / 760), p = way(l, f, t), q = way(l, f, clamp(t - .06)), r = l.R * .036;
+    list.push([...p, ...q, r * mix(.8, 1.2, ease(t)), r * mix(.8, .4, glide(clamp((t - .2) / .4)))]);
+  }
+  if (reset) for (const d of reset.drops) {
+    const t = clamp((now - reset.at - d.wait) / 420); if (t <= 0 || t >= 1) continue;
+    const to = point(l, reset.now), at = k => { const e = k * k * (1.7 - .7 * k); return bezier(d.from, [(d.from[0] + to[0]) / 2, Math.min(d.from[1], to[1]) - 40], to, e); };
+    list.push([...at(t), ...at(clamp(t - .08)), l.R * .034 * mix(.8, 1, clamp(t * 4)), l.R * .013]);
+  }
+  return list;
+}
+
+function rows(fresh) {
+  const best = Math.min(...laps), worst = Math.max(...laps), marked = laps.length > 1 && best !== worst; let at = 0;
+  $('laps').innerHTML = laps.map((ms, i) => { at += ms; const k = marked && ms === best ? 'good' : marked && ms === worst ? 'bad' : ''; return `<li class="${k}"><i>Lap ${i + 1}</i><em>${full(ms)}${k ? `<small>${k === 'good' ? 'fastest' : 'slowest'}</small>` : ''}</em><u>${full(at)}</u></li>`; }).reverse().join('');
+  if (!fresh || still) return;
+  const list = [...$('laps').children]; $('laps').scrollTop = 0;
+  // The others make room while the drop falls.
+  list.forEach((li, i) => { if (i) li.animate([{ transform: 'translateY(-46px)' }, { transform: 'none' }], { duration: 520, delay: 200, fill: 'backwards', easing: 'cubic-bezier(.35,0,.1,1)' }); });
+  const li = list[0], wide = $('laps').clientWidth;
+  // The words come up behind the water as it spreads.
+  [...li.children].forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateX(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 960 + i * 60, fill: 'backwards', easing: 'ease-out' }));
+  li.animate([{ borderColor: 'transparent' }, { borderColor: 'transparent', offset: .8 }, {}], { duration: 1080 });
+  li.animate([{ clipPath: `inset(15px ${wide - 31}px 15px 15px round 19px)`, opacity: 1 }, { clipPath: 'inset(4px 0 4px 0 round 19px)', opacity: 1 }], { pseudoElement: '::before', duration: 420, delay: 750, easing: 'cubic-bezier(.16,.84,.24,1)' });
+  li.animate([{ opacity: 1 }, { opacity: 0 }], { pseudoElement: '::before', duration: 480, delay: 880, easing: 'ease-in-out' });
+}
+
+function press(what) {
+  const now = performance.now();
+  if (reset) return;
+  if (what === 'main') {
+    if (running) { before = total(); running = false; go('tail', 0); } else { pulled = untrail(springs.tail.v); since = now; running = true; }
+    go('glow', running ? 1 : .5); go('push', 0); springs.push.by = running ? 9 : -9;
+    apartTo = 490;
+  } else if (running) {
+    const lap = total() - sum(); if (lap < 10) return;
+    laps.push(lap); falls.push({ at: now, angle: angle() }); springs.push.by = -5; took = now;
+    go('open', 1); rows(true);
+  } else if (before > 0) back();
+  words(); wake();
+}
+function back() {
+  const l = layout(), box = $('win').getBoundingClientRect(), now = performance.now();
+  const seen = [...$('laps').children].filter(li => { const b = li.getBoundingClientRect(), a = $('laps').getBoundingClientRect(); return b.bottom > a.top && b.top < a.bottom; }).slice(0, 14);
+  const from = angle() % TAU, step = Math.min(45, 320 / Math.max(seen.length, 1));
+  const drops = seen.map((li, i) => { const b = li.getBoundingClientRect(), n = seen.length - 1 - i; const wait = 170 + n * step;
+    const o = { delay: n * step, fill: 'both' };
+    for (const c of li.children) c.animate([{ opacity: 1 }, { opacity: 0 }], { ...o, duration: 110 });
+    li.animate([{ borderColor: 'transparent' }, { borderColor: 'transparent' }], { fill: 'both', delay: n * step });
+    li.animate([{ clipPath: 'inset(4px 0 4px 0 round 19px)', opacity: 0 }, { clipPath: 'inset(4px 0 4px 0 round 19px)', opacity: 1, offset: .3 }, { clipPath: `inset(15px ${b.width - 31}px 15px 15px round 19px)`, opacity: 1, offset: .99 }, { clipPath: `inset(15px ${b.width - 31}px 15px 15px round 19px)`, opacity: 0 }], { ...o, pseudoElement: '::before', duration: 180, easing: 'cubic-bezier(.4,0,.3,1)' });
+    return { from: [b.left - box.left + 23, b.top - box.top + 23], wait }; });
+  const last = drops.length ? 170 + (drops.length - 1) * step + 420 : 0;
+  const by = from > Math.PI ? TAU : 0;
+  // Further takes longer, but not by as much.
+  reset = { at: now, from, by, now: from, start: Math.max(0, last - 200), long: 440 + 110 * Math.abs(by - from), time: before, drops };
+  gave = drops.map(d => now + d.wait + 400);
+  if (still) reset.long = reset.start = 1;
+  go('glow', .75); go('p1', 0);
+}
+const PLAIN = [.5, .5, .5, 0], GO = [...rgb(0x30b453), 1], STOP = [...rgb(0xf0453d), 1];
+let dyes = [GO, GO], dye = null;
+// A button's word gives way to the next one.
+function say(b, word) {
+  if (b.dataset.word === word) return;
+  const first = !b.dataset.word; b.dataset.word = word;
+  if (first || still) { b.textContent = word; return; }
+  b.firstChild && b.animate([{ color: 'transparent' }], { duration: 90, easing: 'ease-in', composite: 'replace' }).finished.then(() => { b.textContent = b.dataset.word; b.animate([{ color: 'transparent' }, {}], { duration: 170, easing: 'ease-out' }); });
+}
+function words() {
+  const any = running || before > 0;
+  say($('main'), running ? 'Stop' : any ? 'Resume' : 'Start');
+  if (any) say($('side'), running ? 'Lap' : 'Reset');
+  dyes = [running ? STOP : GO, running ? PLAIN : any ? STOP : GO];
+  $('win').classList.toggle('light', set.theme === 'light');
+  $('live').dataset.on = running ? 1 : 0;
+}
+
+let last = 0, asked = false;
+function wake() { if (!asked) { asked = true; requestAnimationFrame(frame); } }
+function frame(now) {
+  asked = false;
+  const dt = Math.min(.034, (now - last) / 1000 || .016); last = now;
+  let busy = running || falls.length || reset;
+  for (const s of Object.values(springs)) for (let i = 0; i < 4; i++) { const h = dt / 4; s.by += ((s.to - s.v) * s.stiff - s.by * s.damp) * h; s.v += s.by * h; }
+  for (const s of Object.values(springs)) if (Math.abs(s.to - s.v) > .001 || Math.abs(s.by) > .01) busy = true; else s.v = s.to;
+  if (apart !== apartTo) { const d = apartTo - apart, m = (still ? 1e4 : 1000) * dt * (d < 0 ? 1.3 : 1); apart = Math.abs(d) <= m ? apartTo : apart + Math.sign(d) * m; busy = true; }
+  falls = falls.filter(f => now - f.at < 760);
+  let turn = angle(), shown = total();
+  if (running) { springs.tail.v = springs.tail.to = trail(pulled + (now - since) / 60000 * TAU); springs.tail.by = 0; }
+  dye ??= dyes; if (dye !== dyes) { const k = still ? 1 : 1 - Math.exp(-dt / .08); dye = dye.map((d, i) => d.map((v, j) => mix(v, dyes[i][j], k))); if (dye.flat().every((v, i) => Math.abs(v - dyes.flat()[i]) < .004)) dye = dyes; busy = true; }
+  if (now - took < 1500 || gave.some(at => now - at < 1200)) busy = true; else gave = [];
+  if (reset) {
+    const got = ago => clamp((now - ago - reset.at - reset.start) / reset.long), where = ago => mix(reset.from, reset.by, glide(got(ago))), t = got(0);
+    reset.now = turn = where(0); shown = reset.time * (1 - ease(t)) ** 2;
+    // The tail reaches back to where the drop was a moment ago, and the lamp comes after it.
+    const way = turn - where(70);
+    if (Math.abs(way) > springs.tail.v || springs.tail.v < 0) { springs.tail.v = Math.sign(way) * trail(Math.abs(way)); springs.tail.by = 0; }
+    springs.lag.v = where(95) - turn; springs.lag.by = 0;
+    if (t >= 1) { reset = null; before = 0; laps = []; rows(); go('open', 0); go('glow', .5); go('tail', 0); springs.push.by = 5; apartTo = 0; turn = 0; shown = 0; words(); }
+    busy = true;
+  }
+  draw(turn, shown, now);
+  if (busy) wake();
+}
+function draw(turn, shown, now) {
+  const l = layout(), d = Math.min(devicePixelRatio || 1, 2), el = $('glass');
+  if (el.width !== Math.round(l.w * d) || el.height !== Math.round(l.h * d)) { el.width = Math.round(l.w * d); el.height = Math.round(l.h * d); }
+  const R = l.R + springs.push.v * 4;
+  // The second button drops out of the first and opens, as in Edit.
+  const out = both(clamp(apart / 300)), wide = both(clamp((apart - 170) / 320)), H = 24, one = mix(74, 62, out), gap = 12;
+  const mid = l.cx - out * (62 + gap / 2), w2 = mix(16, 62, wide), h2 = mix(16, H, wide);
+  const x2 = mix(l.cx, mid + 62 + gap + w2, out);
+  const A = [mid, l.by, one + springs.p0.v * 2, H + springs.p0.v], B = apart > 0 ? [x2, l.by, w2 + springs.p1.v * 2, h2 + springs.p1.v] : [0, 0, 0, 0];
+  const space = (x2 - w2) - (mid + one), k = apart > 0 && apart < 490 ? 22 * clamp((gap * .95 - space) / 6) : 0;
+  paint?.({ scale: d, light: set.theme === 'light', dial: [l.cx, l.cy, R, turn + springs.lag.v], run: [turn % TAU, springs.tail.v, springs.glow.v, .036 * plump(now)], fly: flying(l, now), btn: [A, B], tint: [dye[0], dye[0].map((v, i) => mix(v, dye[1][i], wide))].map(c => [...c.slice(0, 3), c[3] * (set.theme === 'light' ? .34 : .44)]), btnk: [k, Math.max(0, springs.p0.v), Math.max(0, springs.p1.v)], deep: rgb(0x6750a4), pale: rgb(0xd0bcff), ground: set.theme === 'light' ? rgb(0xf6f6f7) : rgb(0x1c1e24) });
+  const t = $('time'), text = main(shown); if ($('big').textContent !== text) $('big').textContent = text; $('hund').textContent = hund(shown);
+  t.style.fontSize = l.R * (text.length > 5 ? .265 : .355) + 'px'; t.style.width = l.R * 2 + 'px';
+  t.style.transform = `translate(${l.cx - l.R}px,${l.cy - l.R * (laps.length ? .19 : .17)}px)`;
+  const lap = $('now'); lap.style.fontSize = Math.max(14, l.R * .078) + 'px'; lap.textContent = laps.length ? `Lap ${laps.length + 1}\u2002${full(Math.max(0, shown - sum()))}` : ''; lap.style.opacity = reset ? 0 : 1;
+  const put = (b, g, o) => { b.style.transform = `translate(${g[0] - g[2]}px,${g[1] - 24}px)`; b.style.width = g[2] * 2 + 'px'; b.style.opacity = o; };
+  put($('main'), A, 1); put($('side'), B, clamp((wide - .55) / .4)); $('side').hidden = apart <= 0;
+  const L = $('laps').style; L.left = l.list.x + 'px'; L.top = l.list.y + 'px'; L.width = l.list.w + 'px'; L.height = l.list.h + 'px';
+  if (running) { $('livetime').textContent = main(shown); }
+  for (const o of document.querySelectorAll('.orbit')) { const a = turn, away = set.section !== 'Stopwatch'; o.setAttribute('cx', 12 + Math.sin(a) * 9); o.setAttribute('cy', 13 - Math.cos(a) * 9); o.style.display = o.closest('.rail') && !(away && running) ? 'none' : ''; }
+}
+
+const ICONS = { Timezones: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.4 2"/>', Alarm: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.6 1.6M3.5 6.5 7 3.6M20.500 6.500 17 3.600"/>', Stopwatch: '<circle cx="12" cy="13" r="7.500"/><path d="M12 9.200V13M9.500 2.500h5"/>', Timer: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>', Pomodoro: '<circle cx="12" cy="14" r="7"/><path d="M12 7c0-2 1-3.500 3-4M12 7C10.500 5.500 9 5 7.500 5"/>' };
+const orbit = '<circle class="orbit" r="2.8"/>';
+$('rail').innerHTML = Object.entries(ICONS).map(([n, p]) => `<button data-n="${n}" aria-label="${n}" title="${n}"><svg viewBox="0 0 24 24">${p}${n === 'Stopwatch' ? orbit : ''}</svg></button>`).join('');
+$('liveicon').innerHTML = '<circle cx="12" cy="13" r="9" opacity=".28"/>' + orbit;
+function section(n) { set.section = n; for (const b of $('rail').children) b.setAttribute('aria-current', b.dataset.n === n); $('other').hidden = n === 'Stopwatch'; $('othername').textContent = n; wake(); }
+$('rail').onclick = e => { const b = e.target.closest('button'); if (b) section(b.dataset.n); };
+
+const PICKS = { theme: [['dark', 'Dark'], ['light', 'Light']], size: [['wide', 'Wide'], ['narrow', 'Narrow']] };
+function picks() { $('pick').innerHTML = Object.entries(PICKS).map(([k, v]) => `<div role="group" aria-label="${k}">${v.map(([a, b]) => `<button id="${k}-${a}" data-k="${k}" data-v="${a}" aria-pressed="${set[k] === a}">${b}</button>`).join('')}</div>`).join(''); }
+function shape() { $('win').classList.toggle('narrow', set.size === 'narrow' || $('win').parentNode.clientWidth < 640); words(); wake(); }
+$('pick').onclick = e => { const b = e.target.closest('button'); if (!b) return; set[b.dataset.k] = b.dataset.v; picks(); $(b.id).focus(); shape(); };
+$('main').onclick = () => press('main'); $('side').onclick = () => press('side');
+[['main', 'p0'], ['side', 'p1']].forEach(([id, k]) => { const b = $(id); b.onpointerenter = () => go(k, 1); b.onpointerdown = () => go(k, -.8); b.onpointerup = () => go(k, 1); b.onpointerleave = () => go(k, 0); });
+addEventListener('keydown', e => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || set.section !== 'Stopwatch') return;
+  const k = e.key.toLowerCase();
+  if (k === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); press('main'); }
+  else if (k === 'l' && running) press('side');
+  else if (k === 'r' && !running && before > 0) press('side');
+});
+picks(); section('Stopwatch'); rows(); shape();
+const sizes = new ResizeObserver(shape); sizes.observe($('win').parentNode);
+document.fonts?.ready.then(wake);
+}
+</script>
+</body>
+</html>

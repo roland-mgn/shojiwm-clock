@@ -8,6 +8,7 @@ use crate::cities::City;
 use crate::material::{Flow, Hue, Materials};
 use crate::metrics::{INSET, NARROW, TABS, TEXT, TOOLBAR};
 use crate::shoji::{Frost, News, Shoji};
+use crate::stopwatch::{self, Stopwatch};
 use crate::theme::{Palette, Scheme};
 use crate::world::Camera;
 use crate::{bar, cards, rail, store, time, world};
@@ -104,6 +105,10 @@ pub struct Ui {
     pub camera: Camera,
     /// A city that was looked up while the world view is open.
     pub visiting: Signal<Option<&'static City>>,
+
+    pub stopwatch: Stopwatch,
+    /// What has the focus got it from the Tab key.
+    pub tabbed: Signal<bool>,
 }
 
 impl Ui {
@@ -150,6 +155,8 @@ impl Ui {
             there: animated(0.0),
             camera: Camera::new(look_at),
             visiting: signal(None),
+            stopwatch: Stopwatch::new(),
+            tabbed: signal(false),
         }
     }
 
@@ -395,6 +402,7 @@ pub fn corner(ui: Ui) -> f32 {
 
 fn main_section(ui: Ui) -> Div {
     let timezones = move || ui.section.get() == Section::Timezones;
+    let stopwatch = move || ui.section.get() == Section::Stopwatch;
     div()
         .absolute()
         .inset(0.0)
@@ -402,7 +410,11 @@ fn main_section(ui: Ui) -> Div {
         .dyn_style(move |s| s.rounded(corner(ui)).bg(ui.pal.get().ground))
         .child(show(timezones, move || cards::cards(ui)))
         .child(show(timezones, move || world::panel(ui)))
-        .child(show(move || !timezones(), move || not_yet(ui)))
+        .child(show(stopwatch, move || stopwatch::panel(ui)))
+        .child(show(
+            move || !timezones() && !stopwatch(),
+            move || not_yet(ui),
+        ))
         // Over the cards and over the map, the window moves by its top edge.
         .child(
             div()
@@ -439,7 +451,7 @@ fn not_yet(ui: Ui) -> Div {
                 .font_axis(b"wdth", 112.0),
         )
         .child(
-            text("Not built yet. Timezones and the world view work.")
+            text("Not built yet. Timezones and the stopwatch work.")
                 .text_size(TEXT)
                 .text_align(TextAlign::Center)
                 .dyn_style(move |s| s.text_color(ui.pal.get().muted)),
@@ -450,6 +462,7 @@ pub fn root() -> Div {
     let ui = Ui::new();
     tick(ui);
     watch_materials(ui);
+    stopwatch::follow_it(ui);
     ask(ui);
     // Undo is there for as long as it takes to notice a mistake.
     effect(move || {
@@ -481,6 +494,12 @@ pub fn root() -> Div {
         .on_resized(move |w, h| ui.size.set((w, h)))
         .dyn_style(move |s| s.text_color(ui.pal.get().ink))
         .on_key_down(move |e| {
+            if e.key == Key::Named(NamedKey::Tab) {
+                ui.tabbed.set(true);
+            }
+            if ui.section.get_untracked() == Section::Stopwatch && stopwatch::key(ui, e) {
+                e.prevent_default();
+            }
             if e.key != Key::Named(NamedKey::Escape) {
                 return;
             }
