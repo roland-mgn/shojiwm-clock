@@ -5,6 +5,7 @@
 //! The steps after the size and the scale are done before the picture is taken: `click:x,y`,
 //! `move:x,y`, `drag:x,y,x,y`, `hold:x,y,x,y` (a drag that isn't let go), `scroll:x,y,by`,
 //! `type:text`, `key:Escape`, `size:w,h` (the window is resized) and `wait:milliseconds`.
+//! `SHOJIWM_CLOCK_SHOW=controls` has it draw the window of `--controls` instead.
 
 use anti_webui::app::headless::write_png;
 use anti_webui::core::Ui;
@@ -42,7 +43,8 @@ fn draw(
 ) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     let gpu = Gpu::headless()?;
     let mut renderer = Renderer::new(&gpu.device, TextureFormat::Rgba8Unorm);
-    let mut ui = Ui::new(shojiwm_clock::root);
+    let controls = std::env::var("SHOJIWM_CLOCK_SHOW").is_ok_and(|s| s == "controls");
+    let mut ui = Ui::new(if controls { shojiwm_clock::controls } else { shojiwm_clock::root });
     ui.handle_event(WindowEvent::Resized {
         size: SizeI::new(w as i32, h as i32),
         scale: Scale::from_f64(scale),
@@ -136,6 +138,7 @@ fn step(ui: &mut Ui, scale: f32, name: &str, with: &str) {
                 "Enter" => key(Key::Named(NamedKey::Enter), None),
                 "Tab" => key(Key::Named(NamedKey::Tab), None),
                 "Down" => key(Key::Named(NamedKey::ArrowDown), None),
+                "Right" => key(Key::Named(NamedKey::ArrowRight), None),
                 "Space" => key(Key::Named(NamedKey::Space), Some(String::from(" "))),
                 _ => with
                     .chars()
