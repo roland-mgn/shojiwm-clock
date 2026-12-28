@@ -121,7 +121,7 @@ impl Flow {
     pub fn home(self) -> Spring {
         Spring::from_ratio(mix(460.0, 150.0, self.0), mix(1.0, 0.56, self.0))
     }
-    /// Under the pointer.
+    /// How a card is lifted when it is held.
     pub fn held(self) -> Spring {
         Spring::from_ratio(mix(1500.0, 700.0, self.0), 0.88)
     }

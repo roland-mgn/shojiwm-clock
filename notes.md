@@ -8,7 +8,7 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 |---|---|
 | Look | Where ShojiWM has liquid glass, it draws all glass of the clock, in the colours of what is behind it (L44), and the window is deep frosted without a black ground (L45). Without it all is as follows. L37 has round numerals, one kind of corner and quicker motion. L36 has Apple's colours and frosted glass behind all of the window, under L31 and L30 on L27 and L26: a window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a bar of water glass with their names at the top, or with icons at the bottom of a narrow window, and the selected one has a dark pill that turns into a clear drop (L42). The buttons and the search are water glass, those of the timer flat (L43), and the toggles are held by a drop (L38). What scrolls out melts into the window (L39). Materials of L22, with the corners, edges and little flow of L23. The stopwatch is L32: a big dial of water glass with a violet lamp behind it, and glass buttons in green and red. The timer is L33 with the flat rings of L36, and its colours pour out of a dot (L41). The alarms are L34: the day as a ring of sky with a drop of water glass on it for each, whose list has lines in place of cards (L40), and what rings opens the island of the clock in the bar (F23), or else is a notification (F20). The slider of L38 is used in the window of F32. |
 | Layout | S19, built: the names of the sections in the middle of the top, with the search as a button beside them. Below 640 they are a bar of icons at the bottom (S6) and the cards are wide and low (S7). The stopwatch is S13: the dial alone in the middle, and with laps beside its list, which scrolls under the glass in narrow windows. There are four sections (S16). The timer is S14: a grid of cards like that of the cities, with the one to set a time in first. In large windows the cards are bigger (S17). The alarms are S15: the ring in the middle or a list, and in narrow windows a small ring with the list under it, with the button for the list beside the window buttons (S18) and a last row for a new alarm (S20). |
-| Features | F1 (Timezones, with the search of F13 and the sky of F15), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built, and so are F2 (Alarm), F3 (Stopwatch) and F4 (Timer, with the colours of F17), the last two with the buttons of F16. A small helper rings alarms and timers with the window closed (F18), with the sounds of F19. F5 was never built and is dropped. There are commands (F21), only one window (F22), and presets for the timer (F24). Timers are picked in Edit like cities (F26) and dragged into another order at any time (F27). The search takes in the sections (F29), a row adds an alarm (F30), and alarms are picked by circles in Edit (F31). The slider of F25 is in the window that sets up ShojiWM's glass (F32). |
+| Features | F1 (Timezones, with the search of F13 and the sky of F15), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built, and so are F2 (Alarm), F3 (Stopwatch) and F4 (Timer, with the colours of F17), the last two with the buttons of F16. A small helper rings alarms and timers with the window closed (F18), with the sounds of F19. F5 was never built and is dropped. There are commands (F21), only one window (F22), and presets for the timer (F24). Timers are picked in Edit like cities (F26) and dragged into another order at any time (F27). The search takes in the sections (F29), a row adds an alarm (F30), and alarms are picked by circles in Edit (F31). The slider of F25 is in the window that sets up ShojiWM's glass (F32). A dragged card is right under the pointer (F33). |
 
 ## How to go back
 
@@ -1540,6 +1540,8 @@ Built in pull request 25, asked for as "remove this bar completely". The field f
 | F29 | Search that takes in the sections | Current, built (pull request 25) |
 | F30 | A row that adds an alarm | Current, built (pull request 25) |
 | F31 | Circles in place of the toggles in Edit | Current, built (pull request 25) |
+| F32 | A window that sets up the glass | Current, built (pull request 25) |
+| F33 | A dragged card is right under the pointer | Current, built (pull request 25) |
 
 ### F1: Timezones
 
@@ -1896,7 +1898,7 @@ Built in pull request 24, asked for as "make the edit button work like any other
 
 ### F27: timers can be dragged into another order
 
-Built in pull request 24, asked for as "make them grabbable and rearrangable". A card is dragged by any part that does nothing else, also without Edit. It moves as that of a city: 1.025 times as big, with a shadow 14 down, blurred by 34, at 30%. The card where a time is set stays first. The order is that in `timers.json`. The window can no longer be moved by a card.
+Built in pull request 24, asked for as "make them grabbable and rearrangable". A card is dragged by any part that does nothing else, also without Edit. It moves as that of a city (how it follows the pointer is replaced by F33): 1.025 times as big, with a shadow 14 down, blurred by 34, at 30%. The card where a time is set stays first. The order is that in `timers.json`. The window can no longer be moved by a card.
 
 ### F28: a cross that cancels a new alarm, and words where there are none
 
@@ -1943,6 +1945,16 @@ Built in pull request 25 (`src/glass.rs`), as `shojiwm-clock --glass`. It is 760
 - **Save** writes `~/.config/shojiwm/glass.json`, only with what is different from the built-in looks. **Reset this look** brings those back, and Save keeps that too. Closed without Save, all is as before within 4 s.
 - What the file says about single apps (`apps`) and about the look that others get in place of Regular (`default`) is left as it is. A file with a mistake is not written over.
 - The blur has ten steps: 1.8, 3, 3.8, 6.5, 7.7, 13.3, 15.5, 26.6, 31 and 53.
+
+### F33: a dragged card is right under the pointer
+
+Asked for as "when i try to move the clocks or the timers around its extremely laggy". For the cards of the cities (F7) and of the timers (F27).
+
+- **Before:** the place of a held card was a spring after the pointer, of stiffness 1500 to 700 for a flow of 0 to 100 (1332 at a flow of 21) and damping ratio 0.88. It trailed a steady pointer by 2 x 0.88 / the root of the stiffness, 48 ms at a flow of 21.
+- **Now:** it is where the pointer is, in the next frame.
+- **As before:** it grows by 1.025 and gets its shadow on that spring, the others make room, and it goes home on a spring when it is let go.
+- **What is left:** 49 ms from the start of a frame of the clock to the screen, on the real desktop at 60 Hz, with ShojiWM's glass and without. 17 ms of it should be ShojiWM drawing a frame ahead (`COMPOSITOR.rendering.framePacing`, "throughput").
+- **Frames weren't lost:** 60 a second when dragged on the real desktop (3840 x 2160 at 60 Hz) before the change, with frames of the clock of 1.9 and 2.7 ms for a timer and 6.9 and 9.0 ms for a city (median and 95%). In a test session with a pointer that moves 1000 times a second it is 60 before and after. While all cores were busy with something else, cities fell to 31.
 
 ## Speed
 
@@ -2002,6 +2014,7 @@ What pull request 19 changed. It looks as before, but for the seconds drop of th
 Newest first.
 
 ### 28 December 2026
+- Pull request 25, after the first try on the real desktop: a dragged card is right under the pointer (F33).
 - Pull request 25, second part: ShojiWM draws the glass (L44) and the window is deep frosted (L45), and `--glass` sets both up (F32). `--controls` is gone.
 - Pull request 25, the second beta (`0.2.0-beta.2`), from five more notes on the canvas: L42 and S19 put the names of the sections at the top with a clear drop, F29 has the search take them in, S20 and F30 have a row in place of the field for alarms, F31 has circles in Edit, and L43 makes the buttons of the timer flat. The toggle of L38 is in use.
 - Pull request 24, too: running timers draw about as fast as in the first beta again, with the same look. What changed and what it takes is under Speed.
@@ -2051,7 +2064,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (after L45, S20, F32).
+1. Give it the next free ID (after L45, S20, F33).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.

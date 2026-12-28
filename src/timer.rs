@@ -721,7 +721,8 @@ fn card(ui: Ui, first: Timer, places: Memo<Places>) -> Div {
             GrabPhase::Move => {
                 let (x, y) = from.get();
                 let to = (x + e.total.x, y + e.total.y);
-                at.spring_to(to, Flow::of(ui.mats.get_untracked().flat.flow).held());
+                // Right under the pointer: a spring here trails behind it.
+                at.set(to);
                 let n = untrack(|| places.get()).place(to, all.list.with_untracked(Vec::len));
                 if let Some(now) = untrack(|| index.get()).filter(|now| *now != n) {
                     all.list.update(|l| {

@@ -652,8 +652,8 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>, melt: Memo<Melt>) -> Div {
                 GrabPhase::Move => {
                     let (x, y) = from.get();
                     let to = (x + e.total.x, y + e.total.y);
-                    let flow = Flow::of(ui.mats.get_untracked().flat.flow);
-                    place.spring_to(to, flow.held());
+                    // Right under the pointer: a spring here trails behind it.
+                    place.set(to);
                     let n = ui.cities.get_untracked().len();
                     let to = untrack(|| grid.get()).now().place(to, n);
                     if let Some(now) = untrack(|| index.get()).filter(|now| *now != to) {
