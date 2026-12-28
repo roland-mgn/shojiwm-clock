@@ -1,24 +1,24 @@
 //! The alarms: the day as a ring of sky with noon at the top, where each alarm is a drop of water glass
 //! at its hour, and the same as a list. On the way from one to the other each row closes around its
-//! switch, which is the drop that goes to its place on the ring. What an alarm is and when it rings is
+//! toggle, which is the drop that goes to its place on the ring. What an alarm is and when it rings is
 //! in `alarms.rs`, what is set of one in `alarm_set.rs`, and the controls at the top in `alarm_bar.rs`.
 
 use crate::alarm_set as set;
 use crate::alarms::{self, Alarm, clock};
-use crate::cards::{fit, undoing};
-use crate::controls::press;
-use crate::edges::edges;
-use crate::material::mix;
-use crate::metrics::{INSET, RAIL, TOOLBAR};
-use crate::rail::move_window;
+use crate::cards::{empty, fit, undoing};
+use crate::controls::{icon, press};
+use crate::edges::{Melt, melting};
+use crate::material::{mix, step};
+use crate::metrics::{INSET, TOOLBAR};
+use crate::tabs::move_window;
 use crate::sky;
 use crate::sound::Playing;
 use crate::stopwatch::{boxed, on_grid};
-use crate::theme::colour;
-use crate::ui::{FONT, NUMERALS, Section, Ui, corner};
+use crate::ui::{FACES, FONT, NUMERALS, Section, Ui, corner};
 use crate::{time, timers};
 use anti_webui::core::animation::request_frame;
 use anti_webui::prelude::*;
+use anti_webui_symbols_outlined as icons;
 use std::f32::consts::TAU;
 use std::time::Duration;
 
@@ -29,14 +29,16 @@ const DAY: f32 = alarms::DAY as f32;
 /// A row of the list, one that is open, and what is between them.
 pub const ROW: f32 = 68.0;
 const OPEN: f32 = 254.0;
-const APART: f32 = 8.0;
+const APART: f32 = 0.0;
 /// Over the first row of a day, with its name.
 const HEAD: f32 = 48.0;
-/// The middle of the switch of a row from its right edge, how far the drop goes to each side of it, and
-/// how big that is on and off.
-const SWITCH: f32 = 50.0;
-const SLIDES: f32 = 13.0;
-const KNOB: (f32, f32) = (19.0, 13.0);
+/// The middle of the toggle of a row from its right edge, how far its drop goes to each side of it, and
+/// how big one is that comes from the ring to be it.
+const SWITCH: f32 = 51.5;
+const SLIDES: f32 = 11.0;
+const KNOB: f32 = 15.0;
+/// How far from the left the plus of the row for a new alarm is.
+const PLUS: f32 = 34.0;
 /// From one name around the ring to the next, and the least for a name in two lines.
 const NAMES: f32 = 38.0;
 const NAME_WIDE: f32 = 140.0;
@@ -107,16 +109,16 @@ struct Place {
 }
 
 impl Place {
-    /// Beside the rail.
+    /// In a window with the sections at the top.
     fn wide((w, h): (f32, f32)) -> Self {
-        let (high, side) = ((h - TOOLBAR - 4.0) * 0.5, (w - RAIL) * 0.5);
+        let (high, side) = ((h - TOOLBAR - 4.0) * 0.5, w * 0.5);
         let named = (high - 78.0).min(side - 160.0).min(400.0);
         let names = named >= 170.0;
         let out = if names { named } else { (high - 18.0).min(side - 22.0).max(60.0) };
         let half = (out * 0.1224).min(46.0);
         let big = (half * 0.5833).min(24.0);
-        let wide = (w - 2.0 * INSET - RAIL - 32.0).clamp(1.0, 720.0);
-        let x = (w + RAIL) * 0.5;
+        let wide = (w - 2.0 * INSET - 32.0).clamp(1.0, 720.0);
+        let x = w * 0.5;
         Self {
             x,
             y: TOOLBAR + 4.0 + high,
@@ -254,6 +256,13 @@ struct Body {
     gone: bool,
 }
 
+impl Body {
+    /// How much of a card its row has: open, picked or under the pointer.
+    fn card(&self) -> f32 {
+        self.hot.at.max(self.picked.at).clamp(0.0, 1.0)
+    }
+}
+
 /// What `Stage::arrange` goes by.
 struct Shown<'a> {
     list: &'a [Alarm],
@@ -278,6 +287,8 @@ pub struct Stage {
     /// The days in the list and where each starts, and how high all of it is.
     heads: Vec<(&'static str, f32)>,
     tall: f32,
+    /// Where the last alarm in it ends.
+    end: f32,
     /// The names on the left and on the right have only room for one line.
     lines: [bool; 2],
     last: i64,
@@ -294,6 +305,13 @@ fn by_time(list: &[Alarm]) -> Vec<&Alarm> {
 impl Stage {
     fn body(&self, id: u64) -> Option<&Body> {
         self.bodies.iter().find(|b| b.id == id)
+    }
+
+    /// How much of the line under a row there is: none next to a row that has a card.
+    fn line(&self, b: &Body) -> f32 {
+        let end = b.top.to + b.high.to;
+        let next = self.bodies.iter().find(|n| !n.gone && (n.top.to - end).abs() < 0.5);
+        (1.0 - b.card().max(next.map_or(0.0, Body::card))).max(0.0)
     }
 
     /// Says where everything goes.
@@ -451,7 +469,7 @@ impl Stage {
         }
     }
 
-    /// What rings next comes first, under the day it rings. Each drop is the switch of its row.
+    /// What rings next comes first, under the day it rings. Each drop becomes the toggle of its row.
     fn rows(&mut self, s: &Shown, listed: bool) {
         let p = s.place;
         let mut all: Vec<&Alarm> = s.list.iter().collect();
@@ -477,12 +495,14 @@ impl Stage {
                 if s.rows && !s.low {
                     b.x.to = p.left + p.wide - SWITCH + if a.on { SLIDES } else { -SLIDES };
                     b.y.to = y + ROW * 0.5;
-                    b.r.to = if a.on { KNOB.0 } else { KNOB.1 };
+                    b.r.to = KNOB;
                 }
             }
             y += high + APART;
         }
-        self.tall = y;
+        // Under the last one is the row for a new one.
+        self.end = y;
+        self.tall = y + ROW;
     }
 
     /// Puts everything where it goes, without moving there.
@@ -609,18 +629,29 @@ impl Alarms {
         self.list.with(|l| l.len() >= MOST)
     }
 
-    /// Adds one that was typed. Its drop comes out of the bar, whose middle is at `from`.
-    pub fn add(&self, ui: Ui, name: String, time: i16, from: (f32, f32)) {
+    /// Adds one at the next full hour and opens it. Its drop comes out of the plus at `from`.
+    fn add(&self, ui: Ui, from: (f32, f32)) {
         let id = self.new_id();
+        let zoned = now_zoned();
         self.close();
-        self.list.update(|l| l.push(Alarm::new(id, name, time, now())));
+        self.list.update(|l| l.push(Alarm::new(id, String::new(), next_hour(zoned.hour()), now())));
         self.keep();
+        self.show(id, true);
         self.stage.update_untracked(|s| {
             if let Some(b) = s.bodies.iter_mut().find(|b| b.id == id) {
                 (b.x.at, b.y.at, b.r.at, b.fresh) = (from.0, from.1, 14.0, true);
             }
         });
         wake(ui);
+        // Its row is somewhere further up, by when it rings. Where that is comes with the next frame.
+        let all = *self;
+        set_timeout(Duration::from_millis(16), move || all.scroll_to(id));
+    }
+
+    /// Scrolls the list to the row of an alarm, with the name of its day over it.
+    fn scroll_to(&self, id: u64) {
+        let first = untrack(|| self.stage.with(|s| s.body(id).map_or(0.0, |b| b.top.to) - s.place.first - HEAD));
+        self.scroller.scroll_to(0.0, first.max(0.0));
     }
 
     pub fn show(&self, id: u64, naming: bool) {
@@ -728,6 +759,15 @@ impl Alarms {
     }
 }
 
+fn now_zoned() -> jiff::Zoned {
+    time::now().to_zoned(time::here())
+}
+
+/// The next full hour, in minutes of the day.
+fn next_hour(hour: i8) -> i16 {
+    (i16::from(hour) + 1) % 24 * 60
+}
+
 /// Which of the two was looked at last.
 const VIEW: &str = "alarm-view";
 
@@ -817,7 +857,8 @@ const ROWS: usize = 32;
 struct Params {
     /// The middle of the ring, its radius and half as wide as it is.
     ring: [f32; 4],
-    /// How far it has become a list, where that is cut off, and how many drops and rows there are.
+    /// How far it has become a list, where that is cut off in a narrow window, and how many drops and
+    /// rows there are.
     view: [f32; 4],
     /// How the sun goes, see `sky::day`, and the theme.
     sun: [f32; 4],
@@ -829,37 +870,93 @@ struct Params {
     ground: [f32; 3],
     card: [f32; 3],
     raised: [f32; 3],
-    groove: [f32; 3],
     accent: [f32; 3],
-    on_accent: [f32; 3],
     deep: [f32; 3],
     pale: [f32; 3],
     /// The middle of each drop, how big it is and what is in it.
     drops: [[f32; 4]; PIECES],
-    /// How far each reaches for the others, how far it lies on the system colour, and whether it is
-    /// picked.
+    /// How far each reaches for the others, and whether it is picked.
     inks: [[f32; 4]; PIECES],
     /// The middle and half the size of each row, and how far it is on, lit up, open, and picked.
     rows: [[f32; 4]; ROWS],
     states: [[f32; 4]; ROWS],
     keys: [[f32; 4]; sky::TABLE],
+    /// As in `melt.wgsl`.
+    ends: [f32; 4],
+    much: [f32; 2],
 }
 
 /// The shadows of the drops, and how far one that is dragged or grows sticks out of the ring.
 const AROUND: f32 = 60.0;
 
-static RING: Shader<Params> = Shader::new("alarm", include_str!("shaders/alarm.wgsl"));
+static RING: Shader<Params> =
+    Shader::new("alarm", concat!(include_str!("shaders/melt.wgsl"), include_str!("shaders/alarm.wgsl")));
+
+#[derive(ShaderParams, Clone, Copy, PartialEq)]
+struct Cores {
+    origin: [f32; 2],
+    count: f32,
+    accent: [f32; 3],
+    drops: [[f32; 4]; PIECES],
+    inks: [[f32; 4]; PIECES],
+}
+
+/// What is in the drops, where ShojiWM draws their glass.
+static CORES: Shader<Cores> = Shader::new("alarm cores", include_str!("shaders/cores.wgsl"));
 
 pub fn preload() {
+    CORES.preload();
     RING.preload();
-    FADE.preload();
 }
 
 fn rgb3(c: Color) -> [f32; 3] {
     [c.r, c.g, c.b]
 }
 
-fn paint(ui: Ui, sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>, from: (f32, f32)) -> ShaderPaint {
+/// The drops of the ring as glass that ShojiWM draws, and what is in them. `from` is where their box
+/// starts in the window.
+fn cores(ui: Ui, from: Memo<[f32; 4]>, drawn: Memo<Params>) -> Div {
+    let glass = move || {
+        if !glass_available() {
+            return Vec::new();
+        }
+        let ([left, top, ..], p, dark) = (from.get(), drawn.get(), ui.pal.get().dark);
+        // Next to each other in the list as they are on the ring, so that they can join.
+        let mut all: Vec<[f32; 4]> = p.drops.into_iter().filter(|d| d[2] >= 1.0).collect();
+        let [x, y, ..] = p.ring;
+        all.sort_by(|a, b| (a[0] - x).atan2(y - a[1]).total_cmp(&(b[0] - x).atan2(y - b[1])));
+        let near = |a: &[f32; 4], b: &[f32; 4]| (a[0] - b[0]).hypot(a[1] - b[1]) < a[2] + b[2] + 8.0;
+        all.chunks(8)
+            .map(|group| {
+                let pieces: Vec<GlassPiece> = (group.iter().enumerate())
+                    .map(|(n, d)| GlassPiece {
+                        rect: [d[0] - d[2] - left, d[1] - d[2] - top, 2.0 * d[2], 2.0 * d[2]],
+                        radius: d[2],
+                        ink: dark,
+                        reach: if n > 0 && near(&group[n - 1], d) { 5.0 } else { 0.0 },
+                        ..GlassPiece::default()
+                    })
+                    .collect();
+                Glass::new("clear", pieces)
+            })
+            .collect()
+    };
+    div().absolute().plane(FACES).pointer_events_none().dyn_style(move |s| boxed(s, from.get())).glass(glass).fill(move || {
+        if !glass_available() {
+            return None;
+        }
+        let ([x, y, ..], p) = (from.get(), drawn.get());
+        let count = p.drops.iter().take_while(|d| d[2] > 0.0).count() as f32;
+        Some(CORES.params(Cores { origin: [x, y], count, accent: p.accent, drops: p.drops, inks: p.inks }))
+    })
+}
+
+fn paint(
+    ui: Ui,
+    sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>,
+    from: (f32, f32),
+    melt: Memo<Melt>,
+) -> Params {
     let all = ui.alarms;
     let (m, p) = (ui.mats.get().water, ui.pal.get());
     let (low, rows_on) = (ui.narrow.get(), all.rows.get());
@@ -882,27 +979,18 @@ fn paint(ui: Ui, sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>, from: (f32, f32)
     };
     let (place, view) = all.stage.with(|s| {
         let pl = s.place;
-        let settled = s.bodies.iter().filter(|b| !b.fresh).map(|b| b.row.at).fold(1.0, f32::min);
-        let settled = (settled * 4.0 - 3.0).clamp(0.0, 1.0);
         for b in &s.bodies {
             let chosen = !rows_on && (open == Some(b.id) || held == Some(b.id));
             let core = |r: f32| r * if chosen { 0.56 } else { 0.42 } * b.lit.at.clamp(0.0, 1.0);
             let near = b.near.at.clamp(0.0, 1.0);
             let state = |q: f32| [b.lit.at.clamp(0.0, 1.0), b.hot.at.clamp(0.0, 1.0), q, b.picked.at];
             let r = b.r.at.max(0.0);
-            // In a narrow window the ring and the list are both there, so the switch has a drop of its
-            // own.
+            // In a narrow window the ring and the list are both there.
             if low {
-                drop([b.x.at, b.y.at, r, core(r) * near], [3.0, 0.0, b.picked.at, 0.0]);
+                drop([b.x.at, b.y.at, r, core(r) * near], [3.0, b.picked.at, 0.0, 0.0]);
                 let y = b.top.at - scrolled;
                 if b.gone || y + b.high.at < pl.from - 10.0 || y > h {
                     continue;
-                }
-                let away = ((pl.from + 26.0 - y - ROW * 0.5) / 16.0).clamp(0.0, 1.0);
-                let k = mix(KNOB.1, KNOB.0, b.lit.at) * (1.0 - away);
-                if k > 1.0 {
-                    let x = pl.left + pl.wide - SWITCH + mix(-SLIDES, SLIDES, b.lit.at);
-                    drop([x, y + ROW * 0.5, k, k * 0.42 * b.lit.at], [0.0, 1.0, 0.0, 0.0]);
                 }
                 let half = b.high.at * 0.5;
                 row([pl.left + pl.wide * 0.5, y + half, pl.wide * 0.5, half], state(1.0));
@@ -920,11 +1008,10 @@ fn paint(ui: Ui, sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>, from: (f32, f32)
                 let middle = mix(own, there, (q * 10.0 - 9.0).clamp(0.0, 1.0));
                 row([(left + end) * 0.5, middle, (end - left) * 0.5, half], state(q));
             }
+            // It turns into the drop of its toggle there.
+            let r = r * (1.0 - toggled(b.row.at));
             if r >= 1.0 {
-                drop(
-                    [b.x.at, y, r, core(r) * near.max(settled)],
-                    [6.0 * (1.0 - q), settled, b.picked.at * (1.0 - q), 0.0],
-                );
+                drop([b.x.at, y, r, core(r) * near], [6.0 * (1.0 - q), b.picked.at * (1.0 - q), 0.0, 0.0]);
             }
         }
         (pl, s.view.at.clamp(0.0, 1.0))
@@ -933,11 +1020,14 @@ fn paint(ui: Ui, sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>, from: (f32, f32)
         let (x, y) = place.on(f32::from(t), 0.0);
         drop([x, y, place.half * 0.25, 0.0], [0.0; 4]);
     }
+    let shown = if glass_available() { 0 } else { count };
     let dark = p.dark;
     let (day, keys) = sun.get();
-    RING.params(Params {
+    // The ring doesn't go under the edges, only what it turns into.
+    let (melt, listed) = (melt.get(), if low { 1.0 } else { view });
+    Params {
         ring: [place.x, place.y, place.r, place.half],
-        view: [view, if low { place.from + 4.0 } else { -100.0 }, count as f32, lines as f32],
+        view: [view, if low { place.from } else { -100.0 }, shown as f32, lines as f32],
         sun: [day[0], day[1], day[2], dark],
         lens: [m.bend(), m.rim(), m.split(), m.softness_px()],
         look: [m.highlight / 100.0, m.frost / 100.0, m.hint(), m.border / 100.0],
@@ -945,9 +1035,7 @@ fn paint(ui: Ui, sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>, from: (f32, f32)
         ground: rgb3(p.ground),
         card: rgb3(p.card),
         raised: rgb3(p.raised),
-        groove: rgb3(p.card.mix(p.ink, mix(0.2, 0.17, dark))),
         accent: rgb3(p.accent),
-        on_accent: rgb3(p.ground),
         deep: p.deep,
         pale: p.pale,
         drops,
@@ -955,7 +1043,14 @@ fn paint(ui: Ui, sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>, from: (f32, f32)
         rows,
         states,
         keys,
-    })
+        ends: melt.ends,
+        much: melt.much.map(|m| m * listed),
+    }
+}
+
+/// How much of its toggle there is, for an alarm that is this far on its way from the ring to its row.
+pub fn toggled(row: f32) -> f32 {
+    step(0.86, 1.0, row)
 }
 
 /// How the sun goes over this place today.
@@ -1062,6 +1157,11 @@ fn drag(ui: Ui, time: i16) {
 }
 
 impl Alarms {
+    /// How far an alarm is on its way from the ring to its row.
+    pub fn stage_row(&self, id: u64) -> f32 {
+        self.stage.with(|s| s.body(id).map_or(1.0, |b| b.row.at))
+    }
+
     /// How wide a row is.
     pub fn wide(&self) -> f32 {
         self.stage.with(|s| s.place.wide)
@@ -1081,12 +1181,9 @@ fn click(ui: Ui, id: u64) {
         all.close();
     } else {
         // Without room for it in the ring it opens in the list.
-        let (fits, first) = untrack(|| all.stage.with(|s| {
-            let top = s.body(id).map_or(0.0, |b| b.top.to);
-            (s.place.fits() >= 0.8, top - s.place.first - HEAD)
-        }));
+        let fits = untrack(|| all.stage.with(|s| s.place.fits() >= 0.8));
         if untrack(|| ui.narrow.get()) {
-            all.scroller.scroll_to(0.0, first.max(0.0));
+            all.scroll_to(id);
         } else if !fits && !all.rows.get_untracked() {
             all.turn();
         }
@@ -1307,7 +1404,8 @@ fn hero(ui: Ui) -> Div {
         .pointer_events_none()
         .child(
             text(move || {
-                let name = who.with(|w| w.as_ref().map_or("No alarm is on".into(), |w| w.0.clone()));
+                let none = if all.list.with(Vec::is_empty) { "No alarms yet" } else { "No alarm is on" };
+                let name = who.with(|w| w.as_ref().map_or(none.into(), |w| w.0.clone()));
                 let room = place().r * 2.0 - place().half * 2.0;
                 fit(&name, room * if ui.narrow.get() { 0.72 } else { 0.8 }, &small(big(19.0, 14.0), 600))
             })
@@ -1376,7 +1474,7 @@ fn middle(ui: Ui) -> Show {
 }
 
 /// The list: the words of its rows, which are drawn with the drops.
-fn rows(ui: Ui) -> Div {
+fn rows(ui: Ui, melt: Memo<Melt>) -> Div {
     let all = ui.alarms;
     let there = memo(move || {
         ui.narrow.get() || all.rows.get() || all.stage.with(|s| s.bodies.iter().any(|b| b.row.at > 0.7))
@@ -1418,8 +1516,9 @@ fn rows(ui: Ui) -> Div {
             )
             .exit(|s| s.opacity(0.0_f32))
             .transition(Transition::ms(120).ease_out()),
-        );
-    div()
+        )
+        .child(new_one(ui));
+    let list = div()
         .absolute()
         .left(0.0)
         .bottom(0.0)
@@ -1431,7 +1530,48 @@ fn rows(ui: Ui) -> Div {
             let s = s.top(from()).w(ui.main().0);
             if there.get() { s } else { s.hidden() }
         })
-        .child(inside)
+        .child(inside);
+    melting(list, move || melt.get())
+}
+
+/// The last row, which adds an alarm.
+fn new_one(ui: Ui) -> Div {
+    let all = ui.alarms;
+    let hand = Interaction::new();
+    let off = memo(move || ui.editing.get() || all.is_full());
+    let seen = follow(move || if off.get() { 0.4 } else { 1.0_f32 }, Transition::ms(160).ease_out());
+    let lit = follow(move || if hand.hovered() && !off.get() { 1.0 } else { 0.0_f32 }, Transition::ms(120).ease_out());
+    let row = div()
+        .absolute()
+        .h(ROW)
+        .rounded(20.0_f32)
+        .flex()
+        .items_center()
+        .gap(12.0_f32)
+        .pl(PLUS - 10.0)
+        .text_size(15.0_f32)
+        .font_weight(FontWeight::SEMIBOLD)
+        .whitespace_nowrap()
+        .interaction(hand)
+        .dyn_style(move |s| {
+            let (p, end, view) = all.stage.with(|s| (s.place, s.end, s.view.at));
+            let much = if ui.narrow.get() { 1.0 } else { (view * 3.0 - 2.0).clamp(0.0, 1.0) };
+            let c = ui.pal.get();
+            let s = s.left(p.left).w(p.wide).top(end - p.from).opacity(much * seen.get());
+            s.text_color(c.accent).bg(c.raised.with_alpha(lit.get()))
+        })
+        .child(icon(icons::ADD, 20.0))
+        .child(text(move || {
+            if all.is_full() { format!("{MOST} alarms are as many as fit") } else { "New alarm".into() }
+        }))
+        .disabled(move || off.get())
+        .access(|a| a.role(Role::Button).label("New alarm"))
+        .on_pointer_down(|e| e.stop_propagation())
+        .on_click(move |_| {
+            let (p, end) = untrack(|| all.stage.with(|s| (s.place, s.end)));
+            all.add(ui, (p.left + PLUS, end + ROW * 0.5));
+        });
+    press(ui, row)
 }
 
 fn row(ui: Ui, id: u64) -> Div {
@@ -1466,6 +1606,12 @@ fn row(ui: Ui, id: u64) -> Div {
                 .child(set::head(ui, id, alarm, open))
                 .child(show(move || open.get(), move || set::more(ui, id, alarm))),
         )
+        // The line to the next one, as between the laps of the stopwatch.
+        .child(div().absolute().right(20.0).bottom(0.0).h(1.0).pointer_events_none().dyn_style(move |s| {
+            let (wide, seen) = all.stage.with(|s| (s.place.wide, s.body(id).map_or(0.0, |b| s.line(b))));
+            let start = if ui.narrow.get() { 16.0 } else { 24.0 };
+            s.w((wide - start - 20.0).max(0.0)).bg(ui.pal.get().ink.with_alpha(0.1 * seen))
+        }))
         .on_hover(move |on| {
             if on {
                 all.hover.set_if_changed(Some(id));
@@ -1475,33 +1621,6 @@ fn row(ui: Ui, id: u64) -> Div {
         })
         .on_pointer_down(|e| e.stop_propagation())
 }
-
-/// Where the list goes under the small ring its words fade out as its rows do.
-fn fade(ui: Ui) -> Div {
-    const HIGH: f32 = 14.0;
-    shader(move || {
-        let c = ui.pal.get().ground;
-        FADE.params(Fade { ground: colour([c.r, c.g, c.b], 1.0) })
-    })
-    .absolute()
-    .left(0.0)
-    .right(0.0)
-    .h(HIGH)
-    .pointer_events_none()
-    .dyn_style(move |s| {
-        let from = ui.alarms.stage.with(|s| s.place.from);
-        if ui.narrow.get() { s.top(from) } else { s.hidden() }
-    })
-}
-
-#[derive(ShaderParams, Clone, Copy, PartialEq)]
-struct Fade {
-    ground: Color,
-}
-static FADE: Shader<Fade> = Shader::new(
-    "alarm fade",
-    "fn paint(f: Frag) -> vec4<f32> { return params.ground * (1.0 - smoothstep(0.0, 1.0, f.px.y / f32(aw_box.size.y))); }",
-);
 
 /// The section.
 pub fn panel(ui: Ui) -> Div {
@@ -1551,7 +1670,14 @@ pub fn panel(ui: Ui) -> Div {
     // Only the list goes under the controls at the top.
     let listed = memo(move || all.rows.get() && !ui.narrow.get());
     let tall = memo(move || if listed.get() || ui.narrow.get() { all.stage.with(|s| s.tall) + 12.0 + ui.floor() } else { 0.0 });
-    let [top, bottom] = edges(ui, all.scrolled, tall);
+    let melt = memo(move || {
+        let from = all.stage.with(|s| s.place.from);
+        Melt::of(ui, all.scrolled.get(), tall.get(), from)
+    });
+    let drawn = memo(move || {
+        let [x, y, ..] = area.get();
+        paint(ui, sun, (x, y), melt)
+    });
     let each = move |f: fn(Ui, u64) -> Div| {
         for_each(move || all.list.with(|l| l.iter().map(|a| a.id).collect::<Vec<_>>()), |id| *id, move |id| f(ui, id))
     };
@@ -1565,24 +1691,25 @@ pub fn panel(ui: Ui) -> Div {
             move_window(e);
         })
         .child(
-            shader(move || {
-                let [x, y, ..] = area.get();
-                paint(ui, sun, (x, y))
-            })
+            shader(move || RING.params(drawn.get()))
             .absolute()
             .pointer_events_none()
             .dyn_style(move |s| boxed(s, area.get())),
         )
+        .child(cores(ui, area, drawn))
         .child(band(ui))
         .child(hours(ui))
         .child(hero(ui))
         .child(each(name))
         .child(each(hit))
         .child(middle(ui))
-        .child(rows(ui))
-        .child(fade(ui))
-        .child(top.dyn_style(move |s| if listed.get() { s } else { s.hidden() }))
-        .child(bottom)
+        .child(rows(ui, melt))
+        .child(empty(
+            ui,
+            move || listed.get() && all.list.with(Vec::is_empty) && all.stage.with(|s| s.view.at > 0.9),
+            "No alarms yet",
+            "Press New alarm to add one.",
+        ))
 }
 
 /// Brings back what was just deleted.
@@ -1610,7 +1737,7 @@ mod tests {
     #[test]
     fn the_shaders_are_valid() {
         anti_webui::wgpu::check_shader(&RING).unwrap();
-        anti_webui::wgpu::check_shader(&FADE).unwrap();
+        anti_webui::wgpu::check_shader(&CORES).unwrap();
     }
 
     fn stage(times: &[&str], size: (f32, f32), low: bool, rows: bool) -> Stage {
@@ -1689,6 +1816,11 @@ mod tests {
     }
 
     #[test]
+    fn a_new_alarm_is_at_the_next_full_hour() {
+        assert_eq!([0, 9, 22, 23].map(next_hour), [60, 600, 23 * 60, 0]);
+    }
+
+    #[test]
     fn a_point_on_the_ring_is_a_time() {
         let p = Place::wide((1120.0, 800.0));
         for time in [0_i16, 5, 360, 720, 995, 1435] {
@@ -1705,6 +1837,9 @@ mod tests {
             assert_eq!(b.x.at, s.place.left + s.place.wide - SWITCH + SLIDES);
             assert_eq!(b.y.at, b.top.at + ROW * 0.5);
         }
+        // Under the last one there is room for the row of a new one.
+        let last = s.bodies.iter().map(|b| b.top.at + b.high.at).fold(0.0, f32::max);
+        assert_eq!((s.end, s.tall), (last, last + ROW));
         // What rings next is at the top.
         assert!(s.body(2).unwrap().top.at < s.body(3).unwrap().top.at);
         assert_eq!(s.heads, [("Today", TOOLBAR + 4.0)]);

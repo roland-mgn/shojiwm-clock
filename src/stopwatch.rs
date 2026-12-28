@@ -2,12 +2,12 @@
 //! round its rim once a minute. At a lap a drop comes off it and falls into the list, and a reset has
 //! all of them flow back into it. How it counts is in `watch.rs`.
 
-use crate::controls::{Pair, Tint, split_button};
+use crate::controls::{Made, Pair, Tint, split_button};
 use crate::material::{Flow, mix, step};
-use crate::metrics::{INSET, RAIL, TABS, TOOLBAR};
-use crate::rail::move_window;
+use crate::metrics::{INSET, TABS, TOOLBAR};
+use crate::tabs::move_window;
 use crate::theme::colour;
-use crate::ui::{NUMERALS, Section, Ui, corner};
+use crate::ui::{FACES, NUMERALS, Section, Ui, corner};
 use crate::watch::{self, Watch};
 use anti_webui::core::animation::{Timeout, request_frame};
 use anti_webui::prelude::*;
@@ -32,7 +32,7 @@ const LIST_LEAST: f32 = 216.0;
 const WITH_SUM: f32 = 310.0;
 /// Where the drop of a row is, from its left edge.
 const SEED: f32 = 23.0;
-/// Between the dial and the list, and what else is free at the sides of both, with the rail.
+/// Between the dial and the list, and what else is free at the sides of both.
 const BESIDE: f32 = 64.0;
 const SIDES: f32 = 190.0;
 /// The buttons are this far under the dial, up to their middle.
@@ -292,7 +292,7 @@ impl Stopwatch {
 }
 
 /// Moves the shown moment on: with every frame while the stopwatch can be seen, once a second
-/// while only the drop in the rail shows it, and not at all while it stands still.
+/// while only the drop of its section shows it, and not at all while it stands still.
 fn beat(ui: Ui) {
     let s = ui.stopwatch;
     s.pause.update_untracked(|p| *p = None);
@@ -507,13 +507,13 @@ struct Place {
 }
 
 impl Place {
-    /// Beside the rail: the dial in the middle, and with the list open to the left of it.
+    /// The dial in the middle, and with the list open to the left of it.
     fn wide((w, h): (f32, f32), open: f32) -> Self {
         let alone = ((h - 180.0) * 0.5).min(w * 0.235).max(40.0);
         let beside = alone.min((w - SIDES - LIST_LEAST) * 0.5).max(40.0);
         let list = LIST.min(w - 2.0 * beside - SIDES).max(1.0);
-        // Both together are in the middle of what the rail leaves.
-        let left = (w + RAIL - (2.0 * beside + BESIDE + list)) * 0.5;
+        // Both together are in the middle.
+        let left = (w - (2.0 * beside + BESIDE + list)) * 0.5;
         let radius = mix(alone, beside, open);
         let middle = (mix(w * 0.5, left + beside, open), (h - 80.0) * 0.5);
         let buttons = middle.1 + radius + UNDER;
@@ -665,6 +665,15 @@ static DIAL_OVER: Shader<Params> = Shader::new(
         fn paint(f: Frag) -> vec4<f32> { return dial_of(f); }"
     ),
 );
+/// Only its marks, where ShojiWM draws the glass.
+static MARKS: Shader<Params> = Shader::new(
+    "stopwatch marks",
+    concat!(
+        include_str!("shaders/stopwatch.wgsl"),
+        "fn seen(p: vec2<f32>, milk: f32) -> vec3<f32> { return room(p); }
+        fn paint(f: Frag) -> vec4<f32> { return marks_of(f); }"
+    ),
+);
 static WET: Shader<Params> = Shader::new(
     "stopwatch drops",
     concat!(
@@ -675,7 +684,7 @@ static WET: Shader<Params> = Shader::new(
 );
 
 pub fn preload() {
-    for shader in [&ROOM, &DIAL, &DIAL_OVER, &WET] {
+    for shader in [&ROOM, &DIAL, &DIAL_OVER, &MARKS, &WET] {
         shader.preload();
     }
 }
@@ -809,7 +818,7 @@ fn floor(looks: Memo<Params>) -> Div {
 /// The dial, over them.
 fn dial(ui: Ui, looks: Memo<Params>) -> Div {
     // Reading the window costs a little, so only where a lap can be under the glass.
-    let over = memo(move || ui.low.get() > 0.0 && ui.stopwatch.scrolled.get() > 0.0);
+    let over = memo(move || !glass_available() && ui.low.get() > 0.0 && ui.stopwatch.scrolled.get() > 0.0);
     // The glass over laps reads far around it.
     let area = memo(move || {
         if over.get() {
@@ -820,9 +829,20 @@ fn dial(ui: Ui, looks: Memo<Params>) -> Div {
         let r = r + SHADOW;
         on_grid([x - r, y - r, x + r, y + r])
     });
-    shader(move || {
+    let glass = move || {
+        if !glass_available() {
+            return Vec::new();
+        }
+        let ([left, top, ..], [x, y, r, _]) = (area.get(), looks.with(|l| l.dial));
+        let rect = [x - r - left, y - r - top, 2.0 * r, 2.0 * r];
+        vec![Glass::new("regular", [GlassPiece { rect, radius: r, ink: ui.pal.get().dark, ..GlassPiece::default() }])]
+    };
+    div().glass(glass).fill(move || {
         let [x, y, ..] = area.get();
         let looks = Params { origin: [x, y], ..looks.get() };
+        if glass_available() {
+            return MARKS.params(looks);
+        }
         if !over.get() {
             return DIAL.params(looks);
         }
@@ -1161,12 +1181,13 @@ pub fn panel(ui: Ui) -> Div {
         .on_pointer_down(move_window)
         .child(floor(looks))
         .child(laps(ui))
-        .child(dial(ui, looks))
-        .child(drops(ui))
-        .child(time(ui))
+        .child(dial(ui, looks).plane(FACES))
+        .child(drops(ui).plane(FACES))
+        .child(time(ui).plane(FACES))
         .child(
             split_button(
                 ui,
+                Made::Glass,
                 move || {
                     let p = Place::now(ui);
                     Pair::big(p.middle.0, p.buttons, p.half)
@@ -1192,6 +1213,7 @@ pub fn panel(ui: Ui) -> Div {
                 ),
             )
             // Someone who takes laps has the pointer there.
+            .plane(FACES)
             .on_scroll(move |e| {
                 s.list
                     .scroll_to(0.0, s.scrolled.get_untracked() + e.delta_y)
@@ -1216,7 +1238,7 @@ pub fn key(ui: Ui, e: &KeyboardEvent) -> bool {
     true
 }
 
-/// The drop that circles the icon of the stopwatch in the rail while it runs and another section is
+/// The drop that circles the icon of the stopwatch while it runs and another section is
 /// open: how visible it is.
 pub fn elsewhere(ui: Ui) -> Animated<f32> {
     let s = ui.stopwatch;
@@ -1236,12 +1258,12 @@ pub fn elsewhere(ui: Ui) -> Animated<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::metrics::{BESIDE_RAIL, NARROW};
+    use crate::metrics::NARROW;
     use anti_webui::core::svg::measure_text;
 
     #[test]
     fn the_shader_is_valid() {
-        for shader in [&ROOM, &DIAL, &DIAL_OVER, &WET] {
+        for shader in [&ROOM, &DIAL, &DIAL_OVER, &MARKS, &WET] {
             anti_webui::wgpu::check_shader(shader).unwrap();
         }
     }
@@ -1253,7 +1275,7 @@ mod tests {
                 for open in [0.0, 0.5, 1.0] {
                     let p = Place::of((w, h), 0.0, open);
                     assert!(
-                        p.middle.0 - p.radius >= BESIDE_RAIL - 1.0,
+                        p.middle.0 - p.radius >= 60.0,
                         "{w} {h} {open} {p:?}"
                     );
                     assert!(

@@ -1,6 +1,6 @@
 [package]
 name = "shojiwm-clock"
-version = "0.2.0-beta.1"
+version = "0.2.0-beta.2"
 edition = "2024"
 description = "A clock app for ShojiWM, built on AntiWebUI"
 publish = false
@@ -9,9 +9,9 @@ publish = false
 # The same fork as shoji-bar-4, at the commit that reads the parameters of a shader where they are
 # (https://github.com/roland-mgn/AntiWebUI/pull/2). Without it the ring of the alarms takes half a
 # second a frame. Both have to name the same commit.
-anti-webui = { git = "https://github.com/roland-mgn/AntiWebUI.git", rev = "07d907a8c12878e884f1331b832214efe6bfa844", features = ["wayland-shell"] }
+anti-webui = { git = "https://github.com/roland-mgn/AntiWebUI.git", rev = "bd55112b54705a8497445b4c50c41a4b4abf51a7", features = ["wayland-shell"] }
 # Only the icons that are used end up in the program.
-anti-webui-symbols-outlined = { git = "https://github.com/roland-mgn/AntiWebUI.git", rev = "07d907a8c12878e884f1331b832214efe6bfa844" }
+anti-webui-symbols-outlined = { git = "https://github.com/roland-mgn/AntiWebUI.git", rev = "bd55112b54705a8497445b4c50c41a4b4abf51a7" }
 jiff = "0.2"
 png = "0.18"
 # Waits for a moment of the clock and for changed files.

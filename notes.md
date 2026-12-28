@@ -6,9 +6,9 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 
 | | Current |
 |---|---|
-| Look | L37 has round numerals, one kind of corner and quicker motion. L36 has Apple's colours and frosted glass behind all of the window, under L31, L30 and L29 on L27 and L26: a window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a droplet rail of water glass at the left edge, which swells open with their names. The buttons and the search bar are water glass, the selected section a part of flat colour that slides, and in a narrow window the bar at the bottom is water glass too. The cards scroll out in a short, dark, grainy blur. Materials of L22, with the corners, edges and little flow of L23. The stopwatch is L32: a big dial of water glass with a violet lamp behind it, and glass buttons in green and red. The timer is L33 with the flat rings of L36. The alarms are L34: the day as a ring of sky with a drop of water glass on it for each, and what rings opens the island of the clock in the bar (F23), or else is a notification (F20). A toggle and a slider with a drop of water (L38) are ready, but not used yet. |
-| Layout | S12, built: the droplet rail, and the search bar in the middle of the top. Below 640 the rail comes down as a bar of icons at the bottom (S6) and the cards are wide and low (S7). The stopwatch is S13: the dial alone in the middle, and with laps beside its list, which scrolls under the glass in narrow windows. The rail and the bar have four sections (S16). The timer is S14: a grid of cards like that of the cities, with the one to set a time in first. In large windows the cards are bigger (S17). The alarms are S15: the ring in the middle or a list, and in narrow windows a small ring with the list under it. |
-| Features | F1 (Timezones, with the search of F13 and the sky of F15), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built, and so are F2 (Alarm), F3 (Stopwatch) and F4 (Timer, with the colours of F17), the last two with the buttons of F16. A small helper rings alarms and timers with the window closed (F18), with the sounds of F19. F5 was never built and is dropped. There are commands (F21), only one window (F22), and presets for the timer (F24). The toggle and the slider of F25 are only in `--controls`. |
+| Look | Where ShojiWM has liquid glass, it draws all glass of the clock, in the colours of what is behind it (L44), and the window is deep frosted without a black ground (L45). Without it all is as follows. L37 has round numerals, one kind of corner and quicker motion. L36 has Apple's colours and frosted glass behind all of the window, under L31 and L30 on L27 and L26: a window without a sidebar, where every city card is the sky over that city and its clock a disc of water glass in it. The sections are a bar of water glass with their names at the top, or with icons at the bottom of a narrow window, and the selected one has a dark pill that turns into a clear drop (L42). The buttons and the search are water glass, those of the timer flat (L43), and the toggles are held by a drop (L38). What scrolls out melts into the window (L39). Materials of L22, with the corners, edges and little flow of L23. The stopwatch is L32: a big dial of water glass with a violet lamp behind it, and glass buttons in green and red. The timer is L33 with the flat rings of L36, and its colours pour out of a dot (L41). The alarms are L34: the day as a ring of sky with a drop of water glass on it for each, whose list has lines in place of cards (L40), and what rings opens the island of the clock in the bar (F23), or else is a notification (F20). The slider of L38 is used in the window of F32. |
+| Layout | S19, built: the names of the sections in the middle of the top, with the search as a button beside them. Below 640 they are a bar of icons at the bottom (S6) and the cards are wide and low (S7). The stopwatch is S13: the dial alone in the middle, and with laps beside its list, which scrolls under the glass in narrow windows. There are four sections (S16). The timer is S14: a grid of cards like that of the cities, with the one to set a time in first. In large windows the cards are bigger (S17). The alarms are S15: the ring in the middle or a list, and in narrow windows a small ring with the list under it, with the button for the list beside the window buttons (S18) and a last row for a new alarm (S20). |
+| Features | F1 (Timezones, with the search of F13 and the sky of F15), F7 (Edit, moving as in F12) and F8 (World view over the whole window, opening as in F11) are built, and so are F2 (Alarm), F3 (Stopwatch) and F4 (Timer, with the colours of F17), the last two with the buttons of F16. A small helper rings alarms and timers with the window closed (F18), with the sounds of F19. F5 was never built and is dropped. There are commands (F21), only one window (F22), and presets for the timer (F24). Timers are picked in Edit like cities (F26) and dragged into another order at any time (F27). The search takes in the sections (F29), a row adds an alarm (F30), and alarms are picked by circles in Edit (F31). The slider of F25 is in the window that sets up ShojiWM's glass (F32). A dragged card is right under the pointer (F33). |
 
 ## How to go back
 
@@ -39,26 +39,33 @@ Each look, layout and feature has a short ID, so you can ask for one by name: "g
 | L16 | Lens, Clear, no border (from L13) | Previewed live, not picked. Replaced by L19 to L21. |
 | L17 | Lens, Satin, no border (from L14) | Tuned to refraction 35, refraction width 18, colour split 27, frost 0, tint 0, flow 21, which became the start of L19. Replaced by L19 to L21. |
 | L18 | Lens, Tinted, no border (from L15) | Previewed live, not picked. Replaced by L19 to L21. |
-| L19 | Water glass (from L17) | Current, for the rail, the bar at the bottom (L30), the buttons and the search bar. Flow, merge distance and shadow replaced by L23. |
+| L19 | Water glass (from L17) | Replaced by L44 where ShojiWM has liquid glass, and otherwise current, for the rail, the bar at the bottom (L30), the buttons and the search bar. Flow, merge distance and shadow replaced by L23. |
 | L20 | Frosted glass | Current, for the corners of the window and the grain of the scroll edges. As the sidebar replaced by L25 and L26, and as the bar at the bottom by L30. Roundness, flow and merge distance replaced by L23. |
 | L21 | Flat colour | Its shades are replaced by the colours of L36. Was for the main section and everything solid in it but the city cards (L27). Roundness, flow and merge distance replaced by L23. |
 | L22 | Materials by area | Built (pull request 5). The shades are current, and which material goes where except for the sidebar, which L25 replaces. Corners, edges, shadow, flow and merging replaced by L23, and the colours of the city cards and of the clocks by L27. |
 | L23 | Apple's corners and edges, little flow | Current, built (pull request 6). The selected section as a row of its own is replaced by L24, the speed of Edit by F9 (now F12) and that of the world view by F10 (now F11). |
 | L24 | Selected section in one piece with the main section | Built (pull request 7). Replaced by L25. |
 | L25 | No sidebar, sections in water glass at the top | Built (pull request 9). Replaced by L26. |
-| L26 | Droplet rail | Current, built (pull request 10). The glass of its bar at the bottom is replaced by L30. |
+| L26 | Droplet rail | Built (pull request 10). The glass of its bar at the bottom is replaced by L30, and the rail by L42. |
 | L27 | Living sky | Current, built (pull request 11) |
 | L28 | Scroll edges that scatter light | Built (pull request 12). Too big, and it flickered when scrolled slowly. Replaced by L29. |
-| L29 | Short dark scroll edges with grain | Current, built (pull request 13) |
-| L30 | The bar at the bottom in water glass | Current, built (pull request 14) |
+| L29 | Short dark scroll edges with grain | Built (pull request 13). Replaced by L39. |
+| L30 | The bar at the bottom in water glass | Current, built (pull request 14). The part behind the selected section is replaced by L42. |
 | L31 | The seconds drop keeps its size | Current, built (pull request 14) |
 | L32 | Stopwatch: a glass dial with a running drop | Current, built (pull request 15) |
 | L33 | Timer: a soft kitchen timer dial on flat cards | Built (pull request 16). The dial, its light and shadow, and the colours are replaced by L36. |
-| L34 | Alarm: the day as a ring of sky, with drops on it | Current, built (pull request 17) |
+| L34 | Alarm: the day as a ring of sky, with drops on it | Current, built (pull request 17). The cards of its list are replaced by L40. |
 | L35 | A drop falls out of the bar when something rings | Built (pull request 17). Replaced by F20. |
-| L36 | Black glass, in Apple's colours | Current, built (pull request 21) |
+| L36 | Black glass, in Apple's colours | Current, built (pull request 21). Where ShojiWM has liquid glass, its ground of 72% is replaced by L45 and its water glass of 12% white by L44. |
 | L37 | Round numerals, one kind of corner, and quicker motion | Current, built (pull request 22) |
-| L38 | Water-drop toggle and slider | Built (pull request 23), in a window to try them in. Not used by the clock yet. |
+| L38 | Water-drop toggle and slider | Current, built (pull request 23). The toggle is in use since pull request 25, and the slider in the window of F32. With ShojiWM's glass its drop is that of L44. |
+| L39 | Scroll edges that melt | Current, built (pull request 24) |
+| L40 | Alarm list with lines | Current, built (pull request 24) |
+| L41 | Colours that pour out in a line | Current, built (pull request 24) |
+| L42 | Names at the top with a clear drop | Current, built (pull request 25) |
+| L43 | Flat buttons in the timer | Current, built (pull request 25) |
+| L44 | Liquid glass drawn by ShojiWM | Current, built (pull request 25) |
+| L45 | Deep frosted window | Current, built (pull request 25) |
 
 L1 to L3 exist as a browser preview only: [the comparison page](docs/looks/2026-12-26-three-directions.html) (download it and open it in a browser). The preview's blur is the browser's, not ShojiWM's.
 
@@ -973,6 +980,54 @@ Movement, as stiffness and damping ratio
 - **Turned down on the way:** the same bounce in a hand as by itself (it went "boing boing alone like an npc"), a glow just outside the drop, colour along its border, and a stronger shadow (36%, 52% and 26%).
 - **Speed:** a frame with a clear drop on its way is done 0.6 ms after it starts (median, 1.1 at 95%), with a Radeon 780M at 60 Hz, and none of 474 was skipped. At rest nothing is drawn.
 
+### L39: scroll edges that melt
+
+Built in pull request 24. Asked for as "the blur looks off, and i dont like that its dark, its too harsh, i want something softer that will blend only the color". Replaces L29. Picked over the same with a light blur.
+
+![Half a row scrolled, dark and light](docs/app/2026-12-27-melting-edges.jpg)
+
+| | L39 | L29 |
+|---|---|---|
+| What happens | the list itself gets see-through, so the glass of the window shows | a blur, black and grain are laid over it |
+| Height | **96** at the top and at the bottom, **44** past the bar at the bottom of a narrow window, and **44** under the small ring of the alarms | 60, 36, 8 past the bar |
+| Curve | t³ (t (6t - 15) + 10) | t² (3 - 2t) |
+| It comes | over the first **28** that are scrolled, and goes over the last 28 | the same |
+
+- The 14 px strip in the colour of the ground under the small ring of the alarms is gone. On the see-through window of L36 it was a dark line.
+- **In AntiWebUI** the filter has to be on a box around the list. On the list itself, what it drew of the filter and of what scrolls get mixed up, and the list is cut off.
+- **Cost:** under Speed. Any change in a list has its edges drawn again over all of the window. Since 28 December 2026 only while something is out of view at either end: a list that fits has no filter, which looks the same.
+
+The code is `src/edges.rs` and `src/shaders/melt.wgsl`, which the alarms use too. `src/shaders/scatter.wgsl` is gone.
+
+### L40: alarm list with lines
+
+Built in pull request 24, asked for as "make a line separator just like the stopwatch lapses".
+
+![Scrolled, with one open, without alarms, and while typing](docs/app/2026-12-27-alarm-lines.jpg)
+
+- **Rows** are still 68 high, and **0** apart. They were 8 apart, each on a card in the card colour.
+- **A line** of 1 px in 10% of the ink is under each, from 24 (16 in narrow windows) to 20 before the right edge. It goes away next to a row with a card.
+- **A card** is only behind a row that is open, picked or under the pointer, and behind one on its way to the ring or from it. Corners of 20, as before.
+
+### L41: colours that pour out in a line
+
+Built in pull request 24, asked for as "make the colors exit one after another like the liquid animation for edit, and dont go around the circle but in a straight vertical line". It replaces how F17 shows them.
+
+![On their way, and all out](docs/app/2026-12-27-timer-colours-pour.jpg)
+
+| | L41 | F17 |
+|---|---|---|
+| Where | straight down from the dot, 22 from the right, as far apart as there is room above the buttons, at most **28** | around the dial |
+| In a low card | in a row, from 108 to 22 before the right edge, at most 36 apart | the same |
+| Order | each comes out of the one before it, **40 ms** after it, in **200 ms**, on `cubic-bezier(0.35, 0, 0.2, 1)` | one after the other, clockwise |
+| All together | **520 ms**, and back 1.3 times as fast | 320 ms |
+| Between two | a neck of up to **12**, which lets go between 0.7 and 0.98 of the way | nothing |
+| Ring around the one it has | 1.5 thick, 1 away | 2 thick, 2 away |
+
+On the card of a timer that is over, the colours to pick from show as they are. They were all in the colour of the words.
+
+The code is `colours` in `src/timer.rs` and `src/shaders/pick.wgsl`.
+
 ### Readability in the preview
 
 Contrast ratios to 1, measured behind the text on stand-in wallpapers. WCAG AA asks for 4.5 on normal text and 3 on large text such as the time. Bold is below that.
@@ -995,6 +1050,98 @@ L16 to L18, measured the same way: the lowest value was 4.6 (L16), 5.0 (L17) and
 
 L19 to L21 at rest with the values above, on the morning, night and app window backgrounds, in both modes, with violet and green as the system colour. Leaving out the worst 5% of the pixels behind each text, the lowest value was 5.9 (L19), 5.2 (L20) and 16.7 (L21).
 
+### L42: names at the top with a clear drop
+
+Built in pull request 25, asked for as "remove the sidebar and move it on top", with names, and the drop after six photos of the clock of iPadOS 26, "for the color instead of orange use the system color". It replaces the rail of L26 and the flat part of L30. Where things are is S19.
+
+![At rest, held, on the way and let go past the end, dark](docs/app/2026-12-28-names-dark.jpg)
+![The same in the light theme](docs/app/2026-12-28-names-light.jpg)
+![In a narrow window](docs/app/2026-12-28-names-narrow.jpg)
+
+Measured in the photos, where the bar is 44 high, and scaled to ours of 36:
+
+| | Photos | Top | Bottom |
+|---|---|---|---|
+| Bar | 44 | 36 | 52 |
+| Pill at rest | 36, 4 from the edge | 30, **3** from the edge | 44, 4 from the edge |
+| Drop, held | 54 | **44** | 60 |
+| Wider than the pill | 8.5 on each side | 6 on each side | the same |
+| Bar seen in the drop | 39 of 45 | 86.7% as thick | the same |
+
+| | Value |
+|---|---|
+| Pill | black at **69%** in the dark theme (`#0a0a0a` on `#202020`, as in the photos), at 10% in the light one |
+| Selected name or icon | the system colour, semibold (600), the others medium (500). Between two, by how much of the drop is over each. |
+| Drop | what is behind it, as it is up to 8 from its middle, and from there on pushed together |
+| Bend | up to 6 to the sides, over 10 of its rim, with red and blue 6% apart |
+| Line of light | 10% to 32%, times 0.75 in the dark theme and 2.2 in the light one, brightest at the top and the bottom |
+| Line around it, shadow | as in L38: 40% dark, 12% light, and 22% and 12% |
+| The bar while it is held | 3% wider, and up to 4 to the side of the drop |
+| Under the pointer | 8% of the colour of the words |
+
+- **Movement** is that of L38: a click has it swell and glide there, in a hand it follows and gives past the ends.
+- **Globe and Map** in the world view have the same pill and drop. The part there was solid, in the colour of the words.
+- **The stopwatch** that runs while another section is open has a drop of 5 after its name. At the bottom it circles the icon as before.
+- **Not as in the photos:** where the drop sticks out over the bar, the clock can't show the desktop bent, only its own black. With L44 it does.
+
+The code is `Picker` in `src/lens.rs`, `src/shaders/drop.wgsl` and `src/tabs.rs` (which was `src/rail.rs`).
+
+### L43: flat buttons in the timer
+
+Built in pull request 25, asked for as "make these buttons flat". Start, Pause, Resume, Stop, Reset and Repeat on the cards have the colours of L36, now solid, without a rim, a shine, a shadow or a bend. **+1 min** is the raised grey, `#2c2c2e` and `#e5e5ea`. The second one still drops out of the first (F16). The stopwatch keeps its glass.
+
+![Dark and light](docs/app/2026-12-28-flat-buttons.jpg)
+
+The code is `Made::Flat` in `src/controls.rs` and `src/shaders/pair.wgsl`.
+
+### L44: liquid glass drawn by ShojiWM
+
+Built in pull request 25, asked for as "a highly customizable liquid glass component in shojiwm" that works on top of the app, after "it looks a bit too gray to me". The clock can't see the desktop, so its own glass took black to be behind it and put 12% white on that. ShojiWM sees all that is below and gives the glass that colour. Over solid black it is still `#202020`.
+
+![All four sections, dark](docs/app/2026-12-28-native-glass-dark.jpg)
+![All four sections, light](docs/app/2026-12-28-native-glass-light.jpg)
+![The drop over the names, a toggle, and Edit pressed and parting](docs/app/2026-12-28-native-glass-parts.jpg)
+![The search](docs/app/2026-12-28-native-glass-search.jpg)
+
+The desktop in these pictures is made up.
+
+There are eight looks. ShojiWM has them, in `src/shojiwm_lib/src/liquid_glass` of roland-mgn/ShojiWM, and `glass.json` changes them (F32). What isn't in the table is as in Regular.
+
+| | Regular | Clear | Frosted | Deep frosted |
+|---|---|---|---|---|
+| Used for | globe, names, search, Edit and its drops, bar at the bottom, dial of the stopwatch | clocks of the cities, drops of the alarms, drops of the toggles, sliders and names | open search | the window (L45) |
+| Blur | 5 | 0 | 14 | 40 |
+| Bend, edge width | 28%, 12 | the same | the same | 2%, 32 |
+| Colour split | 1 | 1 | 1 | 0 |
+| Edge roundness | 2 | 2 | 2 | 2 |
+| Brightness | +22% | +12% | +22% | -10% |
+| Light over black | 12.5% | 7% | 12.5% | 0 |
+| Colour strength | 1.25 | 1.1 | 1.25 | 1.4 |
+| Near black or white | 0 | 0 | 55% | 62% |
+| Shine, line along the edge | 10%, 1 | the same | the same | 6%, 1 |
+| Shadow, grain | 20%, 0 | 20%, 0 | 34%, 0 | 0, 4% |
+| Pressed: swells by, light | 1.5, 55% | the same | the same | 0, 0 |
+
+**Tinted** is Regular with 85% of a colour, for the buttons of the stopwatch. **Tinted clear** is Clear with 45%, **Theme** is Regular 72% near black or white, and **Theme clear** Clear with 45%. The clock doesn't use those three.
+
+- **Layers:** the clock is on five. From the bottom: cards, lists and sky; the hands of the clocks, the dial, and the drops of alarms and toggles; the world view, or a card that is dragged; the hands of that card, and Globe and Map; the names, buttons and search. The glass of a layer lies right under it and shows all that is below.
+- **A card that is dragged** covers the hands of the others.
+- **Pressed,** a piece swells, wobbles back and lights up around the pointer. Drops still part and join.
+- **The drop over the names** bends what is behind it only at its two ends, so that the bar keeps its edges in it, 86.7% as thick, as in L42.
+- **Still drawn by the clock:** the clocks that fly to and from the world view.
+- **Without this ShojiWM,** and in the pictures of `examples/shot.rs`, the clock draws its own glass, to the pixel as before. `ANTIWEBUI_NO_GLASS=1` has it do that anyway.
+
+The code is `Drops::glass` in `src/controls.rs`, and the numbers of the layers are in `src/ui.rs`.
+
+### L45: deep frosted window
+
+Built in pull request 25, asked for as a "background for windows and large surfaces that resembles windows 11 blurred background". The window is the look Deep frosted of L44, edge to edge, in place of L20 with the ground of L36 at 72% over it. The clock's ground is at **0%** there: `solid` in the answer of `clock.glass` says so, and without that word it is 72% as before.
+
+- Measured in the dark theme: over white it is `#2e2e2e`, with Edit on it `#444444`, and over black `#070707`, with Edit `#282828`.
+- What is behind it can be everything, which it starts with, or only the wallpaper.
+
+The other end is `src/clock-glass.tsx` in the ShojiWM configuration.
+
 ## Layouts
 
 | ID | Name | State |
@@ -1010,12 +1157,15 @@ L19 to L21 at rest with the values above, on the morning, night and app window b
 | S9 | Floating inset panel | Sketched, not picked |
 | S10 | Droplet rail | Sketched with S8, picked later and built as S12 |
 | S11 | Bottom dock at every size | Sketched, not picked |
-| S12 | Droplet rail | Current, built (pull request 10) |
+| S12 | Droplet rail | Built (pull request 10). Replaced by S19. |
 | S13 | Stopwatch: the dial, then the list beside it | Current, built (pull request 15) |
 | S14 | Timer: a grid of cards, the first one to set a time | Current, built (pull request 16) |
-| S15 | Alarm: the ring or the list, and both in narrow windows | Current, built (pull request 17) |
-| S16 | Four sections in the rail and in the bar | Current, built (pull request 18) |
+| S15 | Alarm: the ring or the list, and both in narrow windows | Current, built (pull request 17). Where its button is, is replaced by S18, and what is between its rows by L40. |
+| S16 | Four sections in the rail and in the bar | Built (pull request 18). The rail is replaced by S19, the bar is current. |
 | S17 | Cards that grow with the window | Current, built (pull request 22) |
+| S18 | Alarm: its button beside the window buttons | Current, built (pull request 24) |
+| S19 | Names in the middle of the top | Current, built (pull request 25) |
+| S20 | Alarm: no field, and a row for a new one | Current, built (pull request 25) |
 
 ### S1: first window sketch (25 December 2026)
 
@@ -1331,6 +1481,30 @@ Built in pull request 22. Up to 1120 wide the cards are as in S3 and S14.
 
 In a window of 1800 that is five cards of 329 in a row in place of six of 271.
 
+### S18: alarm, its button beside the window buttons (27 December 2026)
+
+Built in pull request 24. The button that turns the ring into the list and back is 14 after the window buttons, 36 round, where the globe is in Timezones. It was 8 to the left of the bar (S15). There is still none in narrow windows. The picture is with L40.
+
+### S19: names in the middle of the top (28 December 2026)
+
+Built in pull request 25, in place of the rail of S12. What isn't here is as in S3, S6 and S7.
+
+| | S12 | S19 |
+|---|---|---|
+| Sections | a rail at the left, 52 wide | **308 x 36** in the middle of the top: 90, 60, 90 and 60 wide, with 4 around them |
+| Cards | from 72 to 20 before the right edge | **from 20 to 20** |
+| Ring of the alarms, its list, the stopwatch with its laps | in the middle of what the rail left | in the middle |
+| Search | a bar of 320 in the middle | **a button of 36**, 12 right of the sections, in Timezones only (F29) |
+| Switch between Globe and Map | 72 from the left in low windows | always 8 |
+| Bar at the bottom | below 640 | the same |
+
+- **In Edit** the sections stay in the middle from 876 on, and below that move left for Select all and Delete. From 640 to 732 those two have icons and no words, so that all of it fits.
+- The sections don't move between the four. They leave the top as the bar comes up from the bottom, and the other way round.
+
+### S20: alarm, no field, and a row for a new one (28 December 2026)
+
+Built in pull request 25, asked for as "remove this bar completely". The field for a new alarm of S15 is gone, and nothing is in its place. The last row of the list, 68 high as the others, is "New alarm" (F30). The button of S18 stays.
+
 ## Features
 
 | ID | Feature | State |
@@ -1347,11 +1521,11 @@ In a window of 1800 that is five cards of 329 in a row in place of six of 271.
 | F10 | World view that opens like a drop | Built (pull request 7). Replaced by F11. |
 | F11 | World view: every clock lands on its city | Current, built (pull request 8) |
 | F12 | Edit: Delete drops out first, then Select all | Current, built (pull request 8) |
-| F13 | Search bar that opens into the list, with pins | Current, built (pull request 8). Shut to the button of F14 in pull request 9, and a bar again since pull request 10. |
+| F13 | Search bar that opens into the list, with pins | Current, built (pull request 8). Shut it is the button of F29. |
 | F14 | Search as a round button | Built (pull request 9). Replaced by the bar of F13 again (pull request 10). |
 | F15 | Sky that follows the sun of each city | Current, built (pull request 11) |
-| F16 | One glass button that splits in two | Current, built (pull request 15). Its colours are replaced by those of pull request 16. |
-| F17 | A colour for each timer | Current, built (pull request 16). The colours are those of L36. |
+| F16 | One glass button that splits in two | Current, built (pull request 15), in the stopwatch. Its colours are replaced by those of pull request 16, and in the timer it is flat (L43). |
+| F17 | A colour for each timer | Current, built (pull request 16). The colours are those of L36, and how they come out is replaced by L41. |
 | F18 | A helper that rings with the window closed | Current, built (pull request 17). What it shows is replaced by F20. |
 | F19 | Six sounds made for the clock, and any file | Current, built (pull request 17) |
 | F20 | What rings is a notification | Current, built (pull request 18), where the bar doesn't show it (F23) |
@@ -1359,7 +1533,15 @@ In a window of 1800 that is five cards of 329 in a row in place of six of 271.
 | F22 | One window only | Current, built (pull request 20) |
 | F23 | Live activity in the bar | Current, built (pull request 21, and `ed1dd43` in shoji-bar-4) |
 | F24 | Timer presets | Current, built (pull request 22) |
-| F25 | A toggle and a slider that are held by a drop | Built (pull request 23), in a window to try them in |
+| F25 | A toggle and a slider that are held by a drop | Current, built (pull request 23). The toggle is in the alarms since pull request 25. The slider is only in a window to try it in. |
+| F26 | Timers are picked in Edit | Current, built (pull request 24) |
+| F27 | Timers can be dragged into another order | Current, built (pull request 24) |
+| F28 | A cross that cancels a new alarm, and words where there are none | Built (pull request 24). The field and its cross are replaced by F30, the words without alarms are current. |
+| F29 | Search that takes in the sections | Current, built (pull request 25) |
+| F30 | A row that adds an alarm | Current, built (pull request 25) |
+| F31 | Circles in place of the toggles in Edit | Current, built (pull request 25) |
+| F32 | A window that sets up the glass | Current, built (pull request 25) |
+| F33 | A dragged card is right under the pointer | Current, built (pull request 25) |
 
 ### F1: Timezones
 
@@ -1695,13 +1877,84 @@ Built in pull request 22. Four chips in the first card, between the wheels and S
 
 ### F25: a toggle and a slider that are held by a drop
 
-Built in pull request 23 (`src/lens.rs`), in `shojiwm-clock --controls` only. The look is L38. It was F21 until pull request 21 was merged with it, which has the commands under that number.
+Built in pull request 23 (`src/lens.rs`), in `shojiwm-clock --controls` only. That window is replaced by F32, whose sliders and toggle these are. The look is L38. It was F21 until pull request 21 was merged with it, which has the commands under that number.
 
 - **Toggle:** a click changes it at once and the drop goes over in about 0.6 s. Dragged, the colour follows the drop, and it changes when it is let go, by the side of the middle it is on.
 - **Slider:** pressed anywhere, the value goes there at once and the drop glides after it. With marks it only stops at those.
 - **Wheel:** a notch is 5%, or one mark. A slider under the pointer keeps the page from scrolling.
 - **Clear** while it is held, for 300 ms after a click and 350 ms after a key or the wheel.
 - **Focus ring** for the keyboard only. A mouse, a touchpad or a finger never brings it up, and takes it away if it is there.
+
+### F26: timers are picked in Edit
+
+Built in pull request 24, asked for as "make the edit button work like any other button".
+
+![Two picked, and one held](docs/app/2026-12-27-timer-edit-drag.jpg)
+![Narrow windows](docs/app/2026-12-27-notes-narrow.jpg)
+
+- **As in Timezones and Alarm:** Delete and Select all drop out of Edit (F12), a click anywhere on a card picks it, and Undo brings back what was deleted for 8 s. Dial, name, colour and buttons rest meanwhile.
+- **The mark** is that of the cities, 24, 12 from the corner in place of the dot, and in a low card 18 from the right in place of the buttons. A picked card is in the raised colour.
+- **Before:** a round cross of 28 on each card deleted it at once, and Edit was not there without timers.
+
+### F27: timers can be dragged into another order
+
+Built in pull request 24, asked for as "make them grabbable and rearrangable". A card is dragged by any part that does nothing else, also without Edit. It moves as that of a city (how it follows the pointer is replaced by F33): 1.025 times as big, with a shadow 14 down, blurred by 34, at 30%. The card where a time is set stays first. The order is that in `timers.json`. The window can no longer be moved by a card.
+
+### F28: a cross that cancels a new alarm, and words where there are none
+
+Built in pull request 24. The pictures are with L40.
+
+- **Cancel:** the plus in the field turns by 45° in 160 ms once something is typed. Pressing it empties the field and leaves it. Escape does as before.
+- **Without alarms** the list says "No alarms yet" and "Type one above, like 15:30 stretch, then press Enter.", and the ring "No alarms yet" and "Press the ring to add one". The list was empty, and the ring said "No alarm is on", which it still does when all are off.
+
+### F29: search that takes in the sections
+
+Built in pull request 25, asked for as "turn it into an icon and put it beside the new tabs on the right, every time you use the search bar it will [take in] the tabs and go on top of them completely".
+
+![Opening, and over the world](docs/app/2026-12-28-search-takes-in.jpg)
+
+- **Opening:** the button grows to the left over the sections, to **404**, and down into the list of F13, on the springs of that. Its right end stays where the button's was. Each name goes as the search gets to it.
+- **Over the world** it opens by itself into the bar, without the list. That comes with a click. Closing the world with the x at the left brings the sections back.
+- **In a narrow window** the button is 12 left of Edit. It opens over the room up to the globe, and over all of the row where that is less than 300.
+- **In Edit** it isn't there. Opening it ends Edit.
+
+### F30: a row that adds an alarm
+
+Built in pull request 25, in place of the field of F28. "New alarm", in the system colour with a plus, is under the last alarm. It adds one at the next full hour, scrolls to it and opens it with the cursor in its name. Pressing the ring adds one there as before. The list without alarms says "No alarms yet" and "Press New alarm to add one."
+
+A time and a name in one line can still be typed as a command (F21): `shojiwm-clock alarm 15:30 stretch`.
+
+### F31: circles in place of the toggles in Edit
+
+Built in pull request 25, asked for as "when you enter edit mode the toggle disappear and a circle for selection appears".
+
+![Edit, and the toggles](docs/app/2026-12-28-alarm-toggles.jpg)
+
+- The toggles of the alarms and of Snooze are those of L38 and F25, 63 x 28, 20 from the right edge of a row. On the way to the ring the drop of an alarm comes out of its toggle in the last 14% of the way.
+- In Edit a toggle gets 60% as big and fades in the first 60% of the way, and the circle of 24 that cities and timers have grows in its place. A picked row keeps the card in 26% of the system colour.
+
+### F32: a window that sets up the glass
+
+Built in pull request 25 (`src/glass.rs`), as `shojiwm-clock --glass`. It is 760 x 660 and replaces the window of `--controls` (F25), which only had the toggle and the slider to try.
+
+![The window, with the clock behind it](docs/app/2026-12-28-glass-window.jpg)
+
+- **A sample** at the top has three pieces of the look over soft colours with sharp lines. They can be pressed.
+- **Eight buttons** pick the look, and a slider for each value of L44 changes it. All glass on the screen follows while it moves, in every app.
+- **Windows show only the wallpaper** is a toggle, for looks that are the background of a window.
+- **Save** writes `~/.config/shojiwm/glass.json`, only with what is different from the built-in looks. **Reset this look** brings those back, and Save keeps that too. Closed without Save, all is as before within 4 s.
+- What the file says about single apps (`apps`) and about the look that others get in place of Regular (`default`) is left as it is. A file with a mistake is not written over.
+- The blur has ten steps: 1.8, 3, 3.8, 6.5, 7.7, 13.3, 15.5, 26.6, 31 and 53.
+
+### F33: a dragged card is right under the pointer
+
+Asked for as "when i try to move the clocks or the timers around its extremely laggy". For the cards of the cities (F7) and of the timers (F27).
+
+- **Before:** the place of a held card was a spring after the pointer, of stiffness 1500 to 700 for a flow of 0 to 100 (1332 at a flow of 21) and damping ratio 0.88. It trailed a steady pointer by 2 x 0.88 / the root of the stiffness, 48 ms at a flow of 21.
+- **Now:** it is where the pointer is, in the next frame.
+- **As before:** it grows by 1.025 and gets its shadow on that spring, the others make room, and it goes home on a spring when it is let go.
+- **What is left:** 49 ms from the start of a frame of the clock to the screen, on the real desktop at 60 Hz, with ShojiWM's glass and without. Part of it is ShojiWM drawing a frame ahead (`COMPOSITOR.rendering.framePacing`, "throughput"). With "low-latency" while the clock is focused, set in the config of ShojiWM and not here, it is 32 ms instead of 39 to 48 (Alarm, two runs each).
+- **Frames weren't lost:** 60 a second when dragged on the real desktop (3840 x 2160 at 60 Hz) before the change, with frames of the clock of 1.9 and 2.7 ms for a timer and 6.9 and 9.0 ms for a city (median and 95%). In a test session with a pointer that moves 1000 times a second it is 60 before and after. While all cores were busy with something else, cities fell to 31.
 
 ## Speed
 
@@ -1715,6 +1968,36 @@ Measured with `SHOJIWM_CLOCK_BENCH`, 9 s a section, in a window of 1120 x 800 on
 | With the see-through ground of L36 | 1.4, 5.0 | 4.8, 5.8 | 4.4, 5.8 | 2.4, 5.1 |
 | With L37 | 2.3, 5.5 | 4.7, 5.5 | 4.4, 5.7 | 2.4, 5.1 |
 | Graphics card busy, ms a second: pull request 18, 19, L36, and L37 | 160, 24, 34, **39** | 1359, 109, 160, **161** | 1606, 106, 163, **156** | 138, 40, 38, **38** |
+
+Pull request 24 against the beta of 22, on the same day on a screen at 165 Hz, one or two runs of 7 to 8 s each. Median and 95%, and in brackets how long the graphics card was busy, in ms a second. There are 6.1 ms for each frame there.
+
+| | Timezones | Alarm | Timer, two running |
+|---|---|---|---|
+| Pull request 22 | 3.2 to 4.0, 6.0 to 8.6 (45 to 69) | 4.5, 6.9 (294) | 3.6, 5.6 to 6.0 (72 to 75) |
+| Pull request 24 | 4.3 to 5.0, 7.3 to 8.4 (54 to 76) | 4.7, 7.9 (295) | **4.8, 8.0 to 8.3 (121)** |
+
+Then the timers were brought back to what they took in pull request 22, with the same look (28 December 2026). The screen was at 60 Hz that day, so these don't compare with the table above. Two or three runs of 6 to 7 s each, median and in brackets how long the graphics card was busy, in ms a second. They vary a lot from run to run, so the timers were also measured with the frames of 3 s drawn 10 times without a pause, off the screen at 1120 x 800 and scale 1.3: median and 95% in ms, and how much of the window changes in a frame.
+
+| | Timezones | Alarm | Timer, two running | Timer, off the screen | Timer, 9 of them, off the screen |
+|---|---|---|---|---|---|
+| Pull request 22 | not measured | not measured | 2.4 to 4.5 (24 to 40) | 1.12, 1.16 to 1.22 (520k pixels) | 1.50, 1.61 (674k) |
+| Pull request 24, before | 1.7 to 3.7 (33 to 41) | 5.0 to 5.2 (171 to 173) | 3.0 to 4.6 (30 to 37) | 1.52 to 1.56, 1.69 (780k) | 1.74 to 1.79, 1.93 to 2.10 (780k) |
+| Pull request 24, after | 1.5 to 3.7 (30 to 47) | 4.9 to 5.1 (169 to 170) | **2.4 to 3.4 (29 to 30)** | **1.17, 1.23 to 1.24 (520k)** | 1.73 to 1.76, 1.91 to 1.94 (674k) |
+
+- **Glass of Edit in the timers:** its box was as wide as the window since F26, so every tick had the top of the window drawn again. It is **INSET + 56 + 30** wide at the right edge now, as in pull request 22, and as wide as the window only while Select all and Delete are out.
+- **Edges (L39):** no filter while nothing is out of view. With more timers than fit it is there, and costs about 0.25 of those ms a frame.
+
+The glass of L44 against the clock's own, in a ShojiWM inside a window of 2048 x 1280 at 165 Hz, scale 1, runs of 6 s, on 28 December 2026. Median and 95% of a frame of the clock in ms, and how long the graphics card was busy, in ms a second, for the clock and for ShojiWM.
+
+| | Clock's own glass | Drawn by ShojiWM |
+|---|---|---|
+| Timezones, scrolling | 3.2, 3.9 (34 and 91) | 3.1, 4.3 (48 and 195) |
+| Stopwatch, running | 2.4, 3.0 (55 and 91), 165 frames a second | 2.8, 3.0 (21 and 141), 165 frames a second |
+| Timezones, still | none (0 and 92) | none (0 and 137) |
+
+That ShojiWM draws all of its window in every frame. In a real session it only draws what changed, which isn't measured yet.
+
+Pull request 25 with the screen at 165 Hz, one run of 8 s each, median and 95%: Timezones **2.9, 4.9**, Alarm **3.9, 5.3**. Without the rail there is less glass over the cards. The timers were not running in that run, so they aren't compared.
 
 What pull request 19 changed. It looks as before, but for the seconds drop of the city clocks, which can be half a pixel off.
 
@@ -1731,9 +2014,14 @@ What pull request 19 changed. It looks as before, but for the seconds drop of th
 Newest first.
 
 ### 28 December 2026
+- Pull request 25, after the first try on the real desktop: a dragged card is right under the pointer (F33).
+- Pull request 25, second part: ShojiWM draws the glass (L44) and the window is deep frosted (L45), and `--glass` sets both up (F32). `--controls` is gone.
+- Pull request 25, the second beta (`0.2.0-beta.2`), from five more notes on the canvas: L42 and S19 put the names of the sections at the top with a clear drop, F29 has the search take them in, S20 and F30 have a row in place of the field for alarms, F31 has circles in Edit, and L43 makes the buttons of the timer flat. The toggle of L38 is in use.
+- Pull request 24, too: running timers draw about as fast as in the first beta again, with the same look. What changed and what it takes is under Speed.
 - Pull request 23: L38 and F25 are a toggle and a slider that are held by a drop of water, with a window to try them in. Nothing in the clock uses them yet.
 
 ### 27 December 2026
+- Pull request 24, from notes on a canvas of the screens: L39 lets lists melt at their edges, L40 puts lines in the list of alarms, L41 pours the colours of a timer out in a line, S18 moves the button of the alarms, and F26 to F28 are picking and dragging timers, and cancelling an alarm.
 - Pull request 22, the first beta (`0.2.0-beta.1`): L37 has round numerals, one kind of corner and quicker motion, S17 lets the cards grow with the window, and F24 has presets for the timer.
 - Pull request 21, too: L36 has Apple's colours, and frosted glass behind all of the window.
 - Pull request 21: what rings opens the island of the clock in the bar, which has a pill for timers and the stopwatch now (F23).
@@ -1776,7 +2064,7 @@ Newest first.
 
 Every change to the look, layout or features goes in here, in the same pull request as the change.
 
-1. Give it the next free ID (after L38, S17, F25).
+1. Give it the next free ID (after L45, S20, F33).
 2. Write the exact values, and add a screenshot under `docs/` when there is something to see.
 3. Name the pull request.
 4. Mark what it replaces as "replaced by" the new ID. Keep the old entry.

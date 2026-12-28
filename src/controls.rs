@@ -106,7 +106,20 @@ static WATER: Shader<WaterParams> = Shader::new(
 const LIGHT: f32 = 4.0;
 const FROST: f32 = 1.0;
 
+#[derive(ShaderParams, Clone, Copy)]
+struct PairParams {
+    /// The middle and half the size of each, and how far they reach for each other.
+    first: [f32; 4],
+    second: [f32; 4],
+    own: Color,
+    other: Color,
+    reach: f32,
+}
+
+static PAIR: Shader<PairParams> = Shader::new("pair", include_str!("shaders/pair.wgsl"));
+
 pub fn preload() {
+    PAIR.preload();
     CLEAR.preload();
     WATER.preload();
 }
@@ -127,6 +140,10 @@ pub struct Drops {
     pub milk: [f32; PIECES],
     /// What each is coloured with, times how much of that, and how much of it.
     pub tint: [[f32; 4]; PIECES],
+    /// How much each is pressed, 0 to 1.
+    pub press: [f32; PIECES],
+    /// Where the box that they are in is in the window.
+    pub from: (f32, f32),
     /// The line that the pieces that reach for each other have in common: the height of their
     /// middle.
     pub line: f32,
@@ -141,9 +158,55 @@ impl Drops {
     }
 }
 
-/// Water glass over whatever the window has drawn before it.
+impl Drops {
+    /// The same as glass that ShojiWM draws. One that turns milky has the frosted glass come in over it.
+    fn glass(&self, ui: Ui) -> Vec<Glass> {
+        let m = ui.mats.get().water;
+        let there = |n: &usize| self.pieces[*n][3] > 0.5;
+        let piece = |n: usize| {
+            let [x, y, w, h] = self.pieces[n];
+            let own = if self.corner[n] > 0.0 { self.corner[n] } else { m.radius() };
+            let [r, g, b, a] = self.tint[n];
+            let press = self.press[n];
+            // Only one that is pressed has to know where.
+            let (tx, ty) = if press.abs() > 0.001 { ui.touch.get() } else { (0.0, 0.0) };
+            GlassPiece {
+                rect: [x - w, y - h, 2.0 * w, 2.0 * h],
+                radius: own.min(w).min(h),
+                ink: self.inks[n],
+                tint: if a > 0.0 { [r / a, g / a, b / a, a] } else { [0.0; 4] },
+                reach: self.reach[n],
+                in_line: true,
+                press: [tx - self.from.0, ty - self.from.1, press],
+                ..GlassPiece::default()
+            }
+        };
+        let look = if self.tint.iter().any(|t| t[3] > 0.0) { "tinted" } else { "regular" };
+        let clear: Vec<GlassPiece> = (0..PIECES).filter(there).filter(|n| self.milk[*n] < 1.0).map(piece).collect();
+        let milky: Vec<GlassPiece> = (0..PIECES)
+            .filter(there)
+            .filter(|n| self.milk[*n] > 0.0)
+            .map(|n| GlassPiece { opacity: self.milk[n].min(1.0), ..piece(n) })
+            .collect();
+        [(look, clear), ("frosted", milky)]
+            .into_iter()
+            .filter(|(_, pieces)| !pieces.is_empty())
+            .map(|(look, pieces)| Glass::new(look, pieces))
+            .collect()
+    }
+}
+
+/// Water glass over whatever is below it. ShojiWM draws it where it can, under the plane that this is
+/// on, and otherwise the clock does, over what the window has drawn before it.
 pub fn water(ui: Ui, f: impl Fn() -> Drops + 'static) -> Div {
-    div().pointer_events_none().fill(move || {
+    let drops = std::rc::Rc::new(f);
+    let own = drops.clone();
+    let glass = move || if glass_available() { drops().glass(ui) } else { Vec::new() };
+    div().pointer_events_none().glass(glass).fill(move || {
+        if glass_available() {
+            return None;
+        }
+        let f = &own;
         let m = ui.mats.get().water;
         let p = ui.pal.get();
         let drops = f();
@@ -177,15 +240,41 @@ pub fn water(ui: Ui, f: impl Fn() -> Drops + 'static) -> Div {
             let little = back.clone().blur(m.sigma().max(0.3));
             WATER.params(params).inputs([back.clone(), little, back.blur(14.0)])
         };
-        paint.reach(m.bend() * 60.0 + m.split() + 2.0)
+        Some(paint.reach(m.bend() * 60.0 + m.split() + 2.0))
     })
 }
 
-/// How a piece of water glass answers the pointer: it swells a little under it, gives when it is
-/// pressed and springs back. The less flow, the less of that.
-pub fn swell(ui: Ui, i: Interaction) -> Animated<f32> {
+/// How a piece of water glass answers the pointer.
+#[derive(Clone, Copy)]
+pub struct Feel {
+    by: Animated<f32>,
+    press: Animated<f32>,
+}
+
+impl Feel {
+    /// How much bigger it is on each side.
+    pub fn get(&self) -> f32 {
+        self.by.get()
+    }
+    /// How much it is pressed, for `Drops::press`. It wobbles on the way back.
+    pub fn press(&self) -> f32 {
+        self.press.get()
+    }
+}
+
+/// It swells a little under the pointer, gives when it is pressed and springs back. The less flow, the
+/// less of that. Glass of ShojiWM also swells and lights up where it is pressed.
+pub fn swell(ui: Ui, i: Interaction) -> Feel {
     let spring = ui.home();
-    follow(
+    let press = animated(0.0_f32);
+    effect(move || {
+        let on = i.pressed();
+        let (to, way) = if on { (1.0, Spring::from_ratio(900.0, 0.8)) } else { (0.0, Spring::from_ratio(320.0, 0.42)) };
+        if on || press.get_untracked() != 0.0 {
+            press.spring_to(to, way);
+        }
+    });
+    let by = follow(
         move || {
             let loose = Flow::of(ui.mats.get().water.flow).loose();
             match (i.pressed(), i.hovered()) {
@@ -195,7 +284,8 @@ pub fn swell(ui: Ui, i: Interaction) -> Animated<f32> {
             }
         },
         spring,
-    )
+    );
+    Feel { by, press }
 }
 
 /// The colour of a button's glass, by what the button does.
@@ -221,6 +311,13 @@ const TINTS: [(Tint, [u32; 2], [u32; 2]); 3] = [
 
 /// How solid the coloured glass is.
 const FULL: f32 = 0.92;
+
+/// What the buttons of `split_button` are made of.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Made {
+    Glass,
+    Flat,
+}
 
 /// The colour of the glass as `what` changes, for `Drops::tint`, and of the words on it. One clears
 /// before the next one comes in, as green and red are brown together.
@@ -378,11 +475,12 @@ fn gives_way(word: impl Fn() -> &'static str + 'static) -> (Signal<&'static str>
     (said, seen)
 }
 
-/// The button that something is started with, in water glass: one at rest, which another drops out
-/// of. `apart` is how long they have been parting, which `drop_out` moves. Of each: what is written on
+/// The button that something is started with, in water glass or flat: one at rest, which another drops
+/// out of. `apart` is how long they have been parting, which `drop_out` moves. Of each: what is written on
 /// it and its colour, and what it does.
 pub fn split_button(
     ui: Ui,
+    made: Made,
     at: impl Fn() -> Pair + Copy + 'static,
     apart: Animated<f32>,
     first: (
@@ -404,7 +502,7 @@ pub fn split_button(
         tinted(ui, move || word().1),
         tinted(ui, move || other_word().1),
     );
-    let glass = water(ui, move || {
+    let drops = move || {
         let (p, s) = (pair.get(), now.get());
         let (x, line, half) = (wide(&p), ROOM + p.tall * 0.5, p.tall * 0.5);
         let mut d = Drops {
@@ -420,12 +518,34 @@ pub fn split_button(
             d.reach[3] = ui.mats.get().water.merge_distance * 2.2 * s.neck;
         }
         d.inks = [ui.pal.get().dark; PIECES];
+        (d.press[2], d.press[3]) = (swells[0].press(), swells[1].press());
+        d.from = (p.x - x, p.y - p.tall * 0.5 - ROOM);
         d.tint[2] = tint().0;
         // It comes out in the colour of the first one, and takes its own as it opens.
         let own = other_tint().0;
         d.tint[3] = std::array::from_fn(|i| mix(d.tint[2][i], own[i], s.open));
         d
-    })
+    };
+    let ground = match made {
+        Made::Glass => water(ui, drops),
+        Made::Flat => div().pointer_events_none().fill(move || {
+            let d = drops();
+            // As solid as they come, over the grey of one that is plain.
+            let plain = ui.pal.get().raised;
+            let solid = |t: [f32; 4]| {
+                let k = (t[3] / FULL).clamp(0.0, 1.0);
+                let of = |c: f32, i: usize| c * (1.0 - k) + t[i] / FULL;
+                Color { r: of(plain.r, 0), g: of(plain.g, 1), b: of(plain.b, 2), a: 1.0 }
+            };
+            PAIR.params(PairParams {
+                first: d.pieces[2],
+                second: d.pieces[3],
+                own: solid(d.tint[2]),
+                other: solid(d.tint[3]),
+                reach: d.reach[3],
+            })
+        }),
+    }
     .absolute()
     .dyn_style(move |s| {
         let p = pair.get();
@@ -503,7 +623,7 @@ pub fn split_button(
         .absolute()
         .inset(0.0)
         .pointer_events_none()
-        .child(glass)
+        .child(ground)
         .child(one.pointer_events_auto())
         .child(other.pointer_events_auto())
 }
@@ -537,6 +657,7 @@ mod tests {
 #[cfg(test)]
 #[test]
 fn the_shaders_are_valid() {
+    anti_webui::wgpu::check_shader(&PAIR).unwrap();
     anti_webui::wgpu::check_shader(&CLEAR).unwrap();
     anti_webui::wgpu::check_shader(&WATER).unwrap();
 }

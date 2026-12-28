@@ -2,10 +2,11 @@
 
 use crate::alarm::{self, ROW};
 use crate::alarms::{Alarm, DAYS, NAME, SOUNDS, Sound, clock, read_clock};
-use crate::cards::{fit, name_text};
+use crate::cards::{MARK, fit, mark, name_text};
 use crate::choose;
 use crate::controls::{icon, press};
-use crate::material::mix;
+use crate::lens::{REGULAR, toggle};
+use crate::material::step;
 use crate::sound::Playing;
 use crate::stopwatch::numbers;
 use crate::time;
@@ -218,32 +219,6 @@ fn line() -> Div {
         .font_weight(FontWeight::SEMIBOLD)
 }
 
-fn switch(ui: Ui, on: Memo<bool>, says: &'static str, act: impl Fn() + 'static) -> Div {
-    let hand = Interaction::new();
-    let slide = follow(move || if on.get() { 1.0_f32 } else { 0.0 }, Spring::from_ratio(420.0, 0.9));
-    // The knob gets longer under the finger.
-    let long = follow(move || if hand.pressed() { 6.0_f32 } else { 0.0 }, Transition::ms(140).ease_out());
-    let s = div()
-        .relative()
-        .flex_none()
-        .w(52.0)
-        .h(30.0)
-        .rounded(15.0_f32)
-        .interaction(hand)
-        .dyn_style(move |s| {
-            let p = ui.pal.get();
-            s.bg(p.ink.with_alpha(0.14).mix(p.accent, slide.get().clamp(0.0, 1.0)))
-        })
-        .child(div().absolute().top(3.0).h(24.0).rounded(12.0_f32).dyn_style(move |s| {
-            let (p, t, l) = (ui.pal.get(), slide.get(), long.get());
-            let off = Color::WHITE.mix(p.ink, p.dark);
-            s.left(mix(3.0, 25.0 - l, t)).w(24.0 + l).bg(off.mix(p.ground, t.clamp(0.0, 1.0)))
-        }))
-        .access(move |a| a.role(Role::Switch).label(says).checked(on.get()))
-        .on_click(move |_| act());
-    press(ui, s)
-}
-
 /// Its sound, which opens the page to pick another one, and whether and how long it snoozes.
 fn lines(ui: Ui, id: u64, alarm: One) -> [Div; 2] {
     let all = ui.alarms;
@@ -295,9 +270,10 @@ fn lines(ui: Ui, id: u64, alarm: One) -> [Div; 2] {
         .child(step("−", "Snooze shorter", false))
         .child(text(move || format!("{} min", alarm.with(|a| a.nap))).w(50.0).text_align(TextAlign::Center))
         .child(step("+", "Snooze longer", true));
-    let snooze = line().child("Snooze").child(div().flex_1()).child(nap).child(switch(ui, on, "Snooze", move || {
-        all.change(id, |a, _| a.snooze = !a.snooze);
-    }));
+    let snooze = line().child("Snooze").child(div().flex_1()).child(nap).child(
+        toggle(ui.pal, REGULAR, Binding::new(move || on.get(), move |v| all.change(id, |a, _| a.snooze = v)))
+            .access(|a| a.label("Snooze")),
+    );
     [press(ui, sound), snooze]
 }
 
@@ -479,7 +455,7 @@ pub fn head(ui: Ui, id: u64, alarm: One, open: Memo<bool>) -> Div {
         ));
     let room = move || {
         let wide = all.wide();
-        wide - if low.get() { 16.0 + 92.0 + 8.0 + 92.0 } else { 24.0 + 108.0 + 12.0 + 104.0 + 120.0 }
+        wide - if low.get() { 16.0 + 92.0 + 8.0 + 102.0 } else { 24.0 + 108.0 + 12.0 + 104.0 + 120.0 }
     };
     let words = div()
         .flex_1()
@@ -532,22 +508,30 @@ pub fn head(ui: Ui, id: u64, alarm: One, open: Memo<bool>) -> Div {
     .dyn_style(move |s| {
         s.text_color(ui.pal.get().muted)
     });
+    // In Edit it gets smaller and the mark takes its place.
+    let there = move || {
+        let row = if low.get() { 1.0 } else { all.stage_row(id) };
+        alarm::toggled(row) * (1.0 - step(0.0, 0.6, ui.split.get()))
+    };
+    let flip = toggle(ui.pal, REGULAR, Binding::new(move || on.get(), move |v| all.change(id, |a, now| a.turn(v, now))))
+        .access(move |a| a.label(alarm.with(alarm::label)))
+        .disabled(move || ui.editing.get());
     let flip = div()
         .absolute()
         .right(20.0)
-        .top((ROW - 34.0) * 0.5)
-        .w(60.0)
-        .h(34.0)
-        .rounded(17.0_f32)
-        .access(move |a| a.role(Role::Switch).label(alarm.with(alarm::label)).checked(on.get()))
-        .on_click(move |e| {
-            e.stop_propagation();
-            if ui.editing.get_untracked() {
-                all.pick(id);
-            } else {
-                all.change(id, |a, now| a.turn(!a.on, now));
-            }
-        });
+        .top((ROW - 28.0) * 0.5)
+        .dyn_style(move |s| {
+            let much = there();
+            if much <= 0.0 { s.hidden() } else if much < 1.0 { s.opacity(much).scale(0.6 + 0.4 * much) } else { s }
+        })
+        // The row under it isn't pressed as well.
+        .on_click(|e| e.stop_propagation())
+        .child(flip);
+    let picked = memo(move || all.picked.with(|p| p.contains(&id)));
+    let mark = mark(ui, picked, || ((ROW - MARK) * 0.5, 51.5 - MARK * 0.5), move || {
+        let p = ui.pal.get();
+        (p.ink, p.accent, p.ground)
+    });
     div()
         .relative()
         .w_full()
@@ -559,7 +543,8 @@ pub fn head(ui: Ui, id: u64, alarm: One, open: Memo<bool>) -> Div {
         .child(time_of)
         .child(words)
         .child(when)
-        .child(press(ui, flip))
+        .child(flip)
+        .child(mark)
         // It opens from the keyboard as well.
         .child(
             press(ui, div())

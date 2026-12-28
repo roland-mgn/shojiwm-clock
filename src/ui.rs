@@ -1,6 +1,6 @@
 //! What the window knows, and how its parts are put together.
 //!
-//! The window is solid. The sections are a rail of water glass at the left edge, or a bar of it at
+//! The window is solid. The sections are a bar of water glass with their names at the top, or a bar of it at
 //! the bottom of a narrow window. That, the buttons and the search bar bend what is behind them in
 //! the window.
 
@@ -13,7 +13,7 @@ use crate::stopwatch::{self, Stopwatch};
 use crate::theme::{Palette, Scheme};
 use crate::timer::{self, Timers};
 use crate::world::Camera;
-use crate::{alarm_bar, alarms, bar, cards, rail, store, time, timers, world};
+use crate::{alarm_bar, alarms, bar, cards, store, tabs, time, timers, world};
 use anti_webui::prelude::*;
 use std::time::Duration;
 
@@ -47,6 +47,16 @@ impl Section {
     }
 }
 
+/// The planes over the window, for glass that ShojiWM draws. On each is what is on top of its glass. The
+/// lowest has the clocks of the cities, the dial of the stopwatch and the drops of the alarms.
+pub const FACES: u8 = 1;
+/// The world view, and a city card while it is dragged, over the clocks of the others.
+pub const OVER: u8 = 2;
+/// The clock of that card, and the switch of the world view.
+pub const LIFTED: u8 = 3;
+/// The sections, the buttons and the search.
+pub const CONTROLS: u8 = 4;
+
 pub type Cities = Vec<&'static City>;
 
 pub fn has(list: &[&'static City], c: &'static City) -> bool {
@@ -59,12 +69,13 @@ pub struct Ui {
     pub mats: Signal<Materials>,
     pub scheme: Signal<Scheme>,
     pub pal: Memo<Palette>,
-    /// ShojiWM draws frosted glass behind the window, so its ground is see-through.
-    pub glass: Signal<bool>,
+    /// How solid the window's ground is. ShojiWM draws glass behind the window where it can, which then
+    /// shows through.
+    pub solid: Signal<f32>,
 
     pub size: Signal<(f32, f32)>,
     pub section: Signal<Section>,
-    /// The window has no room for the rail next to the cards. There the sections are a bar at the
+    /// The window has no room for the names of the sections at the top. There they are a bar at the
     /// bottom.
     pub narrow: Memo<bool>,
     /// How far that bar has come up, 0 to 1.
@@ -88,6 +99,8 @@ pub struct Ui {
     pub searching: Signal<bool>,
     /// The search bar is open, with the list in it.
     pub seeking: Signal<bool>,
+    /// How far the search has got from its button to a bar, 0 to 1 and a little more.
+    pub wide: Animated<f32>,
     /// Which of the cities that were found Enter takes.
     pub pointed: Signal<usize>,
 
@@ -114,6 +127,8 @@ pub struct Ui {
     pub timers: Timers,
     /// What has the focus got it from the Tab key.
     pub tabbed: Signal<bool>,
+    /// Where the pointer is in the window, for the light that spreads from there in pressed glass.
+    pub touch: Signal<(f32, f32)>,
 }
 
 impl Ui {
@@ -136,7 +151,7 @@ impl Ui {
             mats,
             scheme,
             pal,
-            glass: signal(false),
+            solid: signal(1.0),
             size,
             section: signal(Section::Timezones),
             narrow,
@@ -151,6 +166,7 @@ impl Ui {
             query: signal(String::new()),
             searching: signal(false),
             seeking: signal(false),
+            wide: animated(0.0),
             pointed: signal(0),
             editing: signal(false),
             picked: signal(Vec::new()),
@@ -165,6 +181,7 @@ impl Ui {
             stopwatch: Stopwatch::new(),
             timers: Timers::new(),
             tabbed: signal(false),
+            touch: signal((0.0, 0.0)),
         }
     }
 
@@ -396,8 +413,8 @@ fn ask(ui: Ui) {
                 crate::shoji::keep(&s);
                 ui.scheme.set(s);
             }
-            News::Glass => ui.glass.set_if_changed(true),
-            News::Gone => ui.glass.set_if_changed(false),
+            News::Glass(solid) => ui.solid.set_if_changed(solid),
+            News::Gone => ui.solid.set_if_changed(1.0),
         }
     });
     effect(move || {
@@ -414,9 +431,6 @@ fn ask(ui: Ui) {
         });
     });
 }
-
-/// How solid the ground is over the frosted glass, which has a body of its own.
-const GROUND: f32 = 0.72;
 
 /// The corners of the window. One on all of the screen has none; a maximized one keeps them, as
 /// ShojiWM leaves a gap around it.
@@ -438,8 +452,7 @@ fn main_section(ui: Ui) -> Div {
         .inset(0.0)
         .overflow_hidden()
         .dyn_style(move |s| {
-            let much = if ui.glass.get() { GROUND } else { 1.0 };
-            s.rounded(corner(ui)).bg(ui.pal.get().ground.with_alpha(much))
+            s.rounded(corner(ui)).bg(ui.pal.get().ground.with_alpha(ui.solid.get()))
         })
         .child(show(timezones, move || cards::cards(ui)))
         .child(show(timezones, move || world::panel(ui)))
@@ -454,13 +467,13 @@ fn main_section(ui: Ui) -> Div {
                 .right(0.0)
                 .top(0.0)
                 .h(TOOLBAR)
-                .on_pointer_down(rail::move_window),
+                .on_pointer_down(tabs::move_window),
         )
         // Under the other controls, so that the open search bar is over it.
-        .child(rail::rail(ui))
-        .child(show(timezones, move || bar::bar(ui)))
+        .child(tabs::sections(ui).plane(CONTROLS))
+        .child(show(timezones, move || bar::bar(ui).plane(CONTROLS)))
         .child(show(timezones, move || cards::undo(ui)))
-        .child(show(alarms, move || alarm_bar::bar(ui)))
+        .child(show(alarms, move || alarm_bar::bar(ui).plane(CONTROLS)))
         .child(alarm::undo(ui))
         .child(timer::edit(ui))
         .child(timer::undo(ui))
@@ -496,7 +509,8 @@ fn preload() {
     crate::sky::preload();
     crate::controls::preload();
     crate::edges::preload();
-    rail::preload();
+    tabs::preload();
+    crate::lens::preload();
     stopwatch::preload();
     alarm::preload();
     timer::preload();
@@ -519,8 +533,8 @@ pub fn root() -> Div {
             set_timeout(Duration::from_secs(8), move || ui.deleted.set(None));
         }
     });
-    // The rail goes to the bottom when the window gets too narrow for it, and comes back with the
-    // room. A window that opens narrow has it there from the start.
+    // The sections go to the bottom when the window gets too narrow for their names, and come back with
+    // the room. A window that opens narrow has them there from the start.
     let open = memo(move || ui.size.get().0 >= 1.0);
     let settled = std::cell::Cell::new(false);
     effect(move || {
@@ -541,6 +555,10 @@ pub fn root() -> Div {
         .font_family(FONT)
         .select_none()
         .on_resized(move |w, h| ui.size.set((w, h)))
+        .on_pointer_move(move |e| {
+            let scale = window_scale().as_f32();
+            ui.touch.set_if_changed((e.position.x / scale, e.position.y / scale));
+        })
         .dyn_style(move |s| s.text_color(ui.pal.get().ink))
         .on_key_down(move |e| {
             if e.key == Key::Named(NamedKey::Tab) {
@@ -562,7 +580,7 @@ pub fn root() -> Div {
             e.prevent_default();
         })
         .child(main_section(ui))
-        .child(rail::window_buttons(ui))
+        .child(tabs::window_buttons(ui))
         .child(edge(ui))
 }
 

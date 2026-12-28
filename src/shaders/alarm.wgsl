@@ -104,15 +104,13 @@ fn drawn(p: vec2<f32>, stars: bool) -> vec4<f32> {
         let b = params.rows[i];
         if (abs(p.y - b.y) > b.w + 1.0) { continue; }
         let s = params.states[i];
-        // It fades out at the edge that the list goes under, and in as it opens.
-        let edge = params.view.y;
-        let seen = smoothstep(0.02, 0.2, s.z) * mix(1.0, smoothstep(edge - 4.0, edge + 12.0, p.y), s.z);
+        // It comes in as it opens, and ends where the list is cut off. In the list there is a card only
+        // for one that is open, picked or under the pointer.
+        let seen = smoothstep(0.02, 0.2, s.z) * step(params.view.y, p.y);
+        let card = max(max(s.y, s.w), 1.0 - smoothstep(0.75, 1.0, s.z));
         var k = mix(params.card, params.raised, s.y);
         k = mix(k, params.accent, 0.26 * s.w);
-        // The groove that its drop slides in.
-        let groove = piece(p, vec4<f32>(b.x + b.z - 50.0, b.y - b.w + 34.0, 30.0, 17.0), 17.0);
-        k = mix(k, mix(params.groove, params.accent, s.x), covers(groove) * smoothstep(0.75, 1.0, s.z));
-        c = mix(c, vec4<f32>(k, 1.0), covers(piece(p, b, params.shape.x)) * seen);
+        c = mix(c, vec4<f32>(k, 1.0), covers(piece(p, b, params.shape.x)) * seen * card);
     }
     return c;
 }
@@ -204,18 +202,18 @@ fn paint(f: Frag) -> vec4<f32> {
         v = mix(v, vec3<f32>(1.0), inside * (0.45 + 0.55 * abs(light)) * coherence * params.look.w * mix(0.60, 0.24, theme));
         c = mix(c, vec4<f32>(v, 1.0), covers(d));
     }
-    // What is in the drops: the system colour where one rings within a day. In a row, where it lies on
-    // that colour, the ground.
+    // What is in the drops: the system colour where one rings within a day.
     if (d < 6.0) {
         for (var i = 0; i < count; i++) {
             let b = params.drops[i];
             let far = length(p - b.xy);
             let ink = params.inks[i];
-            c = mix(c, vec4<f32>(mix(params.accent, params.on_accent, ink.y), 1.0), covers(far - b.w) * min(b.w, 1.0));
+            c = mix(c, vec4<f32>(params.accent, 1.0), covers(far - b.w) * min(b.w, 1.0));
             // The line around one that is picked.
-            c = mix(c, vec4<f32>(params.accent, 1.0), covers(abs(far - b.z - 3.5) - 1.25) * ink.z);
+            c = mix(c, vec4<f32>(params.accent, 1.0), covers(abs(far - b.z - 3.5) - 1.25) * ink.y);
         }
     }
     // Without it the steps of the slow gradients show.
-    return vec4<f32>(c.rgb + (hash(f.ipx, 9u) - 0.5) / 255.0 * c.a, c.a);
+    c = vec4<f32>(c.rgb + (hash(f.ipx, 9u) - 0.5) / 255.0 * c.a, c.a);
+    return select(c, c * melt(p.y, params.ends, params.much), p.y >= params.view.y);
 }

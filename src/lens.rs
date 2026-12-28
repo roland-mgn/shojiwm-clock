@@ -9,6 +9,7 @@
 use crate::controls::outlined;
 use crate::material::{mix, step};
 use crate::theme::Palette;
+use crate::ui::FACES;
 use anti_webui::core::animation::set_timeout;
 use anti_webui::prelude::*;
 use std::time::Duration;
@@ -153,17 +154,15 @@ impl Bead {
             .dyn_style(move |s| if self.keyed.get() { outlined(s, &pal.get()) } else { s })
     }
 
-    /// The track and the drop on it. `at` is the middle of the drop and `wide` the length of the track,
-    /// `held` whether something holds it.
-    fn draw(
+    /// How far it has swelled and how much longer it is, when its middle is `at`, it goes no further than
+    /// `ends` without being pushed, and `held` says whether something holds it.
+    fn moves(
         self,
-        pal: Memo<Palette>,
         k: f32,
-        kind: Kind,
-        wide: Memo<f32>,
         at: impl Fn() -> f32 + Copy + 'static,
+        ends: impl Fn() -> (f32, f32) + 'static,
         held: impl Fn() -> bool + 'static,
-    ) -> Div {
+    ) -> (Animated<f32>, Animated<f32>) {
         let up = memo(move || held() || self.busy.get());
         let swell = animated(0.0_f32);
         effect(move || {
@@ -184,7 +183,7 @@ impl Bead {
             if self.alone.get() {
                 return glides(speed, before);
             }
-            let (low, high) = kind.ends(wide.get(), k);
+            let (low, high) = ends();
             answers(speed, before, (at() - high).max(low - at()).max(0.0) / k)
         });
         let long = animated(0.0_f32);
@@ -192,7 +191,50 @@ impl Bead {
             let ratio = if self.alone.get_untracked() { 0.75 } else { 1.0 };
             long.spring_to(shaped.get(), Spring::from_ratio(900.0, ratio));
         });
-        div().absolute().inset(-ROOM).pointer_events_none().fill(move || {
+        (swell, long)
+    }
+
+    /// The track and the drop on it. `at` is the middle of the drop and `wide` the length of the track,
+    /// `held` whether something holds it.
+    fn draw(
+        self,
+        pal: Memo<Palette>,
+        k: f32,
+        kind: Kind,
+        wide: Memo<f32>,
+        at: impl Fn() -> f32 + Copy + 'static,
+        held: impl Fn() -> bool + 'static,
+    ) -> Div {
+        let (swell, long) = self.moves(k, at, move || kind.ends(wide.get(), k), held);
+        // ShojiWM draws the drop while it is clear: over the track, and over what is behind that.
+        let own = memo(move || glass_available() && step(0.05, 0.75, swell.get()) > 0.0);
+        let shaped = move || {
+            let swell = swell.get();
+            let (w, h) = shape(swell, long.get() * swell.clamp(0.0, 1.0));
+            ([ROOM + at(), ROOM + TOGGLE.1 * k * 0.5, w * k, h * k], step(0.05, 0.75, swell))
+        };
+        let drop = div().absolute().inset(0.0).pointer_events_none().plane(FACES);
+        let drop = drop.glass(move || {
+            if !own.get() {
+                return Vec::new();
+            }
+            let ([x, y, w, h], clear) = shaped();
+            let zoom = if matches!(kind, Kind::Toggle) { SHRINK } else { 1.0 };
+            let piece = GlassPiece {
+                rect: [x - w, y - h, 2.0 * w, 2.0 * h],
+                radius: w.min(h),
+                ink: pal.get().dark,
+                opacity: clear,
+                view: [zoom, zoom, 0.0],
+                ..GlassPiece::default()
+            };
+            vec![Glass::new("clear", [piece])]
+        });
+        let drop = drop.fill(move || {
+            let (piece, clear) = shaped();
+            (own.get() && clear < 1.0).then(|| crate::tabs::flat(piece, Color::WHITE.with_alpha(1.0 - clear)))
+        });
+        div().absolute().inset(-ROOM).pointer_events_none().child(drop).fill(move || {
             let (p, x, swell) = (pal.get(), at(), swell.get());
             // The white one at rest keeps its shape, also when its track changes under it.
             let (w, h) = shape(swell, long.get() * swell.clamp(0.0, 1.0));
@@ -213,11 +255,213 @@ impl Bead {
                 on,
                 off,
                 dots: p.ink.with_alpha(0.5).premultiplied(),
-                piece: [x, 0.0, w * k, h * k],
+                // Out of the way while it isn't drawn here.
+                piece: [if own.get() { -1e4 } else { x }, 0.0, w * k, h * k],
                 look: [step(0.05, 0.75, swell), zoom, BEND * k * thin * thin, RIM * k * thin],
                 more: [x, kind.marks() as f32, p.dark, REST.0 * k],
                 room: [-ROOM, -(TOGGLE.1 * k * 0.5 + ROOM), shadow, mix(0.17, 0.22, p.dark)],
             })
+        })
+    }
+}
+
+#[derive(ShaderParams, Clone, Copy)]
+struct DropParams {
+    /// The middle and half the size of the drop.
+    piece: [f32; 4],
+    /// How far from the middle nothing gets thinner, half the thickness of the bar, and how thick it
+    /// looks in the drop.
+    bar: [f32; 3],
+    /// How clear it is, the theme, how far it bends and how wide its rim is.
+    look: [f32; 4],
+    ground: [f32; 3],
+}
+
+static DROP: Shader<DropParams> = Shader::new("drop", include_str!("shaders/drop.wgsl"));
+
+pub fn preload() {
+    LENS.preload();
+    DROP.preload();
+}
+
+/// How much bigger than the pill at rest the drop of a `Picker` is on each side.
+const GROWS: f32 = 6.0;
+/// How far it sticks out over the bar.
+const OUT: f32 = 4.0;
+/// How thick the bar looks in it, and how far from its middle the words are.
+const THIN: f32 = 0.867;
+const WORDS: f32 = 8.0;
+/// How much wider the bar gets while it is held, and the most it leans to a side.
+const WIDER: f32 = 0.03;
+const LEAN: f32 = 4.0;
+
+/// One of several in a bar, picked by a drop: a pill behind the one that is picked, which turns into
+/// clear glass on its way to another one or in a hand. Everything is measured in the box of the bar.
+/// The look is that of the clock of iPadOS 26, measured in `notes.md` as L42.
+#[derive(Clone, Copy)]
+pub struct Picker {
+    bead: Bead,
+    /// The one it is at or on its way to.
+    shown: Signal<usize>,
+    /// Where it is held, if it is dragged, and where it was taken from.
+    drag: Signal<Option<f32>>,
+    from: Signal<f32>,
+    count: usize,
+    /// Its middle, which of them that is at, also between two, and the middle and half the size of the
+    /// pill there.
+    at: Memo<f32>,
+    n: Memo<f32>,
+    pill: Memo<[f32; 4]>,
+    /// The middles of the first and the last one.
+    ends: Memo<(f32, f32)>,
+    swell: Animated<f32>,
+    long: Animated<f32>,
+}
+
+/// Which place a middle is at, also between two of them.
+fn nearest(x: f32, count: usize, middle: impl Fn(f32) -> f32) -> f32 {
+    for n in 1..count {
+        let (a, b) = (middle(n as f32 - 1.0), middle(n as f32));
+        if x < b || n == count - 1 {
+            return (n as f32 - 1.0 + (x - a) / (b - a).max(0.01)).clamp(0.0, count as f32 - 1.0);
+        }
+    }
+    0.0
+}
+
+impl Picker {
+    /// `chosen` is the one that is picked, and `place` says where the pill of each is, the middle and
+    /// half the size, also between two of them. `held` is whether the bar is pressed.
+    pub fn new(
+        count: usize,
+        chosen: impl Fn() -> usize + 'static,
+        place: impl Fn(f32) -> [f32; 4] + Copy + 'static,
+        held: impl Fn() -> bool + 'static,
+    ) -> Self {
+        let bead = Bead::new();
+        let shown = signal(untrack(&chosen));
+        let drag = signal(None::<f32>);
+        let base = move |n: usize| place(n as f32)[0];
+        let at = memo(move || drag.get().unwrap_or_else(|| base(shown.get())) + bead.gap());
+        // Whatever picks another one, it goes there by itself.
+        effect(move || {
+            let (to, was) = (chosen(), shown.get_untracked());
+            if to != was {
+                bead.from(untrack(|| base(was) - base(to)));
+                shown.set(to);
+                bead.stir(CLICK);
+            }
+        });
+        let n = memo(move || nearest(at.get(), count, |n| place(n)[0]));
+        let ends = memo(move || (base(0), base(count - 1)));
+        let (swell, long) = bead.moves(1.0, move || at.get(), move || ends.get(), move || held() || drag.get().is_some());
+        let pill = memo(move || {
+            let [_, y, w, h] = place(n.get());
+            [at.get(), y, w, h]
+        });
+        Self { bead, shown, drag, from: signal(0.0), count, at, n, pill, ends, swell, long }
+    }
+
+    /// How much of the pill or the drop is over the one at `n`, 0 to 1.
+    pub fn over(&self, n: usize) -> f32 {
+        (1.0 - (self.n.get() - n as f32).abs()).clamp(0.0, 1.0)
+    }
+
+    /// How much wider the bar is, and how far to the side it leans.
+    pub fn pulls(&self) -> (f32, f32) {
+        let (low, high) = self.ends.get();
+        let (x, swell) = (self.at.get(), self.swell.get().clamp(0.0, 1.2));
+        let past = (x - high).max(0.0) + (x - low).min(0.0);
+        let side = (x - (low + high) * 0.5) / ((high - low) * 0.5).max(1.0);
+        (1.0 + WIDER * swell, swell * (LEAN * 0.5 * side.clamp(-1.0, 1.0) + past).clamp(-LEAN, LEAN))
+    }
+
+    fn clear(&self) -> f32 {
+        step(0.05, 0.75, self.swell.get())
+    }
+
+    /// What is behind the names, and the drop over them, for a bar that is `tall`. `room` is how far
+    /// around the bar the drop may go.
+    pub fn drawn(self, pal: Memo<Palette>, tall: f32, light: impl Fn() -> f32 + Copy + 'static, room: f32) -> (Div, Div) {
+        let size = move || {
+            let [x, y, w, h] = self.pill.get();
+            let swell = self.swell.get().max(-0.15);
+            let long = self.long.get() * swell.clamp(0.0, 1.0);
+            let (w, h) = (w + GROWS * swell + HELD.0 * long, mix(h, tall * 0.5 + OUT, swell) / (1.0 + 0.6 * long));
+            [x + self.pulls().1, y, w, h]
+        };
+        let pill = div().absolute().inset(0.0).pointer_events_none().fill(move || {
+            let at = size();
+            let much = (1.0 - self.clear()) * mix(0.10, 0.69, light());
+            crate::tabs::flat(at, Color::BLACK.with_alpha(much))
+        });
+        let drop = div().absolute().inset(-room).pointer_events_none().dyn_style(move |s| {
+            // Reading the window costs a little, and at rest there is nothing to see of it.
+            if self.clear() <= 0.0 { s.hidden() } else { s }
+        });
+        let drop = drop.glass(move || {
+            if !glass_available() || self.clear() <= 0.0 {
+                return Vec::new();
+            }
+            let [x, y, w, h] = size();
+            let piece = GlassPiece {
+                rect: [x + room - w, y + room - h, 2.0 * w, 2.0 * h],
+                radius: h,
+                ink: light(),
+                opacity: self.clear(),
+                view: [1.0, THIN, WORDS],
+                ..GlassPiece::default()
+            };
+            vec![Glass::new("clear", [piece])]
+        });
+        let drop = drop.fill(move || {
+            if glass_available() {
+                return None;
+            }
+            let ([x, y, w, h], ground) = (size(), pal.get().ground);
+            let paint = DROP.params(DropParams {
+                piece: [x + room, y + room, w, h],
+                bar: [WORDS, tall * 0.5, THIN],
+                look: [self.clear(), light(), 6.0, 10.0],
+                ground: [ground.r, ground.g, ground.b],
+            })
+            .inputs([Image::backdrop()])
+            .reach(12.0);
+            Some(paint)
+        });
+        (pill, drop)
+    }
+
+    /// Has it dragged across the bar `d`, and what it is let go over picked.
+    pub fn grabbed(self, d: Div, pick: impl Fn(usize) + 'static) -> Div {
+        d.on_grab(move |e| match e.phase {
+            GrabPhase::Start => {
+                self.bead.alone.set(false);
+                let (x, [_, _, w, _]) = (untrack(|| self.at.get()), untrack(|| self.pill.get()));
+                let hand = e.local.x / untrack(window_scale).as_f64() as f32 - e.total.x;
+                // Held anywhere else, it comes there.
+                let to = if (hand - x).abs() <= w + GROWS { x } else { hand };
+                self.from.set(to);
+                self.drag.set(Some(to));
+                self.bead.from(x - untrack(|| self.at.get()));
+            }
+            GrabPhase::Move => {
+                let x = self.from.get_untracked() + e.total.x;
+                let (low, high) = untrack(|| self.ends.get());
+                let c = x.clamp(low, high);
+                self.drag.set(Some(c + give(x - c)));
+            }
+            GrabPhase::End | GrabPhase::Cancel => {
+                let x = untrack(|| self.at.get());
+                let n = match e.phase {
+                    GrabPhase::End => untrack(|| self.n.get()).round() as usize,
+                    _ => self.shown.get_untracked(),
+                };
+                self.shown.set(n.min(self.count - 1));
+                self.drag.set(None);
+                self.bead.from(x - untrack(|| self.at.get()));
+                pick(n);
+            }
         })
     }
 }
@@ -380,6 +624,16 @@ mod tests {
     #[test]
     fn the_shader_is_valid() {
         anti_webui::wgpu::check_shader(&LENS).unwrap();
+        anti_webui::wgpu::check_shader(&DROP).unwrap();
+    }
+
+    #[test]
+    fn a_place_between_two_is_between_their_numbers() {
+        // As wide as the names at the top.
+        let middle = |n: f32| [49.0, 124.0, 199.0, 274.0][n as usize];
+        for (x, n) in [(-20.0, 0.0), (49.0, 0.0), (86.5, 0.5), (124.0, 1.0), (236.5, 2.5), (274.0, 3.0), (400.0, 3.0)] {
+            assert!((nearest(x, 4, middle) - n).abs() < 0.01, "{x}");
+        }
     }
 
     use anti_webui::core::Ui;

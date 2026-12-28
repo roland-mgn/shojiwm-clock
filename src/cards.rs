@@ -3,14 +3,14 @@
 
 use crate::cities::City;
 use crate::controls::{icon, press, ringed};
-use crate::edges::edges;
+use crate::edges::{Melt, cut, melting};
 use crate::face::face;
 use crate::material::{Flow, mix, step};
-use crate::sky::{self, Place, Sky};
+use crate::sky::{self, Place};
 use crate::theme::on_sky;
 use crate::time::{Reading, read};
-use crate::metrics::{BESIDE_RAIL, CONTROL, TEXT, TOOLBAR};
-use crate::ui::{FONT, Ui, corner, has};
+use crate::metrics::{CONTROL, TEXT, TOOLBAR};
+use crate::ui::{CONTROLS, FACES, FONT, LIFTED, OVER, Ui, corner, has};
 use crate::world::LAND;
 use anti_webui::core::svg::measure_text;
 use anti_webui::prelude::*;
@@ -28,7 +28,7 @@ const PAD: f32 = 12.0;
 const BESIDE: (f32, f32) = (14.0, 10.0);
 const END: (f32, f32) = (18.0, 14.0);
 /// The size of the mark of a picked card.
-const MARK: f32 = 24.0;
+pub const MARK: f32 = 24.0;
 /// How strong the thin light line along the edge of a card is.
 const EDGE: f32 = 0.1;
 /// Behind white words. The sky is light where they are by day, and with this they can still be read.
@@ -51,17 +51,16 @@ pub fn margin(room: f32) -> f32 {
 }
 
 impl Grid {
-    /// Tall cards, with the clock above the words. They are next to the rail.
+    /// Tall cards, with the clock above the words.
     pub fn tall(room: f32) -> Self {
         let (margin, gap) = (margin(room), 16.0);
-        let left = BESIDE_RAIL;
-        let inner = (room - left - margin).max(120.0);
+        let inner = (room - 2.0 * margin).max(120.0);
         let least = mix(NARROWEST.0, NARROWEST.1, ((room - 1120.0) / 900.0).clamp(0.0, 1.0));
         let columns = ((inner + gap) / (least + gap)).floor().max(1.0);
         let width = (inner - gap * (columns - 1.0)) / columns;
         let disc = (width * 0.64).clamp(80.0, 216.0).round();
         Self {
-            left,
+            left: margin,
             margin,
             gap,
             columns: columns as usize,
@@ -96,7 +95,7 @@ impl Grid {
     }
 
     /// Which place the middle of a card at this corner is over.
-    fn place(&self, (x, y): (f32, f32), count: usize) -> usize {
+    pub fn place(&self, (x, y): (f32, f32), count: usize) -> usize {
         let column = ((x - self.left + self.width * 0.5) / (self.width + self.gap)).floor();
         let row = ((y + self.height * 0.5) / (self.height + self.gap)).floor();
         let column = column.clamp(0.0, (self.columns - 1) as f32) as usize;
@@ -218,6 +217,7 @@ pub fn cards(ui: Ui) -> Div {
         let (g, n) = (grid.get(), ui.cities.get().len());
         ABOVE + mix(g.tall.all(n), g.low.all(n), ui.low.get()) + 24.0 + ui.floor()
     });
+    let melt = memo(move || Melt::of(ui, ui.scrolled.get(), tall.get(), 0.0));
     let list = div()
         .absolute()
         .left(0.0)
@@ -236,7 +236,7 @@ pub fn cards(ui: Ui) -> Div {
                     for_each(
                         move || ui.cities.get(),
                         |c| std::ptr::from_ref(*c) as usize,
-                        move |c| card(ui, c, grid),
+                        move |c| card(ui, c, grid, melt),
                     )
                     .enter(|s| s.opacity(0.0_f32).scale(0.86_f32))
                     .exit(|s| s.opacity(0.0_f32).scale(0.86_f32))
@@ -244,7 +244,6 @@ pub fn cards(ui: Ui) -> Div {
                 ),
         );
 
-    let [top, bottom] = edges(ui, ui.scrolled, tall);
     div()
         .absolute()
         .inset(0.0)
@@ -257,36 +256,49 @@ pub fn cards(ui: Ui) -> Div {
                 s
             }
         })
-        .child(list)
-        .child(top)
-        .child(bottom)
-        .child(show(
+        .child(melting(list, move || melt.get()))
+        .child(empty(
+            ui,
             move || ui.cities.get().is_empty() && !ui.world.get(),
-            move || {
-                div()
-                    .absolute()
-                    .inset(0.0)
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .justify_center()
-                    .gap(6.0_f32)
-                    .px(24.0_f32)
-                    .dyn_style(move |s| s.pb(ui.floor()))
-                    .pointer_events_none()
-                    .child(
-                        text("No cities yet")
-                            .text_size(22.0_f32)
-                            .font_weight(FontWeight::SEMIBOLD),
-                    )
-                    .child(
-                        text("Search for one above, then press Enter to add it.")
-                            .text_size(TEXT)
-                            .text_align(TextAlign::Center)
-                            .dyn_style(move |s| s.text_color(ui.pal.get().muted)),
-                    )
-            },
+            "No cities yet",
+            "Search for one above, then press Enter to add it.",
         ))
+}
+
+/// What a list says that has nothing in it.
+pub fn empty(
+    ui: Ui,
+    there: impl Fn() -> bool + 'static,
+    what: &'static str,
+    how: &'static str,
+) -> Show {
+    show(
+        there,
+        move || {
+            div()
+                .absolute()
+                .inset(0.0)
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(6.0_f32)
+                .px(24.0_f32)
+                .dyn_style(move |s| s.pb(ui.floor()))
+                .pointer_events_none()
+                .child(
+                    text(what)
+                        .text_size(22.0_f32)
+                        .font_weight(FontWeight::SEMIBOLD),
+                )
+                .child(
+                    text(how)
+                        .text_size(TEXT)
+                        .text_align(TextAlign::Center)
+                        .dyn_style(move |s| s.text_color(ui.pal.get().muted)),
+                )
+        },
+    )
 }
 
 /// The words of a card, for measuring them too.
@@ -390,7 +402,7 @@ fn line(s: Style, (x, y): (f32, f32), size: f32) -> Style {
         .line_height(LineHeight::Px(high))
 }
 
-fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
+fn card(ui: Ui, c: &'static City, grid: Memo<Grids>, melt: Memo<Melt>) -> Div {
     let index = memo(move || ui.cities.get().iter().position(|l| std::ptr::eq(*l, c)));
     let picked = memo(move || has(&ui.picked.get(), c));
     let held = signal(false);
@@ -464,8 +476,24 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
         },
         Transition::ms(140).ease_out(),
     );
+    // Dragged, it is over the clocks of the others.
+    let up = memo(move || held.get() || lift.get() > 0.01);
+    // The clock is a disc of glass on the sky.
+    let clock = move || {
+        let (x, y, size) = disc();
+        if !glass_available() || away.get() || size < 1.0 {
+            return Vec::new();
+        }
+        let (left, top) = place.get();
+        let corner = (left + x, top + ABOVE + y - ui.scrolled.get());
+        let piece = GlassPiece { rect: [0.0, 0.0, size, size], radius: size * 0.5, ink: 1.0 - hands.get(), ..GlassPiece::default() };
+        let mut glass = Glass::new("clear", [piece]);
+        glass.clip = (!up.get()).then(|| cut(ui, melt.get(), corner));
+        vec![glass]
+    };
     let body = div()
         .absolute()
+        .plane_when(move || up.get().then_some(OVER))
         .whitespace_nowrap()
         .interaction(i)
         .dyn_style(move |s| {
@@ -512,7 +540,7 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
                     above: 0.0,
                     tall: grid.get().mixed(|g| g.height, ui.low.get()),
                     middle: (x + size * 0.5, y + size * 0.5),
-                    radius: if away.get() { 0.0 } else { size * 0.5 },
+                    radius: if away.get() || glass_available() { 0.0 } else { size * 0.5 },
                     grain: 1.0,
                     lift: 0.08 * lighter.get(),
                 },
@@ -520,6 +548,8 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
         })
         .child(
             face(ui, move || reading.get(), move || hands.get())
+                .plane_when(move || Some(if up.get() { LIFTED } else { FACES }))
+                .glass(clock)
                 .absolute()
                 .dyn_style(move |s| {
                     let (x, y, size) = disc();
@@ -580,7 +610,22 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
                     line(note_text(size), at, size).opacity(seen())
                 }),
         )
-        .child(mark(ui, picked, grid, over))
+        .child({
+            // In a tall card it is near the top, and in a low one in the middle.
+            let ink = sky::ink(move || over.get().ink(if ui.low.get() > 0.5 { 0.5 } else { 0.1 }));
+            mark(
+                ui,
+                picked,
+                move || {
+                    let (low, g) = (ui.low.get(), grid.get().low);
+                    (mix(12.0, (g.height - MARK) * 0.5, low), mix(12.0, g.words().1, low))
+                },
+                move || {
+                    let ink = ink.get();
+                    (on_sky(ink), ui.pal.get().accent_on_sky(ink), on_sky(1.0 - ink))
+                },
+            )
+        })
         .access(move |a| {
             let r = reading.get();
             let a = a.label(format!("{}, {}, {}", c.name, r.clock(), r.difference()));
@@ -607,8 +652,8 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
                 GrabPhase::Move => {
                     let (x, y) = from.get();
                     let to = (x + e.total.x, y + e.total.y);
-                    let flow = Flow::of(ui.mats.get_untracked().flat.flow);
-                    place.spring_to(to, flow.held());
+                    // Right under the pointer: a spring here trails behind it.
+                    place.set(to);
                     let n = ui.cities.get_untracked().len();
                     let to = untrack(|| grid.get()).now().place(to, n);
                     if let Some(now) = untrack(|| index.get()).filter(|now| *now != to) {
@@ -642,14 +687,18 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
         })
 }
 
-/// Whether a card is picked, while cities can be.
-fn mark(ui: Ui, picked: Memo<bool>, grid: Memo<Grids>, over: Memo<Sky>) -> Div {
+/// Whether a card is picked, while cards can be. `at` is how far it is from the top and from the right,
+/// and `inks` are the colours of its line, of its ground once it is picked, and of the check on that.
+pub fn mark(
+    ui: Ui,
+    picked: Memo<bool>,
+    at: impl Fn() -> (f32, f32) + 'static,
+    inks: impl Fn() -> (Color, Color, Color) + 'static,
+) -> Div {
     let on = follow(
         move || if picked.get() { 1.0 } else { 0.0 },
         ui.home(),
     );
-    // In a tall card it is near the top, and in a low one in the middle.
-    let ink = sky::ink(move || over.get().ink(if ui.low.get() > 0.5 { 0.5 } else { 0.1 }));
     div()
         .absolute()
         .size(MARK)
@@ -660,19 +709,19 @@ fn mark(ui: Ui, picked: Memo<bool>, grid: Memo<Grids>, over: Memo<Sky>) -> Div {
         .justify_center()
         .pointer_events_none()
         .dyn_style(move |s| {
-            let (p, t) = (ui.pal.get(), ui.split.get());
+            let t = ui.split.get();
             if t <= 0.0 {
                 return s.hidden();
             }
             let k = on.get().clamp(0.0, 1.0);
-            let (low, g) = (ui.low.get(), grid.get().low);
-            s.top(mix(12.0, (g.height - MARK) * 0.5, low))
-                .right(mix(12.0, g.words().1, low))
+            let ((top, right), (line, ground, check)) = (at(), inks());
+            s.top(top)
+                .right(right)
                 .opacity(t)
                 .scale(0.6 + 0.4 * t)
-                .bg(p.accent_on_sky(ink.get()).with_alpha(k))
-                .border_color(on_sky(ink.get()).with_alpha(0.8).mix(p.accent_on_sky(ink.get()), k))
-                .text_color(on_sky(1.0 - ink.get()))
+                .bg(ground.with_alpha(k))
+                .border_color(line.with_alpha(0.8).mix(ground, k))
+                .text_color(check)
         })
         .child(icon(icons::CHECK, 16.0).dyn_style(move |s| {
             let k = on.get();
@@ -723,6 +772,7 @@ pub fn undoing(
                 .on_click(move |_| undo());
             div()
                 .absolute()
+                .plane(CONTROLS)
                 .left(0.0)
                 .right(0.0)
                 .dyn_style(move |s| s.bottom(16.0 + ui.floor()))
@@ -767,10 +817,10 @@ mod tests {
 
     #[test]
     fn fills_the_section() {
-        // Only windows with room for the rail have them.
+        // Only windows with the sections at the top have them.
         for room in [NARROW as i32, 760, 900, 1120, 1700] {
             let g = Grid::tall(room as f32);
-            assert_eq!(g.at(0).0, BESIDE_RAIL);
+            assert_eq!(g.at(0).0, 20.0);
             let right = g.at(g.columns - 1).0 + g.width;
             assert!((right - (room as f32 - g.margin)).abs() < 0.1, "{room} {g:?}");
             assert!(g.columns == 1 || g.width >= NARROWEST.0 - 0.1);
