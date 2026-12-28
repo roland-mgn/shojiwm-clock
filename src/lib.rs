@@ -15,7 +15,7 @@ mod face;
 mod lens;
 mod material;
 mod metrics;
-mod rail;
+mod tabs;
 mod ring;
 mod ringer;
 mod shoji;

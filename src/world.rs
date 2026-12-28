@@ -3,13 +3,14 @@
 
 use crate::cards::{self, Disc};
 use crate::cities::City;
+use crate::lens::Picker;
 use crate::controls::{Drops, icon, press, water};
 use crate::face::face;
 use crate::material::{mix, step};
-use crate::metrics::{BESIDE_RAIL, CONTROL, INSET, TEXT, TOOLBAR};
-use crate::rail;
+use crate::metrics::{CONTROL, INSET, TEXT, TOOLBAR};
+use crate::tabs;
 use crate::sky::{self, Place};
-use crate::theme::{self, ink_on};
+use crate::theme::ink_on;
 use crate::time::{read, sun, sun_height};
 use crate::ui::{Ui, corner, has};
 use anti_webui::core::svg::measure_text;
@@ -457,7 +458,7 @@ fn pin(view: &View, room: (f32, f32), cities: &[(&City, f32)]) -> Vec<Pin> {
         .collect();
     // The switch in the corner is over the names.
     let low = room.1 - INSET - CONTROL;
-    taken.push((INSET, low, BESIDE_RAIL + 2.0 * PART, CONTROL));
+    taken.push((INSET, low, 2.0 * PART + 12.0, CONTROL));
     spots
         .iter()
         .zip(cities)
@@ -590,21 +591,35 @@ pub fn panel(ui: Ui) -> Show {
     )
 }
 
-/// Changes between the ball and the flat map.
+/// Changes between the ball and the flat map, with the drop that the sections have.
 fn switch(ui: Ui, scene: Scene) -> Div {
     const W: f32 = PART;
     const H: f32 = CONTROL;
     const PAD: f32 = 28.0;
-    /// Between the glass and the solid part in it.
+    /// Between the glass and the pill in it.
     const IN: f32 = 3.0;
     let camera = ui.camera;
     let map = signal(camera.curl.get_untracked() < 0.5);
     let light = ink(ui, move || {
         let (_, h) = scene.size.get();
-        let x = rail::beside(scene.size.get(), ui.floor());
-        [x, h - ui.floor() - INSET - H, 2.0 * W, H]
+        [INSET, h - ui.floor() - INSET - H, 2.0 * W, H]
     });
-    let at = follow(move || if map.get() { 1.0 } else { 0.0 }, ui.home());
+    let hand = Interaction::new();
+    let picker = Picker::new(
+        2,
+        move || usize::from(map.get()),
+        |n| [W * (n + 0.5), H * 0.5, W * 0.5 - IN, H * 0.5 - IN],
+        move || hand.pressed(),
+    );
+    let pick = move |is_map: bool| {
+        map.set(is_map);
+        camera.hold();
+        camera.zoom.to(1.0, TURN);
+        camera.curl.to(
+            if is_map { 0.0 } else { 1.0 },
+            Transition::ms(1100).cubic_bezier(0.6, 0.0, 0.2, 1.0),
+        );
+    };
     let part = move |is_map: bool, symbol: &'static Symbol, name: &'static str| {
         let b = div()
             .w(W)
@@ -617,11 +632,7 @@ fn switch(ui: Ui, scene: Scene) -> Div {
             .text_size(TEXT)
             .font_weight(FontWeight::SEMIBOLD)
             .dyn_style(move |s| {
-                // The solid part has the colour of what is written on the glass, so what is
-                // written on it has the other one.
-                let t = if is_map { at.get() } else { 1.0 - at.get() };
-                let (glass, solid) = (light.get(), 1.0 - light.get());
-                s.text_color(theme::ink(glass + (solid - glass) * t.clamp(0.0, 1.0)))
+                s.text_color(tabs::written(ui, light.get(), picker.over(usize::from(is_map))))
             })
             .child(icon(symbol, 18.0))
             .child(name)
@@ -630,56 +641,39 @@ fn switch(ui: Ui, scene: Scene) -> Div {
                     .label(name)
                     .checked(map.get() == is_map)
             })
-            .on_click(move |_| {
-                map.set(is_map);
-                camera.hold();
-                camera.zoom.to(1.0, TURN);
-                camera.curl.to(
-                    if is_map { 0.0 } else { 1.0 },
-                    Transition::ms(1100).cubic_bezier(0.6, 0.0, 0.2, 1.0),
-                );
-            });
+            .on_click(move |_| pick(is_map));
         press(ui, b)
     };
+    let (pill, drop) = picker.drawn(ui.pal, H, move || light.get(), PAD);
+    let parts = div()
+        .absolute()
+        .inset(0.0)
+        .flex()
+        .interaction(hand)
+        .pointer_events_auto()
+        .access(|a| a.role(Role::RadioGroup).label("Kind of map"))
+        .child(part(false, icons::PUBLIC, "Globe"))
+        .child(part(true, icons::MAP, "Map"));
     div()
         .absolute()
-        .w(2.0 * W + 2.0 * PAD)
-        .h(H + 2.0 * PAD)
+        .left(INSET)
+        .w(2.0 * W)
+        .h(H)
         .pointer_events_none()
         .dyn_style(move |s| {
-            s.left(rail::beside(scene.size.get(), ui.floor()) - PAD)
-                .bottom(ui.floor() + INSET - PAD)
-                .opacity(settled(ui.coming.get()))
+            s.bottom(ui.floor() + INSET).opacity(settled(ui.coming.get()))
         })
         .child(
             water(ui, move || {
-                Drops::one([PAD + W, PAD + H * 0.5, W, H * 0.5], light.get())
+                let (wider, lean) = picker.pulls();
+                Drops::one([PAD + W + lean, PAD + H * 0.5, W * wider, H * 0.5], light.get())
             })
             .absolute()
-            .inset(0.0),
+            .inset(-PAD),
         )
-        .child(
-            div()
-                .absolute()
-                .top(PAD + IN)
-                .w(W - 2.0 * IN)
-                .h(H - 2.0 * IN)
-                .rounded(H * 0.5 - IN)
-                .dyn_style(move |s| {
-                    s.left(PAD + IN + W * at.get()).bg(theme::ink(light.get()))
-                }),
-        )
-        .child(
-            div()
-                .absolute()
-                .left(PAD)
-                .top(PAD)
-                .flex()
-                .pointer_events_auto()
-                .access(|a| a.role(Role::RadioGroup).label("Kind of map"))
-                .child(part(false, icons::PUBLIC, "Globe"))
-                .child(part(true, icons::MAP, "Map")),
-        )
+        .child(pill)
+        .child(picker.grabbed(parts, move |n| pick(n == 1)))
+        .child(drop)
 }
 
 fn world(ui: Ui, scene: Scene) -> Div {

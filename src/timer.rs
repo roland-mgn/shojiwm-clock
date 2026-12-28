@@ -3,11 +3,11 @@
 
 use crate::bar::{EDIT, Edits, FIRST, HEIGHT, STRIP, TOP, edit_buttons, edit_drops, layout};
 use crate::cards::{ABOVE, Grid, MARK, fit, margin, mark, name_text, undoing};
-use crate::controls::{Drops, Pair, Tint, drop_out, icon, press, ringed, split_button, swell, water};
+use crate::controls::{Drops, Made, Pair, Tint, drop_out, icon, press, ringed, split_button, swell, water};
 use crate::edges::{Melt, melting};
 use crate::material::{Flow, hex, mix, step};
 use crate::metrics::{GAP, INSET};
-use crate::rail::move_window;
+use crate::tabs::move_window;
 use crate::stopwatch::numbers;
 use crate::theme::colour;
 use crate::timers::{self, COLOURS, MOST, State, Timer, clock, says};
@@ -893,6 +893,7 @@ fn buttons(
     effect(move || drop_out(apart, two.get()));
     split_button(
         ui,
+        Made::Flat,
         move || {
             let ((w, h), low) = (size.get(), places.get().low);
             // A low card has no room for them beside the mark.
@@ -1186,6 +1187,7 @@ fn blank(ui: Ui, places: Memo<Places>) -> Div {
     let rest = animated(0.0);
     card.child(split_button(
         ui,
+        Made::Flat,
         move || set.get().button,
         rest,
         (
@@ -1427,7 +1429,7 @@ pub fn edit(ui: Ui) -> Show {
             let all = ui.timers;
             // There is nothing else in the bar, so all up to the window buttons is free for them.
             let at = memo(move || {
-                layout(ui.main().0, FIRST - 2.0 * (HEIGHT + GAP), ui.apart.get(), 0.0, 0.0)
+                layout(ui.main().0, FIRST - 2.0 * (HEIGHT + GAP), ui.apart.get(), 0.0, 0.0, 1.0)
             });
             let hands: [Interaction; 3] = std::array::from_fn(|_| Interaction::new());
             let swells = hands.map(|i| swell(ui, i));
@@ -1519,7 +1521,7 @@ pub fn undo(ui: Ui) -> Show {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::metrics::{BESIDE_RAIL, NARROW};
+    use crate::metrics::NARROW;
 
     #[test]
     fn the_shader_is_valid() {
@@ -1585,7 +1587,7 @@ mod tests {
             let all = places(room as f32);
             for n in 0..9 {
                 let p = all.at(n);
-                assert!(p.x >= if all.low > 0.0 { 12.0 } else { BESIDE_RAIL } && p.x + p.w < room as f32);
+                assert!(p.x >= if all.low > 0.0 { 12.0 } else { 20.0 } && p.x + p.w < room as f32);
                 assert!(p.y + p.h <= ABOVE + all.all(9) + 0.1, "{room} {n}");
                 for m in 0..n {
                     let q = all.at(m);

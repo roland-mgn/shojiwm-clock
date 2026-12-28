@@ -2,10 +2,10 @@
 //! round its rim once a minute. At a lap a drop comes off it and falls into the list, and a reset has
 //! all of them flow back into it. How it counts is in `watch.rs`.
 
-use crate::controls::{Pair, Tint, split_button};
+use crate::controls::{Made, Pair, Tint, split_button};
 use crate::material::{Flow, mix, step};
-use crate::metrics::{INSET, RAIL, TABS, TOOLBAR};
-use crate::rail::move_window;
+use crate::metrics::{INSET, TABS, TOOLBAR};
+use crate::tabs::move_window;
 use crate::theme::colour;
 use crate::ui::{NUMERALS, Section, Ui, corner};
 use crate::watch::{self, Watch};
@@ -32,7 +32,7 @@ const LIST_LEAST: f32 = 216.0;
 const WITH_SUM: f32 = 310.0;
 /// Where the drop of a row is, from its left edge.
 const SEED: f32 = 23.0;
-/// Between the dial and the list, and what else is free at the sides of both, with the rail.
+/// Between the dial and the list, and what else is free at the sides of both.
 const BESIDE: f32 = 64.0;
 const SIDES: f32 = 190.0;
 /// The buttons are this far under the dial, up to their middle.
@@ -292,7 +292,7 @@ impl Stopwatch {
 }
 
 /// Moves the shown moment on: with every frame while the stopwatch can be seen, once a second
-/// while only the drop in the rail shows it, and not at all while it stands still.
+/// while only the drop of its section shows it, and not at all while it stands still.
 fn beat(ui: Ui) {
     let s = ui.stopwatch;
     s.pause.update_untracked(|p| *p = None);
@@ -507,13 +507,13 @@ struct Place {
 }
 
 impl Place {
-    /// Beside the rail: the dial in the middle, and with the list open to the left of it.
+    /// The dial in the middle, and with the list open to the left of it.
     fn wide((w, h): (f32, f32), open: f32) -> Self {
         let alone = ((h - 180.0) * 0.5).min(w * 0.235).max(40.0);
         let beside = alone.min((w - SIDES - LIST_LEAST) * 0.5).max(40.0);
         let list = LIST.min(w - 2.0 * beside - SIDES).max(1.0);
-        // Both together are in the middle of what the rail leaves.
-        let left = (w + RAIL - (2.0 * beside + BESIDE + list)) * 0.5;
+        // Both together are in the middle.
+        let left = (w - (2.0 * beside + BESIDE + list)) * 0.5;
         let radius = mix(alone, beside, open);
         let middle = (mix(w * 0.5, left + beside, open), (h - 80.0) * 0.5);
         let buttons = middle.1 + radius + UNDER;
@@ -1167,6 +1167,7 @@ pub fn panel(ui: Ui) -> Div {
         .child(
             split_button(
                 ui,
+                Made::Glass,
                 move || {
                     let p = Place::now(ui);
                     Pair::big(p.middle.0, p.buttons, p.half)
@@ -1216,7 +1217,7 @@ pub fn key(ui: Ui, e: &KeyboardEvent) -> bool {
     true
 }
 
-/// The drop that circles the icon of the stopwatch in the rail while it runs and another section is
+/// The drop that circles the icon of the stopwatch while it runs and another section is
 /// open: how visible it is.
 pub fn elsewhere(ui: Ui) -> Animated<f32> {
     let s = ui.stopwatch;
@@ -1236,7 +1237,7 @@ pub fn elsewhere(ui: Ui) -> Animated<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::metrics::{BESIDE_RAIL, NARROW};
+    use crate::metrics::NARROW;
     use anti_webui::core::svg::measure_text;
 
     #[test]
@@ -1253,7 +1254,7 @@ mod tests {
                 for open in [0.0, 0.5, 1.0] {
                     let p = Place::of((w, h), 0.0, open);
                     assert!(
-                        p.middle.0 - p.radius >= BESIDE_RAIL - 1.0,
+                        p.middle.0 - p.radius >= 60.0,
                         "{w} {h} {open} {p:?}"
                     );
                     assert!(

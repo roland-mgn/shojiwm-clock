@@ -25,24 +25,16 @@ pub const LIGHTS: f32 = LIGHT_INSET + 3.0 * LIGHT + 2.0 * LIGHT_GAP;
 /// The first control after them.
 pub const AFTER_LIGHTS: f32 = LIGHTS + 14.0;
 
-/// The sections are a droplet rail at the left edge: a capsule of their icons in the middle of the
-/// height, which swells to show their names.
-pub const RAIL: f32 = 52.0;
-pub const RAIL_OPEN: f32 = 168.0;
-/// From one section to the next in it, where the window is high enough, and the least it goes down to.
-pub const RAIL_PITCH: f32 = 44.0;
-pub const RAIL_LEAST: f32 = 32.0;
-/// Above the first section and below the last, and left and right of what is pressed.
-pub const RAIL_PAD: f32 = 4.0;
-/// Left and right of the filled part behind the selected one.
-pub const RAIL_IN: f32 = 6.0;
-/// The names in the open rail.
-pub const RAIL_TEXT: f32 = 14.0;
-/// What the cards leave free for it, from the edge of the window.
-pub const BESIDE_RAIL: f32 = INSET + RAIL + GAP;
+/// The sections are a bar of their names in the middle of the top. How wide each one is, and what is
+/// free around them.
+pub const NAMES: [f32; 4] = [90.0, 60.0, 90.0, 60.0];
+pub const NAMES_IN: f32 = 4.0;
+pub const SECTIONS: f32 = NAMES[0] + NAMES[1] + NAMES[2] + NAMES[3] + 2.0 * NAMES_IN;
+/// Between the bar and the pill behind the selected one.
+pub const PILL_IN: f32 = 3.0;
 
-/// Below this the window has no room for the rail next to the cards, and the sections are a bar at
-/// the bottom instead.
+/// Below this the bar at the top has no room for the names, and the sections are a bar at the bottom
+/// instead.
 pub const NARROW: f32 = 640.0;
 
 /// That bar only has icons. It is as high as the bar at the top and as far from the edges as the

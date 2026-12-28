@@ -107,9 +107,6 @@ impl Flat {
     pub fn radius(&self) -> f32 {
         4.0 + self.roundness * 0.7
     }
-    pub fn feather(&self) -> f32 {
-        self.softness * 0.24
-    }
 }
 
 /// How things move. Flow makes them follow more loosely.
@@ -131,10 +128,6 @@ impl Flow {
     /// How loose it all is: 1 is a flow of 21, which these movements were first made for.
     pub fn loose(self) -> f32 {
         (self.0 / 0.21).min(1.5)
-    }
-    /// What is left behind when something moves on.
-    pub fn tail(self) -> Spring {
-        Spring::from_ratio(mix(460.0, 260.0, self.loose()), 1.0)
     }
     /// How a piece leaves another: quickly, landing softly (the curve of bea4dev's island demo, at
     /// a flow of 21 as long as there).

@@ -9,7 +9,7 @@ use crate::material::{Flow, mix, step};
 use crate::sky::{self, Place};
 use crate::theme::on_sky;
 use crate::time::{Reading, read};
-use crate::metrics::{BESIDE_RAIL, CONTROL, TEXT, TOOLBAR};
+use crate::metrics::{CONTROL, TEXT, TOOLBAR};
 use crate::ui::{FONT, Ui, corner, has};
 use crate::world::LAND;
 use anti_webui::core::svg::measure_text;
@@ -51,17 +51,16 @@ pub fn margin(room: f32) -> f32 {
 }
 
 impl Grid {
-    /// Tall cards, with the clock above the words. They are next to the rail.
+    /// Tall cards, with the clock above the words.
     pub fn tall(room: f32) -> Self {
         let (margin, gap) = (margin(room), 16.0);
-        let left = BESIDE_RAIL;
-        let inner = (room - left - margin).max(120.0);
+        let inner = (room - 2.0 * margin).max(120.0);
         let least = mix(NARROWEST.0, NARROWEST.1, ((room - 1120.0) / 900.0).clamp(0.0, 1.0));
         let columns = ((inner + gap) / (least + gap)).floor().max(1.0);
         let width = (inner - gap * (columns - 1.0)) / columns;
         let disc = (width * 0.64).clamp(80.0, 216.0).round();
         Self {
-            left,
+            left: margin,
             margin,
             gap,
             columns: columns as usize,
@@ -798,10 +797,10 @@ mod tests {
 
     #[test]
     fn fills_the_section() {
-        // Only windows with room for the rail have them.
+        // Only windows with the sections at the top have them.
         for room in [NARROW as i32, 760, 900, 1120, 1700] {
             let g = Grid::tall(room as f32);
-            assert_eq!(g.at(0).0, BESIDE_RAIL);
+            assert_eq!(g.at(0).0, 20.0);
             let right = g.at(g.columns - 1).0 + g.width;
             assert!((right - (room as f32 - g.margin)).abs() < 0.1, "{room} {g:?}");
             assert!(g.columns == 1 || g.width >= NARROWEST.0 - 0.1);

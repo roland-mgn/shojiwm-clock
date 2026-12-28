@@ -6,7 +6,7 @@ use crate::lens::{COMPACT, REGULAR, slider, toggle};
 use crate::material::Materials;
 use crate::shoji::{Frost, News, Shoji};
 use crate::theme::{Palette, Scheme};
-use crate::{rail, ui};
+use crate::{tabs, ui};
 use anti_webui::core::animation::set_timeout;
 use anti_webui::prelude::*;
 use anti_webui_symbols_outlined as symbols;
@@ -112,7 +112,7 @@ pub fn root() -> Div {
                 .flex_col()
                 .gap(16.0_f32)
                 .dyn_style(move |s| s.bg(pal.get().ground))
-                .child(div().h(16.0).on_pointer_down(rail::move_window))
+                .child(div().h(16.0).on_pointer_down(tabs::move_window))
                 .child(regular)
                 .child(compact),
         )

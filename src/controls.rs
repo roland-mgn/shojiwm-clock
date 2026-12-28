@@ -106,7 +106,20 @@ static WATER: Shader<WaterParams> = Shader::new(
 const LIGHT: f32 = 4.0;
 const FROST: f32 = 1.0;
 
+#[derive(ShaderParams, Clone, Copy)]
+struct PairParams {
+    /// The middle and half the size of each, and how far they reach for each other.
+    first: [f32; 4],
+    second: [f32; 4],
+    own: Color,
+    other: Color,
+    reach: f32,
+}
+
+static PAIR: Shader<PairParams> = Shader::new("pair", include_str!("shaders/pair.wgsl"));
+
 pub fn preload() {
+    PAIR.preload();
     CLEAR.preload();
     WATER.preload();
 }
@@ -221,6 +234,13 @@ const TINTS: [(Tint, [u32; 2], [u32; 2]); 3] = [
 
 /// How solid the coloured glass is.
 const FULL: f32 = 0.92;
+
+/// What the buttons of `split_button` are made of.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Made {
+    Glass,
+    Flat,
+}
 
 /// The colour of the glass as `what` changes, for `Drops::tint`, and of the words on it. One clears
 /// before the next one comes in, as green and red are brown together.
@@ -378,11 +398,12 @@ fn gives_way(word: impl Fn() -> &'static str + 'static) -> (Signal<&'static str>
     (said, seen)
 }
 
-/// The button that something is started with, in water glass: one at rest, which another drops out
-/// of. `apart` is how long they have been parting, which `drop_out` moves. Of each: what is written on
+/// The button that something is started with, in water glass or flat: one at rest, which another drops
+/// out of. `apart` is how long they have been parting, which `drop_out` moves. Of each: what is written on
 /// it and its colour, and what it does.
 pub fn split_button(
     ui: Ui,
+    made: Made,
     at: impl Fn() -> Pair + Copy + 'static,
     apart: Animated<f32>,
     first: (
@@ -404,7 +425,7 @@ pub fn split_button(
         tinted(ui, move || word().1),
         tinted(ui, move || other_word().1),
     );
-    let glass = water(ui, move || {
+    let drops = move || {
         let (p, s) = (pair.get(), now.get());
         let (x, line, half) = (wide(&p), ROOM + p.tall * 0.5, p.tall * 0.5);
         let mut d = Drops {
@@ -425,7 +446,27 @@ pub fn split_button(
         let own = other_tint().0;
         d.tint[3] = std::array::from_fn(|i| mix(d.tint[2][i], own[i], s.open));
         d
-    })
+    };
+    let ground = match made {
+        Made::Glass => water(ui, drops),
+        Made::Flat => div().pointer_events_none().fill(move || {
+            let d = drops();
+            // As solid as they come, over the grey of one that is plain.
+            let plain = ui.pal.get().raised;
+            let solid = |t: [f32; 4]| {
+                let k = (t[3] / FULL).clamp(0.0, 1.0);
+                let of = |c: f32, i: usize| c * (1.0 - k) + t[i] / FULL;
+                Color { r: of(plain.r, 0), g: of(plain.g, 1), b: of(plain.b, 2), a: 1.0 }
+            };
+            PAIR.params(PairParams {
+                first: d.pieces[2],
+                second: d.pieces[3],
+                own: solid(d.tint[2]),
+                other: solid(d.tint[3]),
+                reach: d.reach[3],
+            })
+        }),
+    }
     .absolute()
     .dyn_style(move |s| {
         let p = pair.get();
@@ -503,7 +544,7 @@ pub fn split_button(
         .absolute()
         .inset(0.0)
         .pointer_events_none()
-        .child(glass)
+        .child(ground)
         .child(one.pointer_events_auto())
         .child(other.pointer_events_auto())
 }
@@ -537,6 +578,7 @@ mod tests {
 #[cfg(test)]
 #[test]
 fn the_shaders_are_valid() {
+    anti_webui::wgpu::check_shader(&PAIR).unwrap();
     anti_webui::wgpu::check_shader(&CLEAR).unwrap();
     anti_webui::wgpu::check_shader(&WATER).unwrap();
 }

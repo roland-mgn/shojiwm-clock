@@ -6,23 +6,23 @@ A system clock app for [ShojiWM](https://github.com/roland-mgn/ShojiWM), and the
 
 ## Status
 
-This is the first beta, `0.2.0-beta.1`.
+This is the second beta, `0.2.0-beta.2`.
 
-- **Timezones:** a scrolling grid of clocks, one per city, with a search bar that opens into a list of 6258 cities to pin. Behind each clock is the sky over its city: blue by day, red as the sun sets, and at night with stars that turn as the real ones do. In the light theme it is paler. In a narrow window they are wide, low cards with the clock on the left. Built.
+- **Timezones:** a scrolling grid of clocks, one per city, with a search that opens out of its button into a list of 6258 cities to pin. Behind each clock is the sky over its city: blue by day, red as the sun sets, and at night with stars that turn as the real ones do. In the light theme it is paler. In a narrow window they are wide, low cards with the clock on the left. Built.
 - **World view:** opens from the globe button over the whole main section, and every clock lands on its city. A globe and a flat map with the saved cities, their time, and day and night. Built.
 - **Edit:** pick cities, alarms or timers and delete them, or drag cities into another order. Built.
 - **Stopwatch:** a big dial of water glass. A drop glides round its rim once a minute with a lamp in the system colour behind it, a lap falls off it into the list, and a reset has everything flow back. It keeps counting while the window is closed. Built.
 - **Timer:** several at once, each a flat card with a ring that empties. Four chips start the times you use most with one click. Or set a time with wheels or arrows, twist a dial to change it, and give each one a name and a colour. Drag them into another order at any time. They keep counting while the window is closed. Built.
-- **Alarm:** the day as a ring of sky, with a drop of water glass on it for each alarm. Press the ring to add one, drag it to another time, or type "15:30 stretch". The ring turns into a list and back. Each has its own days, sound and snooze. When one rings, the island of the clock in shoji-bar-4 opens with Stop and Snooze, or a notification without that bar, also with the window closed. Built.
+- **Alarm:** the day as a ring of sky, with a drop of water glass on it for each alarm. Press the ring to add one, and drag it to another time. The ring turns into a list and back, where the last row adds one. Each has its own days, sound and snooze. When one rings, the island of the clock in shoji-bar-4 opens with Stop and Snooze, or a notification without that bar, also with the window closed. Built.
 - **Commands:** `shojiwm-clock timer 10m tea`, `timer pause`, `stopwatch start`, `alarm 7:30 wake up`, `stop`, `snooze`. They work without the window. `shojiwm-clock help` has them all. Built.
 
-The sections are in the droplet rail at the left. Pointed at, it swells open with the names. In a narrow window it is a bar of icons at the bottom.
+The sections are a bar with their names in the middle of the top. The selected one has a pill behind it, which turns into a clear drop on its way to another one and can be dragged there. In a narrow window it is a bar of icons at the bottom.
 
 Apple Clock is the main inspiration, reimagined rather than copied. Corners, edges, buttons and bars have the sizes that Apple gives them on the Mac.
 
 ## Look
 
-Three materials, each in its place: a black window of frosted glass that the desktop shines through a little, clocks of water glass in the sky of their city, a rail of sections, buttons and a search bar of water glass, and in a narrow window a bar of the same glass at the bottom. What scrolls out of view melts into the window. `notes.md` has them as L22 to L41, with all the values, and the sizes as S3 to S18. Once a look works well here, it moves to the rest of the desktop.
+Three materials, each in its place: a black window of frosted glass that the desktop shines through a little, clocks of water glass in the sky of their city, the bar of sections, buttons and the search of water glass, and toggles that are held by a clear drop. What scrolls out of view melts into the window. `notes.md` has them as L22 to L43, with all the values, and the sizes as S3 to S20. Once a look works well here, it moves to the rest of the desktop.
 
 To try other values, open [the materials page](docs/looks/2026-12-26-glass-materials.html), press "Copy values" and paste them into `~/.config/shojiwm-clock/materials.txt`. The open window follows the file. Without it the app uses `assets/materials.txt`. The page opens with the values of L19 to L21, which have more flow and rounder corners than the app has now.
 
@@ -54,7 +54,7 @@ Opening the window also turns on a small helper that rings the alarms and timers
 
 `cargo run --example shot -- out.png` draws the window into a picture without a compositor. It can click and type first: see the top of `examples/shot.rs`.
 
-`cargo run -- --controls` opens a window to try the water-drop toggle and slider in, which the clock doesn't use yet.
+`cargo run -- --controls` opens a window to try the water-drop toggle and slider in. The clock uses the toggle.
 
 ## Credits
 

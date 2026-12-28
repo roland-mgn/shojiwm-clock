@@ -1,6 +1,6 @@
 //! What the window knows, and how its parts are put together.
 //!
-//! The window is solid. The sections are a rail of water glass at the left edge, or a bar of it at
+//! The window is solid. The sections are a bar of water glass with their names at the top, or a bar of it at
 //! the bottom of a narrow window. That, the buttons and the search bar bend what is behind them in
 //! the window.
 
@@ -13,7 +13,7 @@ use crate::stopwatch::{self, Stopwatch};
 use crate::theme::{Palette, Scheme};
 use crate::timer::{self, Timers};
 use crate::world::Camera;
-use crate::{alarm_bar, alarms, bar, cards, rail, store, time, timers, world};
+use crate::{alarm_bar, alarms, bar, cards, store, tabs, time, timers, world};
 use anti_webui::prelude::*;
 use std::time::Duration;
 
@@ -64,7 +64,7 @@ pub struct Ui {
 
     pub size: Signal<(f32, f32)>,
     pub section: Signal<Section>,
-    /// The window has no room for the rail next to the cards. There the sections are a bar at the
+    /// The window has no room for the names of the sections at the top. There they are a bar at the
     /// bottom.
     pub narrow: Memo<bool>,
     /// How far that bar has come up, 0 to 1.
@@ -88,6 +88,8 @@ pub struct Ui {
     pub searching: Signal<bool>,
     /// The search bar is open, with the list in it.
     pub seeking: Signal<bool>,
+    /// How far the search has got from its button to a bar, 0 to 1 and a little more.
+    pub wide: Animated<f32>,
     /// Which of the cities that were found Enter takes.
     pub pointed: Signal<usize>,
 
@@ -151,6 +153,7 @@ impl Ui {
             query: signal(String::new()),
             searching: signal(false),
             seeking: signal(false),
+            wide: animated(0.0),
             pointed: signal(0),
             editing: signal(false),
             picked: signal(Vec::new()),
@@ -454,10 +457,10 @@ fn main_section(ui: Ui) -> Div {
                 .right(0.0)
                 .top(0.0)
                 .h(TOOLBAR)
-                .on_pointer_down(rail::move_window),
+                .on_pointer_down(tabs::move_window),
         )
         // Under the other controls, so that the open search bar is over it.
-        .child(rail::rail(ui))
+        .child(tabs::sections(ui))
         .child(show(timezones, move || bar::bar(ui)))
         .child(show(timezones, move || cards::undo(ui)))
         .child(show(alarms, move || alarm_bar::bar(ui)))
@@ -496,7 +499,8 @@ fn preload() {
     crate::sky::preload();
     crate::controls::preload();
     crate::edges::preload();
-    rail::preload();
+    tabs::preload();
+    crate::lens::preload();
     stopwatch::preload();
     alarm::preload();
     timer::preload();
@@ -519,8 +523,8 @@ pub fn root() -> Div {
             set_timeout(Duration::from_secs(8), move || ui.deleted.set(None));
         }
     });
-    // The rail goes to the bottom when the window gets too narrow for it, and comes back with the
-    // room. A window that opens narrow has it there from the start.
+    // The sections go to the bottom when the window gets too narrow for their names, and come back with
+    // the room. A window that opens narrow has them there from the start.
     let open = memo(move || ui.size.get().0 >= 1.0);
     let settled = std::cell::Cell::new(false);
     effect(move || {
@@ -562,7 +566,7 @@ pub fn root() -> Div {
             e.prevent_default();
         })
         .child(main_section(ui))
-        .child(rail::window_buttons(ui))
+        .child(tabs::window_buttons(ui))
         .child(edge(ui))
 }
 
