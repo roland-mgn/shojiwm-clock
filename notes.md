@@ -1912,6 +1912,8 @@ Then the timers were brought back to what they took in pull request 22, with the
 - **Glass of Edit in the timers:** its box was as wide as the window since F26, so every tick had the top of the window drawn again. It is **INSET + 56 + 30** wide at the right edge now, as in pull request 22, and as wide as the window only while Select all and Delete are out.
 - **Edges (L39):** no filter while nothing is out of view. With more timers than fit it is there, and costs about 0.25 of those ms a frame.
 
+Pull request 25 with the screen at 165 Hz, one run of 8 s each, median and 95%: Timezones **2.9, 4.9**, Alarm **3.9, 5.3**. Without the rail there is less glass over the cards. The timers were not running in that run, so they aren't compared.
+
 What pull request 19 changed. It looks as before, but for the seconds drop of the city clocks, which can be half a pixel off.
 
 - **Parameters of a shader** are read where they are, which AntiWebUI does since [its pull request 2](https://github.com/roland-mgn/AntiWebUI/pull/2). Every pixel copied all of them before, 4.8 KB for the ring of the alarms.
