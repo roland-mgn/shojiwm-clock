@@ -1953,7 +1953,7 @@ Asked for as "when i try to move the clocks or the timers around its extremely l
 - **Before:** the place of a held card was a spring after the pointer, of stiffness 1500 to 700 for a flow of 0 to 100 (1332 at a flow of 21) and damping ratio 0.88. It trailed a steady pointer by 2 x 0.88 / the root of the stiffness, 48 ms at a flow of 21.
 - **Now:** it is where the pointer is, in the next frame.
 - **As before:** it grows by 1.025 and gets its shadow on that spring, the others make room, and it goes home on a spring when it is let go.
-- **What is left:** 49 ms from the start of a frame of the clock to the screen, on the real desktop at 60 Hz, with ShojiWM's glass and without. 17 ms of it should be ShojiWM drawing a frame ahead (`COMPOSITOR.rendering.framePacing`, "throughput").
+- **What is left:** 49 ms from the start of a frame of the clock to the screen, on the real desktop at 60 Hz, with ShojiWM's glass and without. Part of it is ShojiWM drawing a frame ahead (`COMPOSITOR.rendering.framePacing`, "throughput"). With "low-latency" while the clock is focused, set in the config of ShojiWM and not here, it is 32 ms instead of 39 to 48 (Alarm, two runs each).
 - **Frames weren't lost:** 60 a second when dragged on the real desktop (3840 x 2160 at 60 Hz) before the change, with frames of the clock of 1.9 and 2.7 ms for a timer and 6.9 and 9.0 ms for a city (median and 95%). In a test session with a pointer that moves 1000 times a second it is 60 before and after. While all cores were busy with something else, cities fell to 31.
 
 ## Speed
