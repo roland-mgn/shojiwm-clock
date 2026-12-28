@@ -3,7 +3,7 @@
 //! buttons drop out of.
 
 use crate::cities::{self, City};
-use crate::controls::{Drops, icon, press, swell, water};
+use crate::controls::{Drops, Feel, icon, press, swell, water};
 use crate::metrics::{AFTER_LIGHTS, CONTROL, GAP, GLYPH, INSET, NARROW, SECTIONS, TEXT, TOOLBAR};
 use crate::material::{mix, step};
 use crate::time::read;
@@ -356,6 +356,7 @@ pub fn bar(ui: Ui) -> Div {
         };
         let rest = rest();
         drops.pieces[0] = piece(l.globe, HEIGHT, swells[0].get(), rest);
+        drops.press[0] = swells[0].press();
         edit_drops(ui, &l, [swells[2], swells[3], swells[4]], rest, &mut drops);
         // The search bar opens downwards, and keeps its corners.
         let ((x, w), h) = (l.search, opening.height());
@@ -366,6 +367,7 @@ pub fn bar(ui: Ui) -> Div {
             drops.pieces[1] = [x + w * 0.5, TOP + h * 0.5, w * 0.5 + by, half + by];
             drops.corner[1] = CORNER + by.max(0.0);
             drops.milk[1] = opening.milk();
+            drops.press[1] = looked.press() * (1.0 - opening.milk());
         }
         for (to, from) in drops.inks.iter_mut().zip([0, 1, 2, 4, 3]) {
             *to = inks[from].get();
@@ -457,7 +459,8 @@ pub fn piece((x, w): Span, h: f32, by: f32, much: f32) -> [f32; 4] {
 
 /// The glass of Edit, Select all and Delete, in the last pieces: each holds on to the one it drops out
 /// of until it is nearly there. How far they swell is in that order as well.
-pub fn edit_drops(ui: Ui, l: &Layout, swells: [Animated<f32>; 3], much: f32, drops: &mut Drops) {
+pub fn edit_drops(ui: Ui, l: &Layout, swells: [Feel; 3], much: f32, drops: &mut Drops) {
+    (drops.press[2], drops.press[3], drops.press[4]) = (swells[0].press(), swells[2].press(), swells[1].press());
     drops.pieces[2] = piece(l.end, HEIGHT, swells[0].get(), much);
     let most = ui.mats.get().water.merge_distance * NECK;
     if l.delete.out > 0.0 {

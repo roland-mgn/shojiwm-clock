@@ -9,6 +9,7 @@
 use crate::controls::outlined;
 use crate::material::{mix, step};
 use crate::theme::Palette;
+use crate::ui::FACES;
 use anti_webui::core::animation::set_timeout;
 use anti_webui::prelude::*;
 use std::time::Duration;
@@ -205,7 +206,35 @@ impl Bead {
         held: impl Fn() -> bool + 'static,
     ) -> Div {
         let (swell, long) = self.moves(k, at, move || kind.ends(wide.get(), k), held);
-        div().absolute().inset(-ROOM).pointer_events_none().fill(move || {
+        // ShojiWM draws the drop while it is clear: over the track, and over what is behind that.
+        let own = memo(move || glass_available() && step(0.05, 0.75, swell.get()) > 0.0);
+        let shaped = move || {
+            let swell = swell.get();
+            let (w, h) = shape(swell, long.get() * swell.clamp(0.0, 1.0));
+            ([ROOM + at(), ROOM + TOGGLE.1 * k * 0.5, w * k, h * k], step(0.05, 0.75, swell))
+        };
+        let drop = div().absolute().inset(0.0).pointer_events_none().plane(FACES);
+        let drop = drop.glass(move || {
+            if !own.get() {
+                return Vec::new();
+            }
+            let ([x, y, w, h], clear) = shaped();
+            let zoom = if matches!(kind, Kind::Toggle) { SHRINK } else { 1.0 };
+            let piece = GlassPiece {
+                rect: [x - w, y - h, 2.0 * w, 2.0 * h],
+                radius: w.min(h),
+                ink: pal.get().dark,
+                opacity: clear,
+                view: [zoom, zoom, 0.0],
+                ..GlassPiece::default()
+            };
+            vec![Glass::new("clear", [piece])]
+        });
+        let drop = drop.fill(move || {
+            let (piece, clear) = shaped();
+            (own.get() && clear < 1.0).then(|| crate::tabs::flat(piece, Color::WHITE.with_alpha(1.0 - clear)))
+        });
+        div().absolute().inset(-ROOM).pointer_events_none().child(drop).fill(move || {
             let (p, x, swell) = (pal.get(), at(), swell.get());
             // The white one at rest keeps its shape, also when its track changes under it.
             let (w, h) = shape(swell, long.get() * swell.clamp(0.0, 1.0));
@@ -226,7 +255,8 @@ impl Bead {
                 on,
                 off,
                 dots: p.ink.with_alpha(0.5).premultiplied(),
-                piece: [x, 0.0, w * k, h * k],
+                // Out of the way while it isn't drawn here.
+                piece: [if own.get() { -1e4 } else { x }, 0.0, w * k, h * k],
                 look: [step(0.05, 0.75, swell), zoom, BEND * k * thin * thin, RIM * k * thin],
                 more: [x, kind.marks() as f32, p.dark, REST.0 * k],
                 room: [-ROOM, -(TOGGLE.1 * k * 0.5 + ROOM), shadow, mix(0.17, 0.22, p.dark)],
@@ -369,16 +399,35 @@ impl Picker {
             // Reading the window costs a little, and at rest there is nothing to see of it.
             if self.clear() <= 0.0 { s.hidden() } else { s }
         });
+        let drop = drop.glass(move || {
+            if !glass_available() || self.clear() <= 0.0 {
+                return Vec::new();
+            }
+            let [x, y, w, h] = size();
+            let piece = GlassPiece {
+                rect: [x + room - w, y + room - h, 2.0 * w, 2.0 * h],
+                radius: h,
+                ink: light(),
+                opacity: self.clear(),
+                view: [1.0, THIN, WORDS],
+                ..GlassPiece::default()
+            };
+            vec![Glass::new("clear", [piece])]
+        });
         let drop = drop.fill(move || {
+            if glass_available() {
+                return None;
+            }
             let ([x, y, w, h], ground) = (size(), pal.get().ground);
-            DROP.params(DropParams {
+            let paint = DROP.params(DropParams {
                 piece: [x + room, y + room, w, h],
                 bar: [WORDS, tall * 0.5, THIN],
                 look: [self.clear(), light(), 6.0, 10.0],
                 ground: [ground.r, ground.g, ground.b],
             })
             .inputs([Image::backdrop()])
-            .reach(12.0)
+            .reach(12.0);
+            Some(paint)
         });
         (pill, drop)
     }

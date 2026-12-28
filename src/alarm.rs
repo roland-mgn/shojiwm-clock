@@ -14,7 +14,7 @@ use crate::tabs::move_window;
 use crate::sky;
 use crate::sound::Playing;
 use crate::stopwatch::{boxed, on_grid};
-use crate::ui::{FONT, NUMERALS, Section, Ui, corner};
+use crate::ui::{FACES, FONT, NUMERALS, Section, Ui, corner};
 use crate::{time, timers};
 use anti_webui::core::animation::request_frame;
 use anti_webui::prelude::*;
@@ -892,7 +892,20 @@ const AROUND: f32 = 60.0;
 static RING: Shader<Params> =
     Shader::new("alarm", concat!(include_str!("shaders/melt.wgsl"), include_str!("shaders/alarm.wgsl")));
 
+#[derive(ShaderParams, Clone, Copy, PartialEq)]
+struct Cores {
+    origin: [f32; 2],
+    count: f32,
+    accent: [f32; 3],
+    drops: [[f32; 4]; PIECES],
+    inks: [[f32; 4]; PIECES],
+}
+
+/// What is in the drops, where ShojiWM draws their glass.
+static CORES: Shader<Cores> = Shader::new("alarm cores", include_str!("shaders/cores.wgsl"));
+
 pub fn preload() {
+    CORES.preload();
     RING.preload();
 }
 
@@ -900,12 +913,50 @@ fn rgb3(c: Color) -> [f32; 3] {
     [c.r, c.g, c.b]
 }
 
+/// The drops of the ring as glass that ShojiWM draws, and what is in them. `from` is where their box
+/// starts in the window.
+fn cores(ui: Ui, from: Memo<[f32; 4]>, drawn: Memo<Params>) -> Div {
+    let glass = move || {
+        if !glass_available() {
+            return Vec::new();
+        }
+        let ([left, top, ..], p, dark) = (from.get(), drawn.get(), ui.pal.get().dark);
+        // Next to each other in the list as they are on the ring, so that they can join.
+        let mut all: Vec<[f32; 4]> = p.drops.into_iter().filter(|d| d[2] >= 1.0).collect();
+        let [x, y, ..] = p.ring;
+        all.sort_by(|a, b| (a[0] - x).atan2(y - a[1]).total_cmp(&(b[0] - x).atan2(y - b[1])));
+        let near = |a: &[f32; 4], b: &[f32; 4]| (a[0] - b[0]).hypot(a[1] - b[1]) < a[2] + b[2] + 8.0;
+        all.chunks(8)
+            .map(|group| {
+                let pieces: Vec<GlassPiece> = (group.iter().enumerate())
+                    .map(|(n, d)| GlassPiece {
+                        rect: [d[0] - d[2] - left, d[1] - d[2] - top, 2.0 * d[2], 2.0 * d[2]],
+                        radius: d[2],
+                        ink: dark,
+                        reach: if n > 0 && near(&group[n - 1], d) { 5.0 } else { 0.0 },
+                        ..GlassPiece::default()
+                    })
+                    .collect();
+                Glass::new("clear", pieces)
+            })
+            .collect()
+    };
+    div().absolute().plane(FACES).pointer_events_none().dyn_style(move |s| boxed(s, from.get())).glass(glass).fill(move || {
+        if !glass_available() {
+            return None;
+        }
+        let ([x, y, ..], p) = (from.get(), drawn.get());
+        let count = p.drops.iter().take_while(|d| d[2] > 0.0).count() as f32;
+        Some(CORES.params(Cores { origin: [x, y], count, accent: p.accent, drops: p.drops, inks: p.inks }))
+    })
+}
+
 fn paint(
     ui: Ui,
     sun: Memo<([f32; 3], [[f32; 4]; sky::TABLE])>,
     from: (f32, f32),
     melt: Memo<Melt>,
-) -> ShaderPaint {
+) -> Params {
     let all = ui.alarms;
     let (m, p) = (ui.mats.get().water, ui.pal.get());
     let (low, rows_on) = (ui.narrow.get(), all.rows.get());
@@ -969,13 +1020,14 @@ fn paint(
         let (x, y) = place.on(f32::from(t), 0.0);
         drop([x, y, place.half * 0.25, 0.0], [0.0; 4]);
     }
+    let shown = if glass_available() { 0 } else { count };
     let dark = p.dark;
     let (day, keys) = sun.get();
     // The ring doesn't go under the edges, only what it turns into.
     let (melt, listed) = (melt.get(), if low { 1.0 } else { view });
-    RING.params(Params {
+    Params {
         ring: [place.x, place.y, place.r, place.half],
-        view: [view, if low { place.from } else { -100.0 }, count as f32, lines as f32],
+        view: [view, if low { place.from } else { -100.0 }, shown as f32, lines as f32],
         sun: [day[0], day[1], day[2], dark],
         lens: [m.bend(), m.rim(), m.split(), m.softness_px()],
         look: [m.highlight / 100.0, m.frost / 100.0, m.hint(), m.border / 100.0],
@@ -993,7 +1045,7 @@ fn paint(
         keys,
         ends: melt.ends,
         much: melt.much.map(|m| m * listed),
-    })
+    }
 }
 
 /// How much of its toggle there is, for an alarm that is this far on its way from the ring to its row.
@@ -1622,6 +1674,10 @@ pub fn panel(ui: Ui) -> Div {
         let from = all.stage.with(|s| s.place.from);
         Melt::of(ui, all.scrolled.get(), tall.get(), from)
     });
+    let drawn = memo(move || {
+        let [x, y, ..] = area.get();
+        paint(ui, sun, (x, y), melt)
+    });
     let each = move |f: fn(Ui, u64) -> Div| {
         for_each(move || all.list.with(|l| l.iter().map(|a| a.id).collect::<Vec<_>>()), |id| *id, move |id| f(ui, id))
     };
@@ -1635,14 +1691,12 @@ pub fn panel(ui: Ui) -> Div {
             move_window(e);
         })
         .child(
-            shader(move || {
-                let [x, y, ..] = area.get();
-                paint(ui, sun, (x, y), melt)
-            })
+            shader(move || RING.params(drawn.get()))
             .absolute()
             .pointer_events_none()
             .dyn_style(move |s| boxed(s, area.get())),
         )
+        .child(cores(ui, area, drawn))
         .child(band(ui))
         .child(hours(ui))
         .child(hero(ui))
@@ -1683,6 +1737,7 @@ mod tests {
     #[test]
     fn the_shaders_are_valid() {
         anti_webui::wgpu::check_shader(&RING).unwrap();
+        anti_webui::wgpu::check_shader(&CORES).unwrap();
     }
 
     fn stage(times: &[&str], size: (f32, f32), low: bool, rows: bool) -> Stage {

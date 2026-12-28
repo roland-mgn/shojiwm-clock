@@ -11,7 +11,7 @@ use crate::tabs::move_window;
 use crate::stopwatch::numbers;
 use crate::theme::colour;
 use crate::timers::{self, COLOURS, MOST, State, Timer, clock, says};
-use crate::ui::{NUMERALS, Section, Ui, corner};
+use crate::ui::{CONTROLS, NUMERALS, Section, Ui, corner};
 use anti_webui::core::animation::Timeout;
 use anti_webui::core::svg::measure_text;
 use anti_webui::prelude::*;
@@ -1448,6 +1448,7 @@ pub fn edit(ui: Ui) -> Show {
                 for piece in &mut drops.pieces {
                     piece[0] -= left.get();
                 }
+                drops.from = (left.get(), 0.0);
                 drops
             })
             .absolute()
@@ -1481,6 +1482,7 @@ pub fn edit(ui: Ui) -> Show {
                 .absolute()
                 .inset(0.0)
                 .pointer_events_none()
+                .plane(CONTROLS)
                 .child(glass)
                 .children(edit_buttons(ui, edits, hands, [dark; 3], at, animated(0.0)))
         },

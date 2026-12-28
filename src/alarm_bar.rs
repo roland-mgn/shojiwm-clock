@@ -27,6 +27,7 @@ pub fn bar(ui: Ui) -> Div {
         let l = at.get();
         let mut drops = Drops { line: TOP + HEIGHT * 0.5, inks: [ui.pal.get().dark; 6], ..Drops::default() };
         drops.pieces[0] = piece(view.get(), HEIGHT, swells[0].get(), 1.0);
+        drops.press[0] = swells[0].press();
         edit_drops(ui, &l, [swells[1], swells[2], swells[3]], 1.0, &mut drops);
         drops
     })

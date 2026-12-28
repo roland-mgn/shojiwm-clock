@@ -54,7 +54,9 @@ Opening the window also turns on a small helper that rings the alarms and timers
 
 `cargo run --example shot -- out.png` draws the window into a picture without a compositor. It can click and type first: see the top of `examples/shot.rs`.
 
-`cargo run -- --controls` opens a window to try the water-drop toggle and slider in. The clock uses the toggle.
+`cargo run -- --glass` opens a window to set up the liquid glass of ShojiWM in. All glass on the screen changes while a slider moves, and Save keeps it in `~/.config/shojiwm/glass.json`.
+
+The glass is drawn by ShojiWM where it has `shoji-liquid-glass-v1` ([roland-mgn/ShojiWM](https://github.com/roland-mgn/ShojiWM)), and by the clock itself elsewhere. `ANTIWEBUI_NO_GLASS=1` has the clock draw it anyway.
 
 ## Credits
 

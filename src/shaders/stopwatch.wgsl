@@ -85,6 +85,20 @@ fn floor_of(f: Frag) -> vec4<f32> {
     return vec4<f32>(light.rgb * a, a);
 }
 
+// How much there is of the marks for the sixty seconds, bigger at each five, this far from the middle.
+fn marks(v: vec2<f32>) -> f32 {
+    let r = params.dial.z;
+    let n = round(atan2(v.x, -v.y) / TAU * 60.0);
+    let five = abs(n - 5.0 * round(n / 5.0)) < 0.5;
+    let d = length(v - along(n / 60.0 * TAU) * r * RIM) - max(r * select(0.0052, 0.0135, five), 0.6);
+    return clamp(0.5 - d * aw_box.scale, 0.0, 1.0) * select(0.42, 0.92, five);
+}
+
+fn marks_of(f: Frag) -> vec4<f32> {
+    let a = marks(f.px / aw_box.scale + params.origin - params.dial.xy);
+    return vec4<f32>(params.ink, 1.0) * a;
+}
+
 fn dial_of(f: Frag) -> vec4<f32> {
     let scale = aw_box.scale;
     let px = 1.0 / scale;
@@ -125,11 +139,7 @@ fn dial_of(f: Frag) -> vec4<f32> {
         let inside = clamp((max(0.5, px) + d) * scale + 0.5, 0.0, 1.0);
         g = mix(g, vec3<f32>(1.0), inside * mix(0.12, 0.6, light * light) * mix(0.75, 0.9, pale) * params.look.z);
 
-        // The sixty seconds, bigger at each five.
-        let n = round(atan2(v.x, -v.y) / TAU * 60.0);
-        let five = abs(n - 5.0 * round(n / 5.0)) < 0.5;
-        let marks = length(v - along(n / 60.0 * TAU) * r * RIM) - max(r * select(0.0052, 0.0135, five), 0.6);
-        g = mix(g, params.ink, clamp(0.5 - marks * scale, 0.0, 1.0) * select(0.42, 0.92, five));
+        g = mix(g, params.ink, marks(v));
         c = over(c, g + grain(f), clamp(0.5 - d * scale, 0.0, 1.0));
     }
 

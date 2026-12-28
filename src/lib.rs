@@ -12,6 +12,7 @@ mod cli;
 mod controls;
 mod edges;
 mod face;
+mod glass;
 mod lens;
 mod material;
 mod metrics;
@@ -19,7 +20,6 @@ mod tabs;
 mod ring;
 mod ringer;
 mod shoji;
-mod show;
 mod sky;
 mod sound;
 mod stopwatch;
@@ -48,25 +48,18 @@ pub fn root() -> Div {
     ui::root()
 }
 
-/// What the window of `show_controls` shows.
-pub fn controls() -> Div {
-    font();
-    show::root()
-}
-
-/// Opens a window to try the toggle and the slider in.
-pub fn show_controls() -> Result<(), Box<dyn std::error::Error>> {
-    App::new().app_id(shoji::APP_ID).run_shell(|| {
+/// Opens a window to set up ShojiWM's liquid glass in.
+pub fn show_glass() -> Result<(), Box<dyn std::error::Error>> {
+    App::new().app_id(glass::APP_ID).run_shell(|| {
         open_window(
             WindowOptions::new()
-                .title("Controls")
-                .size(show::SIZE.0, show::SIZE.1)
-                .background(Color::TRANSPARENT)
-                .decorations(DecorationMode::Client)
+                .title("Liquid glass")
+                .size(glass::SIZE.0, glass::SIZE.1)
                 .top_level(),
             || {
                 on_cleanup(quit);
-                controls()
+                font();
+                glass::root()
             },
         );
     })

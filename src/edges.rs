@@ -47,6 +47,12 @@ impl Melt {
     }
 }
 
+/// The same for glass on something in the list, whose corner is here in the window.
+pub fn cut(ui: Ui, melt: Melt, (x, y): (f32, f32)) -> GlassClip {
+    let [from, top, end, bottom] = melt.ends;
+    GlassClip { rect: [-x, from - y, ui.main().0, end - from], fade: [top * melt.much[0], bottom * melt.much[1]] }
+}
+
 /// A list with its edges, in a box as big as the window. The filter is on that and not on the list:
 /// AntiWebUI keeps what it drew of a filter and of what scrolls by the element, and mixes the two up
 /// where they are the same one.

@@ -14,8 +14,8 @@ fn main() {
         // The helper that rings while the window is closed, and what rings.
         Some("--ringer") => (shojiwm_clock::wait(), "wait for alarms"),
         Some("--ring") => (shojiwm_clock::show_ring(), "ring"),
-        // A window to try the toggle and the slider in.
-        Some("--controls") => (shojiwm_clock::show_controls(), "show the controls"),
+        // A window to set up ShojiWM's liquid glass in.
+        Some("--glass") => (shojiwm_clock::show_glass(), "set up the glass"),
         _ => (shojiwm_clock::run(), "open the window"),
     };
     if let Err(e) = result {

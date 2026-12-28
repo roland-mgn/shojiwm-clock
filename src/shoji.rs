@@ -20,12 +20,16 @@ pub const APP_ID: &str = "shojiwm-clock";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum News {
-    /// ShojiWM draws the frosted glass from now on.
-    Glass,
+    /// ShojiWM draws the frosted glass from now on, and the window's ground is so solid over it.
+    Glass(f32),
     /// It no longer does: the connection is gone.
     Gone,
     Scheme(Scheme),
 }
+
+/// How solid the ground is over the frosted glass, unless ShojiWM says so. That glass has a body of its
+/// own, and ShojiWM's deep frosted one needs no ground at all.
+const GROUND: f64 = 0.72;
 
 /// As wide as the window, whatever that is.
 pub const ALL: f32 = 8192.0;
@@ -136,7 +140,8 @@ fn news(line: &str) -> Vec<News> {
     }
     match v.get("result") {
         Some(result) if result.get("glass").and_then(Value::as_bool) == Some(true) => {
-            std::iter::once(News::Glass)
+            let solid = result.get("solid").and_then(Value::as_f64).unwrap_or(GROUND);
+            std::iter::once(News::Glass(solid.clamp(0.0, 1.0) as f32))
                 .chain(scheme(result).map(News::Scheme))
                 .collect()
         }
@@ -279,7 +284,7 @@ mod tests {
     #[test]
     fn understands_answers_and_events_and_nothing_else() {
         let got = news(r##"{"id":1,"result":{"glass":true,"dark":false,"primary":"#6750a4"}}"##);
-        assert_eq!(got[0], News::Glass);
+        assert_eq!(got[0], News::Glass(0.72));
         assert!(matches!(got[1], News::Scheme(s) if !s.dark));
         let got = news(r##"{"event":"clock.theme","payload":{"dark":true,"primary":"#a8d8ff"}}"##);
         assert!(matches!(got[..], [News::Scheme(s)] if s.dark));

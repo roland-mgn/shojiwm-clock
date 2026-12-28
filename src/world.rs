@@ -12,7 +12,7 @@ use crate::tabs;
 use crate::sky::{self, Place};
 use crate::theme::ink_on;
 use crate::time::{read, sun, sun_height};
-use crate::ui::{Ui, corner, has};
+use crate::ui::{LIFTED, OVER, Ui, corner, has};
 use anti_webui::core::svg::measure_text;
 use anti_webui::gpu::{GpuFrame, GpuInit, GpuPaint, gpu_canvas, wgpu};
 use anti_webui::prelude::*;
@@ -575,6 +575,7 @@ pub fn panel(ui: Ui) -> Show {
             div()
                 .absolute()
                 .inset(0.0)
+                .plane(OVER)
                 .overflow_hidden()
                 .on_pointer_down(|e| e.stop_propagation())
                 .dyn_style(move |s| {
@@ -586,7 +587,7 @@ pub fn panel(ui: Ui) -> Show {
                         .opacity(step(0.0, 200.0, ui.coming.get()))
                 }))
                 .child(world(ui, scene))
-                .child(switch(ui, scene))
+                .child(switch(ui, scene).plane(LIFTED))
         },
     )
 }

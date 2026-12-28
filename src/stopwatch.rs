@@ -7,7 +7,7 @@ use crate::material::{Flow, mix, step};
 use crate::metrics::{INSET, TABS, TOOLBAR};
 use crate::tabs::move_window;
 use crate::theme::colour;
-use crate::ui::{NUMERALS, Section, Ui, corner};
+use crate::ui::{FACES, NUMERALS, Section, Ui, corner};
 use crate::watch::{self, Watch};
 use anti_webui::core::animation::{Timeout, request_frame};
 use anti_webui::prelude::*;
@@ -665,6 +665,15 @@ static DIAL_OVER: Shader<Params> = Shader::new(
         fn paint(f: Frag) -> vec4<f32> { return dial_of(f); }"
     ),
 );
+/// Only its marks, where ShojiWM draws the glass.
+static MARKS: Shader<Params> = Shader::new(
+    "stopwatch marks",
+    concat!(
+        include_str!("shaders/stopwatch.wgsl"),
+        "fn seen(p: vec2<f32>, milk: f32) -> vec3<f32> { return room(p); }
+        fn paint(f: Frag) -> vec4<f32> { return marks_of(f); }"
+    ),
+);
 static WET: Shader<Params> = Shader::new(
     "stopwatch drops",
     concat!(
@@ -675,7 +684,7 @@ static WET: Shader<Params> = Shader::new(
 );
 
 pub fn preload() {
-    for shader in [&ROOM, &DIAL, &DIAL_OVER, &WET] {
+    for shader in [&ROOM, &DIAL, &DIAL_OVER, &MARKS, &WET] {
         shader.preload();
     }
 }
@@ -809,7 +818,7 @@ fn floor(looks: Memo<Params>) -> Div {
 /// The dial, over them.
 fn dial(ui: Ui, looks: Memo<Params>) -> Div {
     // Reading the window costs a little, so only where a lap can be under the glass.
-    let over = memo(move || ui.low.get() > 0.0 && ui.stopwatch.scrolled.get() > 0.0);
+    let over = memo(move || !glass_available() && ui.low.get() > 0.0 && ui.stopwatch.scrolled.get() > 0.0);
     // The glass over laps reads far around it.
     let area = memo(move || {
         if over.get() {
@@ -820,9 +829,20 @@ fn dial(ui: Ui, looks: Memo<Params>) -> Div {
         let r = r + SHADOW;
         on_grid([x - r, y - r, x + r, y + r])
     });
-    shader(move || {
+    let glass = move || {
+        if !glass_available() {
+            return Vec::new();
+        }
+        let ([left, top, ..], [x, y, r, _]) = (area.get(), looks.with(|l| l.dial));
+        let rect = [x - r - left, y - r - top, 2.0 * r, 2.0 * r];
+        vec![Glass::new("regular", [GlassPiece { rect, radius: r, ink: ui.pal.get().dark, ..GlassPiece::default() }])]
+    };
+    div().glass(glass).fill(move || {
         let [x, y, ..] = area.get();
         let looks = Params { origin: [x, y], ..looks.get() };
+        if glass_available() {
+            return MARKS.params(looks);
+        }
         if !over.get() {
             return DIAL.params(looks);
         }
@@ -1161,9 +1181,9 @@ pub fn panel(ui: Ui) -> Div {
         .on_pointer_down(move_window)
         .child(floor(looks))
         .child(laps(ui))
-        .child(dial(ui, looks))
-        .child(drops(ui))
-        .child(time(ui))
+        .child(dial(ui, looks).plane(FACES))
+        .child(drops(ui).plane(FACES))
+        .child(time(ui).plane(FACES))
         .child(
             split_button(
                 ui,
@@ -1193,6 +1213,7 @@ pub fn panel(ui: Ui) -> Div {
                 ),
             )
             // Someone who takes laps has the pointer there.
+            .plane(FACES)
             .on_scroll(move |e| {
                 s.list
                     .scroll_to(0.0, s.scrolled.get_untracked() + e.delta_y)
@@ -1242,7 +1263,7 @@ mod tests {
 
     #[test]
     fn the_shader_is_valid() {
-        for shader in [&ROOM, &DIAL, &DIAL_OVER, &WET] {
+        for shader in [&ROOM, &DIAL, &DIAL_OVER, &MARKS, &WET] {
             anti_webui::wgpu::check_shader(shader).unwrap();
         }
     }

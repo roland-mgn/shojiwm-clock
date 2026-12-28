@@ -3,14 +3,14 @@
 
 use crate::cities::City;
 use crate::controls::{icon, press, ringed};
-use crate::edges::{Melt, melting};
+use crate::edges::{Melt, cut, melting};
 use crate::face::face;
 use crate::material::{Flow, mix, step};
 use crate::sky::{self, Place};
 use crate::theme::on_sky;
 use crate::time::{Reading, read};
 use crate::metrics::{CONTROL, TEXT, TOOLBAR};
-use crate::ui::{FONT, Ui, corner, has};
+use crate::ui::{CONTROLS, FACES, FONT, LIFTED, OVER, Ui, corner, has};
 use crate::world::LAND;
 use anti_webui::core::svg::measure_text;
 use anti_webui::prelude::*;
@@ -217,6 +217,7 @@ pub fn cards(ui: Ui) -> Div {
         let (g, n) = (grid.get(), ui.cities.get().len());
         ABOVE + mix(g.tall.all(n), g.low.all(n), ui.low.get()) + 24.0 + ui.floor()
     });
+    let melt = memo(move || Melt::of(ui, ui.scrolled.get(), tall.get(), 0.0));
     let list = div()
         .absolute()
         .left(0.0)
@@ -235,7 +236,7 @@ pub fn cards(ui: Ui) -> Div {
                     for_each(
                         move || ui.cities.get(),
                         |c| std::ptr::from_ref(*c) as usize,
-                        move |c| card(ui, c, grid),
+                        move |c| card(ui, c, grid, melt),
                     )
                     .enter(|s| s.opacity(0.0_f32).scale(0.86_f32))
                     .exit(|s| s.opacity(0.0_f32).scale(0.86_f32))
@@ -255,7 +256,7 @@ pub fn cards(ui: Ui) -> Div {
                 s
             }
         })
-        .child(melting(list, move || Melt::of(ui, ui.scrolled.get(), tall.get(), 0.0)))
+        .child(melting(list, move || melt.get()))
         .child(empty(
             ui,
             move || ui.cities.get().is_empty() && !ui.world.get(),
@@ -401,7 +402,7 @@ fn line(s: Style, (x, y): (f32, f32), size: f32) -> Style {
         .line_height(LineHeight::Px(high))
 }
 
-fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
+fn card(ui: Ui, c: &'static City, grid: Memo<Grids>, melt: Memo<Melt>) -> Div {
     let index = memo(move || ui.cities.get().iter().position(|l| std::ptr::eq(*l, c)));
     let picked = memo(move || has(&ui.picked.get(), c));
     let held = signal(false);
@@ -475,8 +476,24 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
         },
         Transition::ms(140).ease_out(),
     );
+    // Dragged, it is over the clocks of the others.
+    let up = memo(move || held.get() || lift.get() > 0.01);
+    // The clock is a disc of glass on the sky.
+    let clock = move || {
+        let (x, y, size) = disc();
+        if !glass_available() || away.get() || size < 1.0 {
+            return Vec::new();
+        }
+        let (left, top) = place.get();
+        let corner = (left + x, top + ABOVE + y - ui.scrolled.get());
+        let piece = GlassPiece { rect: [0.0, 0.0, size, size], radius: size * 0.5, ink: 1.0 - hands.get(), ..GlassPiece::default() };
+        let mut glass = Glass::new("clear", [piece]);
+        glass.clip = (!up.get()).then(|| cut(ui, melt.get(), corner));
+        vec![glass]
+    };
     let body = div()
         .absolute()
+        .plane_when(move || up.get().then_some(OVER))
         .whitespace_nowrap()
         .interaction(i)
         .dyn_style(move |s| {
@@ -523,7 +540,7 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
                     above: 0.0,
                     tall: grid.get().mixed(|g| g.height, ui.low.get()),
                     middle: (x + size * 0.5, y + size * 0.5),
-                    radius: if away.get() { 0.0 } else { size * 0.5 },
+                    radius: if away.get() || glass_available() { 0.0 } else { size * 0.5 },
                     grain: 1.0,
                     lift: 0.08 * lighter.get(),
                 },
@@ -531,6 +548,8 @@ fn card(ui: Ui, c: &'static City, grid: Memo<Grids>) -> Div {
         })
         .child(
             face(ui, move || reading.get(), move || hands.get())
+                .plane_when(move || Some(if up.get() { LIFTED } else { FACES }))
+                .glass(clock)
                 .absolute()
                 .dyn_style(move |s| {
                     let (x, y, size) = disc();
@@ -753,6 +772,7 @@ pub fn undoing(
                 .on_click(move |_| undo());
             div()
                 .absolute()
+                .plane(CONTROLS)
                 .left(0.0)
                 .right(0.0)
                 .dyn_style(move |s| s.bottom(16.0 + ui.floor()))
